@@ -70,7 +70,7 @@
 - [ ] **Step 4: Run** → PASS.
 - [ ] **Step 5: Commit** `feat(summary): task stats rules for the managers screen`
 
-### Task 3: Export (Excel and table pages)
+### Task 3: Export (Excel and the export rows)
 
 **Files:**
 - Create: `shavtzak/lib/core/utils/mgr_task_export.dart`
