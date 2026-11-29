@@ -59,7 +59,7 @@ bool mgrInColumn(MgrChart chart, int column, TeamTask task, DateTime now) {
       return age >= 0 && age <= const [0, 2, 6, 29][column];
     case MgrChart.statusUpdate:
       if (!_isOpen(task)) return false;
-      final quiet = teamTaskQuietDays(task, now);
+      final quiet = teamTaskDaysSinceActivity(task, now);
       return switch (column) {
         0 => quiet == 0,
         1 => quiet <= 6,
@@ -73,7 +73,7 @@ bool mgrInColumn(MgrChart chart, int column, TeamTask task, DateTime now) {
           const [TeamTaskUrgency.high, TeamTaskUrgency.normal, TeamTaskUrgency.low][column];
     case MgrChart.highQuiet:
       if (!_isOpen(task) || task.urgency != TeamTaskUrgency.high) return false;
-      final quiet = teamTaskQuietDays(task, now);
+      final quiet = teamTaskDaysSinceActivity(task, now);
       return switch (column) {
         0 => quiet == 1,
         1 => quiet >= 2 && quiet <= 6,
@@ -200,7 +200,7 @@ int compareMgrTasks(TeamTask a, TeamTask b, DateTime now) {
   if (open != 0) return open;
   final urgency = b.urgency.index - a.urgency.index;
   if (urgency != 0) return urgency;
-  final quiet = teamTaskQuietDays(b, now) - teamTaskQuietDays(a, now);
+  final quiet = teamTaskDaysSinceActivity(b, now) - teamTaskDaysSinceActivity(a, now);
   if (quiet != 0) return quiet;
   return a.title.compareTo(b.title);
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../domain/entities/event.dart';
 import '../../../../domain/entities/assignment.dart';
-import '../../../../domain/entities/checklist_item.dart';
 import '../../../../core/utils/event_assignment_status.dart';
 
 /// Data class for summary cards metrics
@@ -10,18 +9,16 @@ class SummaryCardsData {
   final int thisWeekEventsCount;
   final int fullyStaffedEventsCount;
   final int totalFutureEventsCount;
-  final int pendingChecklistItemsCount;
 
   const SummaryCardsData({
     required this.criticalEventsCount,
     required this.thisWeekEventsCount,
     required this.fullyStaffedEventsCount,
     required this.totalFutureEventsCount,
-    required this.pendingChecklistItemsCount,
   });
 }
 
-/// Widget displaying 3 actionable summary cards in a responsive grid
+/// Widget displaying 2 actionable summary cards in a responsive grid
 class SummaryHeaderCards extends StatelessWidget {
   final SummaryCardsData data;
 
@@ -54,10 +51,6 @@ class SummaryHeaderCards extends StatelessWidget {
             totalFutureEventsCount: data.totalFutureEventsCount,
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _ChecklistStatusCard(count: data.pendingChecklistItemsCount),
-        ),
       ],
     );
   }
@@ -74,8 +67,6 @@ class SummaryHeaderCards extends StatelessWidget {
           count: data.fullyStaffedEventsCount,
           totalFutureEventsCount: data.totalFutureEventsCount,
         ),
-        const SizedBox(height: 8),
-        _ChecklistStatusCard(count: data.pendingChecklistItemsCount),
       ],
     );
   }
@@ -189,61 +180,10 @@ class _FullyStaffedCard extends StatelessWidget {
   }
 }
 
-/// Checklist Status Card - Orange accent
-class _ChecklistStatusCard extends StatelessWidget {
-  final int count;
-
-  const _ChecklistStatusCard({required this.count});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.orange.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.orange.shade200),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.checklist_rounded,
-              color: Colors.orange.shade700, size: 24),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '$count ${count == 1 ? "פריט צ'קליסט ממתין" : count == 2 ? "פריטי צ'קליסט ממתינים" : "פריטי צ'קליסט ממתינים"}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.orange.shade900,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'בכל האירועים',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.orange.shade700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Compute summary cards data from events, assignments, and checklist items
+/// Compute summary cards data from events and assignments
 SummaryCardsData computeSummaryCardsData(
   List<Event> events,
   List<Assignment> assignments,
-  List<ChecklistItem> checklistItems,
 ) {
   DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -290,15 +230,10 @@ SummaryCardsData computeSummaryCardsData(
     }
   }
 
-  // Count pending checklist items
-  final pendingChecklistItemsCount =
-      checklistItems.where((i) => !i.status).length;
-
   return SummaryCardsData(
     criticalEventsCount: criticalEventsCount,
     thisWeekEventsCount: thisWeekEventsCount,
     fullyStaffedEventsCount: fullyStaffedEventsCount,
     totalFutureEventsCount: futureEvents.length,
-    pendingChecklistItemsCount: pendingChecklistItemsCount,
   );
 }

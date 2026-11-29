@@ -623,10 +623,10 @@ void main() {
     });
 
     test('quiet days are Israel calendar days', () {
-      expect(teamTaskQuietDays(buildTeamTask(createdAt: israel(1),
+      expect(teamTaskDaysSinceActivity(buildTeamTask(createdAt: israel(1),
           updates: [entry('a', israel(15, 23, 30))]), DateTime.utc(2026, 11, 15, 21, 40)), 0);
-      expect(teamTaskQuietDays(buildTeamTask(createdAt: israel(8)), now), 7);
-      expect(teamTaskQuietDays(buildTeamTask(createdAt: israel(15)), now), 0);
+      expect(teamTaskDaysSinceActivity(buildTeamTask(createdAt: israel(8)), now), 7);
+      expect(teamTaskDaysSinceActivity(buildTeamTask(createdAt: israel(15)), now), 0);
     });
 
     test('days late: only an open task with a deadline before today', () {

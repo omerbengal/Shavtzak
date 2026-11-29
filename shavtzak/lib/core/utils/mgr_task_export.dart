@@ -44,7 +44,7 @@ List<String> mgrExportRow(TeamTask task, DateTime now) {
     task.description.trim(),
     last == null ? '' : '${mgrDate(last.at)} ${last.text.trim()}',
     mgrDate(task.createdAt),
-    task.status.isActive ? '${teamTaskQuietDays(task, now)}' : '',
+    task.status.isActive ? '${teamTaskDaysSinceActivity(task, now)}' : '',
     late == 0 ? '' : '$late',
   ];
 }
@@ -89,7 +89,7 @@ final CellStyle _cellStyle = CellStyle(
 
 const List<double> _widths = [24, 34, 22, 10, 12, 40, 44, 12, 12, 10];
 
-/// The xlsx of [rows]: row 1 "<title> · <date> · <filters>", row 2 the
+/// The xlsx of [rows]: row 1 "title · date · filters", row 2 the
 /// headers, then one row per task; a right-to-left sheet.
 List<int> buildMgrTaskExcel({
   required String title,

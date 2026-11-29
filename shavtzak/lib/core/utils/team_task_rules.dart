@@ -545,7 +545,7 @@ int israelDaysBetween(DateTime from, DateTime to) {
 
 /// Israel days since [task]'s last activity ([teamTaskLastActivity]); 0 =
 /// written in today (or created today with an empty log). Never negative.
-int teamTaskQuietDays(TeamTask task, DateTime now) {
+int teamTaskDaysSinceActivity(TeamTask task, DateTime now) {
   final days = israelDaysBetween(teamTaskLastActivity(task), now);
   return days < 0 ? 0 : days;
 }

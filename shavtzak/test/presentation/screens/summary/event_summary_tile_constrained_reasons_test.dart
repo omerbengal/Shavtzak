@@ -134,7 +134,6 @@ void main() {
                     filledSlots: 0,
                     totalSlots: 1,
                     missingRoles: const {'medic': 1},
-                    checklistItems: const [],
                   ),
                   allAssignments: [
                     Assignment(

@@ -35,15 +35,9 @@ class _CategorySummaryCardState extends State<CategorySummaryCard> {
       widget.eventSummaries.fold(0, (sum, s) => sum + s.unfilledSlots);
   int get _eventsWithMissingRolesCount =>
       widget.eventSummaries.where((s) => s.unfilledSlots > 0).length;
-  int get _totalPendingChecklist =>
-      widget.eventSummaries.fold(0, (sum, s) => sum + s.pendingChecklistItems);
-  int get _totalChecklistItems =>
-      widget.eventSummaries.fold(0, (sum, s) => sum + s.totalChecklistItems);
-  bool get _hasIssues => widget.eventSummaries
-      .any((s) => !s.isFullyStaffed || s.pendingChecklistItems > 0);
+  bool get _hasIssues => widget.eventSummaries.any((s) => !s.isFullyStaffed);
   bool get _allFullyStaffed =>
       widget.eventSummaries.every((s) => s.isFullyStaffed);
-  bool get _hasChecklistItems => _totalChecklistItems > 0;
 
   // Progress calculation
   int get _totalSlots =>
@@ -175,18 +169,6 @@ class _CategorySummaryCardState extends State<CategorySummaryCard> {
                       : '$_totalUnfilledSlots תפקידים חסרים ב-$_eventsWithMissingRolesCount אירועים',
               color: _allFullyStaffed ? Colors.green : Colors.orange,
             ),
-            // Checklist status
-            if (_hasChecklistItems)
-              _buildStatusChip(
-                icon: _totalPendingChecklist == 0
-                    ? Icons.check_circle
-                    : Icons.pending,
-                label: _totalPendingChecklist == 0
-                    ? 'צ\'קליסט הושלם'
-                    : '$_totalPendingChecklist/$_totalChecklistItems פריטים ממתינים',
-                color:
-                    _totalPendingChecklist == 0 ? Colors.green : Colors.orange,
-              ),
           ],
         ),
         const SizedBox(height: 8),

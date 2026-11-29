@@ -12,7 +12,6 @@ import '../../../../data/repositories/assignment_label_repository.dart';
 import '../../../../domain/entities/assignment.dart';
 import '../../../../domain/entities/assignment_label.dart';
 import '../../../../domain/entities/event.dart';
-import '../../../../domain/entities/checklist_item.dart';
 import '../../../../domain/entities/role.dart';
 import '../../../../domain/entities/slot_annotation.dart';
 import '../../../../domain/entities/team_member.dart';
@@ -34,31 +33,21 @@ class EventSummaryData {
   final int filledSlots;
   final int totalSlots;
   final Map<String, int> missingRoles; // role key -> count needed
-  final List<ChecklistItem> checklistItems;
 
   const EventSummaryData({
     required this.event,
     required this.filledSlots,
     required this.totalSlots,
     required this.missingRoles,
-    required this.checklistItems,
   });
 
   bool get isFullyStaffed => totalSlots == 0 || filledSlots >= totalSlots;
   int get unfilledSlots => totalSlots - filledSlots;
   int get totalMissingRoles =>
       missingRoles.values.fold(0, (sum, count) => sum + count);
-
-  int get completedChecklistItems =>
-      checklistItems.where((item) => item.status).length;
-  int get pendingChecklistItems =>
-      checklistItems.where((item) => !item.status).length;
-  int get totalChecklistItems => checklistItems.length;
-
-  bool get hasChecklistItems => checklistItems.isNotEmpty;
 }
 
-/// Expandable tile for a single event showing staffing and checklist status
+/// Expandable tile for a single event showing its staffing status
 class EventSummaryTile extends StatelessWidget {
   final EventSummaryData data;
   final List<Assignment> allAssignments;
@@ -73,7 +62,7 @@ class EventSummaryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasIssues = !data.isFullyStaffed || data.pendingChecklistItems > 0;
+    final hasIssues = !data.isFullyStaffed;
     final urgencyColor = _getUrgencyColor(data.event);
 
     return Card(
@@ -256,19 +245,6 @@ class EventSummaryTile extends StatelessWidget {
               : '${data.unfilledSlots} תפקידים חסרים',
           color: data.isFullyStaffed ? Colors.green : Colors.orange,
         ),
-        const SizedBox(width: 12),
-        // Checklist status
-        if (data.hasChecklistItems)
-          _buildStatusChip(
-            icon: data.pendingChecklistItems == 0
-                ? Icons.check_circle
-                : Icons.pending,
-            label: data.pendingChecklistItems == 0
-                ? 'צ\'קליסט הושלם'
-                : '${data.pendingChecklistItems} פריטים ממתינים',
-            color:
-                data.pendingChecklistItems == 0 ? Colors.green : Colors.orange,
-          ),
       ],
     );
   }
@@ -308,17 +284,8 @@ class EventSummaryTile extends StatelessWidget {
             _buildMissingRolesSection(),
             const SizedBox(height: 16),
           ],
-          // Checklist details section
-          if (data.hasChecklistItems) ...[
-            _buildSectionHeader(
-              'צ\'קליסט (${data.completedChecklistItems}/${data.totalChecklistItems})',
-              Icons.checklist,
-            ),
-            const SizedBox(height: 8),
-            _buildChecklistSection(),
-          ],
           // All good message
-          if (data.isFullyStaffed && data.pendingChecklistItems == 0)
+          if (data.isFullyStaffed)
             Center(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -1002,52 +969,6 @@ class EventSummaryTile extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildChecklistSection() {
-    // Group items: pending first, then completed
-    final pendingItems = data.checklistItems.where((i) => !i.status).toList();
-    final completedItems = data.checklistItems.where((i) => i.status).toList();
-
-    return Column(
-      children: [
-        // Pending items
-        ...pendingItems.map((item) => _buildChecklistItemRow(item)),
-        // Completed items (collapsible if many)
-        if (completedItems.isNotEmpty) ...[
-          if (pendingItems.isNotEmpty) const Divider(height: 16),
-          ...completedItems.map((item) => _buildChecklistItemRow(item)),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildChecklistItemRow(ChecklistItem item) {
-    final isCompleted = item.status;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Icon(
-            isCompleted ? Icons.check_box : Icons.check_box_outline_blank,
-            size: 20,
-            color: isCompleted ? Colors.green.shade600 : Colors.orange.shade600,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              item.name,
-              style: TextStyle(
-                fontSize: 13,
-                color:
-                    isCompleted ? Colors.grey.shade600 : Colors.grey.shade800,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
