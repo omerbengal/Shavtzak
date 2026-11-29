@@ -12,6 +12,9 @@ import 'package:shavtzak/domain/entities/team_task.dart';
 class FakeTeamTaskRepository extends Fake implements TeamTaskRepository {
   StreamController<TeamTaskBoard> controller = StreamController<TeamTaskBoard>.broadcast();
   final viewers = <TeamMember>[];
+
+  /// The viewers that asked for the managers screen's board (every task).
+  final summaryViewers = <TeamMember>[];
   final calls = <String>[];
   final inserted = <TeamTask>[];
   final updated = <TeamTask>[];
@@ -27,6 +30,7 @@ class FakeTeamTaskRepository extends Fake implements TeamTaskRepository {
   @override
   Stream<TeamTaskBoard> watchSummaryBoard(TeamMember viewer) {
     viewers.add(viewer);
+    summaryViewers.add(viewer);
     return controller.stream;
   }
 

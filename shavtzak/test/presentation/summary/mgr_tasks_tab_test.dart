@@ -6,7 +6,10 @@ import 'package:shavtzak/core/services/task_import_files.dart';
 import 'package:shavtzak/core/utils/mgr_task_stats.dart';
 import 'package:shavtzak/data/repositories/team_task_repository.dart';
 import 'package:shavtzak/domain/entities/team_task.dart';
+import 'package:shavtzak/domain/entities/team_member.dart';
+import 'package:shavtzak/presentation/bloc/team_task/team_task_bloc.dart';
 import 'package:shavtzak/presentation/screens/summary/tasks/mgr_export_actions.dart';
+import 'package:shavtzak/presentation/screens/team_task/widgets/team_task_sheet.dart';
 import 'package:shavtzak/presentation/screens/summary/tasks/mgr_tasks_cubit.dart';
 import 'package:shavtzak/presentation/screens/summary/tasks/mgr_tasks_tab.dart';
 
@@ -34,26 +37,37 @@ final members = [
 void main() {
   late FakeTeamTaskRepository repository;
   late MgrTasksCubit cubit;
+  late TeamTaskBloc tasksBloc;
   late _Files files;
 
   setUp(() => files = _Files());
 
   Future<void> pumpTab(WidgetTester tester,
-      {Size size = const Size(420, 900), bool board = true, TeamTaskBoard? with_}) async {
+      {Size size = const Size(420, 900),
+      bool board = true,
+      TeamTaskBoard? with_,
+      TeamMember? as}) async {
+    final viewer = as ?? buildMember(canAccessSummaryScreen: true);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     // Made inside the test's zone, so its stream events are pumped.
     repository = FakeTeamTaskRepository();
-    cubit = MgrTasksCubit(repository, buildMember(canAccessSummaryScreen: true), clock: () => now);
+    cubit = MgrTasksCubit(repository, viewer, clock: () => now);
     addTearDown(cubit.close);
+    tasksBloc = TeamTaskBloc(repository: repository, clock: () => now, readAllForSummary: true)
+      ..add(TeamTasksSubscribe(viewer));
+    addTearDown(tasksBloc.close);
     await tester.pumpWidget(MaterialApp(
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          body: BlocProvider.value(
-            value: cubit,
-            child: MgrTasksView(viewer: buildMember(canAccessSummaryScreen: true), files: files),
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: cubit),
+              BlocProvider.value(value: tasksBloc),
+            ],
+            child: MgrTasksView(viewer: viewer, files: files),
           ),
         ),
       ),
@@ -208,6 +222,24 @@ void main() {
     await tester.tap(find.byKey(const Key('mgr-picker-done')));
     await tester.pumpAndSettle();
     expect(find.text('1 משימות בסינון'), findsOneWidget);
+  });
+
+  testWidgets("a row opens the task's own card; editing only with ניהול משימות", (tester) async {
+    await pumpTab(tester, size: const Size(1200, 900));
+    await tester.tap(find.text('להזמין אולם').first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TeamTaskSheet>(find.byType(TeamTaskSheet)).taskId, isNotEmpty);
+    expect(find.text('פתיחה במשימות'), findsNothing);
+    expect((tasksBloc.state as TeamTasksLoaded).canManage, isFalse);
+  });
+
+  testWidgets('a manager gets the same card, editable', (tester) async {
+    await pumpTab(tester,
+        size: const Size(1200, 900), as: buildMember(id: 'boss', name: 'בוס', canManageTasks: true));
+    await tester.tap(find.text('להזמין אולם').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(TeamTaskSheet), findsOneWidget);
+    expect((tasksBloc.state as TeamTasksLoaded).canManage, isTrue);
   });
 
   test('fixture sanity: a done task is not open', () {

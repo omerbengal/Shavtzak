@@ -1,29 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/debug/logger.dart';
-import '../../../../core/services/environment_service.dart';
 import '../../../../core/utils/mgr_task_export.dart';
 import '../../../../core/utils/team_task_rules.dart';
 import '../../../../domain/entities/team_task.dart';
+import '../../team_task/widgets/team_task_sheet.dart';
 import '../../team_task/widgets/team_task_style.dart';
 
-/// The tasks table of the tab: every task passing the filters, a tap opens
-/// a read-only detail sheet.
+/// The tasks table of the tab: every task passing the filters. A tap opens
+/// the task's own card, as in "משימות" (Omer, msg 7355): editable for a
+/// member with "ניהול משימות", read only for the rest (the tab's
+/// [TeamTaskBloc] decides).
 class MgrTasksTable extends StatelessWidget {
   const MgrTasksTable({
     super.key,
     required this.rows,
     required this.now,
-    required this.canOpenInTasks,
     this.fillWidth = false,
   });
 
   final List<TeamTask> rows;
   final DateTime now;
-
-  /// The viewer has "ניהול משימות": the sheet offers "פתיחה במשימות".
-  final bool canOpenInTasks;
 
   /// Wide window: the table fills its column; phone: it scrolls sideways.
   final bool fillWidth;
@@ -72,7 +69,7 @@ class MgrTasksTable extends StatelessWidget {
     Widget tap(Widget child) => TableRowInkWell(
           onTap: () {
             Logger.action('tap:mgrTaskRow', {'task': task.id});
-            showMgrTaskDetail(context, task, now: now, canOpenInTasks: canOpenInTasks);
+            showTeamTaskSheet(context, task.id);
           },
           child: child,
         );
@@ -133,121 +130,6 @@ class MgrTasksTable extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: SizedBox(width: 860, child: body),
             ),
-    );
-  }
-}
-
-/// A task's details, read only (the managers screen never writes): its
-/// fields and its whole log; with "ניהול משימות" also "פתיחה במשימות".
-Future<void> showMgrTaskDetail(
-  BuildContext context,
-  TeamTask task, {
-  required DateTime now,
-  required bool canOpenInTasks,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (sheetContext) => Directionality(
-      textDirection: TextDirection.rtl,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetContext).size.height * 0.85),
-        child: MgrTaskDetail(
-          task: task,
-          now: now,
-          onOpenInTasks: canOpenInTasks
-              ? () {
-                  Logger.action('tap:mgrOpenInTasks', {'task': task.id});
-                  Navigator.of(sheetContext).pop();
-                  final prefix = EnvironmentService.instance.routePrefix;
-                  context.go('$prefix/team-tasks?task=${task.id}');
-                }
-              : null,
-        ),
-      ),
-    ),
-  );
-}
-
-class MgrTaskDetail extends StatelessWidget {
-  const MgrTaskDetail({super.key, required this.task, required this.now, this.onOpenInTasks});
-
-  final TeamTask task;
-  final DateTime now;
-  final VoidCallback? onOpenInTasks;
-
-  Widget _kv(String key, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Text.rich(TextSpan(children: [
-          TextSpan(text: '$key: ', style: const TextStyle(color: Color(0xFF616161))),
-          TextSpan(text: value),
-        ])),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final deadline = mgrExportRow(task, now)[4];
-    return SingleChildScrollView(
-      key: const Key('mgr-task-detail'),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(task.title,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: 'סגירה',
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-          _kv('שיוך', teamTaskLinkLabel(task)),
-          _kv('אחראים', teamTaskOwnerNames(task).join(', ')),
-          _kv('דחיפות', task.urgency.hebrewLabel),
-          _kv('סטטוס', task.status.hebrewLabel),
-          _kv('דדליין', deadline.isEmpty ? 'אין' : deadline),
-          _kv('נוצרה', mgrDate(task.createdAt)),
-          if (task.description.trim().isNotEmpty) _kv('פירוט', task.description.trim()),
-          const SizedBox(height: 12),
-          const Text('יומן עדכונים', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          if (task.updates.isEmpty)
-            const Text('אין עדיין עדכונים', style: TextStyle(color: Color(0xFF9E9E9E)))
-          else
-            for (final entry in task.updates)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      [mgrDate(entry.at), if (entry.byName != null) entry.byName!].join(' · '),
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF757575)),
-                    ),
-                    Text(entry.text),
-                  ],
-                ),
-              ),
-          if (onOpenInTasks != null) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: const Key('mgr-open-in-tasks'),
-                onPressed: onOpenInTasks,
-                icon: const Icon(Icons.open_in_new),
-                label: const Text('פתיחה במשימות'),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

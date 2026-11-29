@@ -10,6 +10,7 @@ import '../../../../data/repositories/team_task_repository.dart';
 import '../../../../domain/entities/category.dart';
 import '../../../../domain/entities/team_member.dart';
 import '../../../../domain/entities/team_task.dart';
+import '../../../bloc/team_task/team_task_bloc.dart';
 import '../../../bloc/user_selection/user_selection_bloc.dart';
 import '../../../bloc/user_selection/user_selection_state.dart';
 import 'mgr_column_chart.dart';
@@ -29,8 +30,17 @@ class MgrTasksTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.read<UserSelectionBloc>().state;
     if (state is! UserAuthenticated) return const SizedBox.shrink();
-    return BlocProvider(
-      create: (_) => MgrTasksCubit(context.read<TeamTaskRepository>(), state.user),
+    final repository = context.read<TeamTaskRepository>();
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => MgrTasksCubit(repository, state.user)),
+        // The tab's own tasks bloc: a row opens the task's real card, which
+        // needs every task (also for a member with only "מסך מנהלים").
+        BlocProvider(
+          create: (_) => TeamTaskBloc(repository: repository, readAllForSummary: true)
+            ..add(TeamTasksSubscribe(state.user)),
+        ),
+      ],
       child: MgrTasksView(viewer: state.user),
     );
   }
@@ -190,7 +200,6 @@ class _Loaded extends StatelessWidget {
       final table = MgrTasksTable(
         rows: rows,
         now: now,
-        canOpenInTasks: canManageTeamTasks(viewer),
         fillWidth: wide,
       );
       if (wide) {
