@@ -91,8 +91,9 @@ Title "כל המשימות (N)" or "המשימות שבסינון (N)"; rows = e
 open and closed task), open first, then urgency, then quiet days (longest first). Columns: כותרת, שיוך, אחראי,
 דחיפות, סטטוס, דדליין, ימי איחור, ימים בלי עדכון. A tap opens a read-only detail sheet (the task's fields and
 its whole log; no status menu, no log input); a viewer with "ניהול משימות" also gets "פתיחה במשימות", which
-opens the task in the tasks screen (`/team-tasks?task=<id>`) to edit it there. The table has its own "Excel" button (the filtered
-rows, same columns as the cards' export).
+opens the task in the tasks screen (`/team-tasks?task=<id>`) to edit it there. The table has its own "Excel" and "תמונה" buttons
+(Omer, msg 7343): the rows as the table shows them now (current filters), the same columns as the cards'
+export, the image one long picture like the cards'; titled "כל המשימות".
 
 ### Export (Q9, msg 7309, msg 7334)
 
