@@ -14,7 +14,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/core/theme/app_theme.dart';
 import 'package:shavtzak/data/repositories/team_task_repository.dart';
-import 'package:shavtzak/domain/entities/team_member.dart';
 import 'package:shavtzak/domain/entities/team_task.dart';
 import 'package:shavtzak/presentation/bloc/team_task/team_task_bloc.dart';
 import 'package:shavtzak/presentation/bloc/user_selection/user_selection_bloc.dart';
