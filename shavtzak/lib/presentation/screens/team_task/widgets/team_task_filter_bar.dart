@@ -440,7 +440,7 @@ class _TeamTaskFilterBarState extends State<TeamTaskFilterBar> {
         _timeChip(
           keyName: 'team-filter-status-changed',
           name: 'עדכון סטטוס',
-          tooltip: 'סינון לפי מועד שינוי הסטטוס',
+          tooltip: 'סינון לפי העדכון האחרון ביומן',
           selected: filter.statusChanged,
           onPick: _setStatusChanged,
         ),

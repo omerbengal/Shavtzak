@@ -520,12 +520,40 @@ enum TeamTaskTimeRange {
   }
 }
 
-/// When [task]'s status last changed: the stored `statusChangedAt` (kept by
-/// the backend since 19/11/2026), else, for a task done before it existed,
-/// when it was done. Null = its status never changed since it was created.
-DateTime? teamTaskStatusChangedAt(TeamTask task) =>
-    task.statusChangedAt ??
-    (task.status == TeamTaskStatus.done ? task.completedAt : null);
+/// A task's last activity (Omer's boss, 29/11/2026: an open task progresses
+/// only when someone writes in its log): the `at` of its newest log entry
+/// (the log is newest first), else when it was created. A status change does
+/// not count.
+DateTime teamTaskLastActivity(TeamTask task) =>
+    task.updates.isNotEmpty ? task.updates.first.at : task.createdAt;
+
+/// Whole Israel calendar days from [from]'s day to [to]'s day (0 = the same
+/// day). Counted on UTC dates so a DST switch never makes a day 23 hours.
+int israelDaysBetween(DateTime from, DateTime to) {
+  final a = IsraelCalendar.calendarParts(from);
+  final b = IsraelCalendar.calendarParts(to);
+  return DateTime.utc(b.year, b.month, b.day)
+      .difference(DateTime.utc(a.year, a.month, a.day))
+      .inDays;
+}
+
+/// Israel days since [task]'s last activity ([teamTaskLastActivity]); 0 =
+/// written in today (or created today with an empty log). Never negative.
+int teamTaskQuietDays(TeamTask task, DateTime now) {
+  final days = israelDaysBetween(teamTaskLastActivity(task), now);
+  return days < 0 ? 0 : days;
+}
+
+/// Israel days past the deadline of a late task ([isTeamTaskLate]); 0 for
+/// one that is not late (done, no deadline, or due today or later).
+int teamTaskDaysLate(TeamTask task, DateTime now) {
+  if (!isTeamTaskLate(task, now)) return 0;
+  final deadline = task.deadlineDate!;
+  final today = IsraelCalendar.calendarParts(now);
+  return DateTime.utc(today.year, today.month, today.day)
+      .difference(DateTime.utc(deadline.year, deadline.month, deadline.day))
+      .inDays;
+}
 
 /// [groups] with "קיבוץ לפי אירועים" off (Omer, 19/11/2026): every
 /// category's card holds ONE list, its own tasks, those of several events and
@@ -572,8 +600,8 @@ class TeamTaskFilter extends Equatable {
   /// "יצירה": only the tasks created in this range; null = any time.
   final TeamTaskTimeRange? created;
 
-  /// "עדכון סטטוס": only the tasks whose status changed in this range
-  /// ([teamTaskStatusChangedAt]); null = any time.
+  /// "עדכון סטטוס": only the tasks whose last log entry (else creation) is
+  /// in this range ([teamTaskLastActivity], 29/11/2026); null = any time.
   final TeamTaskTimeRange? statusChanged;
 
   const TeamTaskFilter({
@@ -686,7 +714,7 @@ List<TeamTask> applyTeamTaskFilter(
           (!filter.lateOnly || isTeamTaskLate(task, today)) &&
           (filter.created == null || filter.created!.contains(task.createdAt, today)) &&
           (filter.statusChanged == null ||
-              filter.statusChanged!.contains(teamTaskStatusChangedAt(task), today)) &&
+              filter.statusChanged!.contains(teamTaskLastActivity(task), today)) &&
           (search.isEmpty ||
               teamTaskSearchText(task, eventCategoryById, categoryNameById).contains(search)))
         task,

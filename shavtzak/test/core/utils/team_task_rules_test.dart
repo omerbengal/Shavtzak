@@ -460,21 +460,34 @@ void main() {
           isTrue);
     });
 
-    test('"עדכון סטטוס" uses statusChangedAt, else a done task\'s completedAt', () {
+    test('"עדכון סטטוס" counts by the last log entry, else createdAt (29/11/2026)', () {
       final all = {...TeamTaskStatus.values};
+      TaskUpdateEntry entry(DateTime at) =>
+          TaskUpdateEntry(id: 'u${at.day}', text: 'עדכון', at: at, byId: 'm1');
       final tasks = [
-        buildTeamTask(id: 'moved', status: TeamTaskStatus.inProgress, statusChangedAt: israel(15)),
+        // Only a log entry today; the status moved last week.
         buildTeamTask(
-            id: 'doneBefore', status: TeamTaskStatus.done, completedAt: israel(15)),
-        buildTeamTask(id: 'untouched', createdAt: israel(15)),
-        buildTeamTask(id: 'movedLong', status: TeamTaskStatus.inProgress, statusChangedAt: israel(2)),
+            id: 'logged',
+            status: TeamTaskStatus.inProgress,
+            statusChangedAt: israel(9),
+            createdAt: israel(1),
+            updates: [entry(israel(15)), entry(israel(3))]),
+        // The status moved today, the last entry was 3 days ago.
+        buildTeamTask(
+            id: 'moved',
+            status: TeamTaskStatus.inProgress,
+            statusChangedAt: israel(15),
+            createdAt: israel(1),
+            updates: [entry(israel(12))]),
+        // Created today, nothing written yet.
+        buildTeamTask(id: 'fresh', createdAt: israel(15)),
       ];
       final shown = applyTeamTaskFilter(
           tasks,
           TeamTaskFilter(statuses: all, statusChanged: TeamTaskTimeRange.today),
           const {},
           now: now);
-      expect(shown.map((t) => t.id), ['moved', 'doneBefore']);
+      expect(shown.map((t) => t.id), ['logged', 'fresh']);
     });
 
     test('clearing a range', () {
@@ -588,6 +601,41 @@ void main() {
       final watch = Stopwatch()..start();
       search(many, 'בנגל');
       expect(watch.elapsedMilliseconds, lessThan(500));
+    });
+  });
+
+  group('last activity (29/11/2026)', () {
+    final now = DateTime.utc(2026, 11, 15, 10); // 12:00 Israel
+    DateTime israel(int day, [int hour = 12, int minute = 0]) =>
+        DateTime.utc(2026, 11, day, hour - 2, minute);
+    TaskUpdateEntry entry(String id, DateTime at) =>
+        TaskUpdateEntry(id: id, text: 'עדכון', at: at, byId: 'm1');
+
+    test('an empty log counts from createdAt', () {
+      final task = buildTeamTask(createdAt: israel(3));
+      expect(teamTaskLastActivity(task), israel(3));
+    });
+
+    test('the newest entry (the first) wins', () {
+      final task = buildTeamTask(
+          createdAt: israel(1), updates: [entry('b', israel(10)), entry('a', israel(5))]);
+      expect(teamTaskLastActivity(task), israel(10));
+    });
+
+    test('quiet days are Israel calendar days', () {
+      expect(teamTaskQuietDays(buildTeamTask(createdAt: israel(1),
+          updates: [entry('a', israel(15, 23, 30))]), DateTime.utc(2026, 11, 15, 21, 40)), 0);
+      expect(teamTaskQuietDays(buildTeamTask(createdAt: israel(8)), now), 7);
+      expect(teamTaskQuietDays(buildTeamTask(createdAt: israel(15)), now), 0);
+    });
+
+    test('days late: only an open task with a deadline before today', () {
+      expect(teamTaskDaysLate(buildTeamTask(deadline: '2026-11-14', status: TeamTaskStatus.done), now),
+          0);
+      expect(teamTaskDaysLate(buildTeamTask(deadline: '2026-11-15'), now), 0);
+      expect(teamTaskDaysLate(buildTeamTask(deadline: '2026-11-14'), now), 1);
+      expect(teamTaskDaysLate(buildTeamTask(deadline: '2026-10-16'), now), 30);
+      expect(teamTaskDaysLate(buildTeamTask(), now), 0);
     });
   });
 }
