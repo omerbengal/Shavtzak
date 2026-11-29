@@ -103,8 +103,8 @@ rows, same columns as the cards' export).
   עדכון אחרון (date + text), נוצרה, ימים בלי עדכון, ימי איחור. Excel's first row states the active filters
   and the date; the file name `<card name> <dd.MM.yyyy>.xlsx`, saved with `saveXlsxFile`.
 - **"תמונה" = an image of that same detail table** (not of the chart): header with the card name, the date,
-  the filters and the count, then the table. 20 rows per image; more rows = several images ("עמוד 1 מתוך 3"),
-  so a long table stays readable on a phone. Captured and shared through the existing `SharePreviewDialog`
+  the filters and the count, then the table. ONE image with every row, as tall as needed, never split into
+  pages (Omer, msg 7340: "רק אחת. שתהיה ארוכה אם צריך"). Captured and shared through the existing `SharePreviewDialog`
   (share / copy, as the calendar picture).
 
 ## "כל המשימות": the "עדכון סטטוס" chip
