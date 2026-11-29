@@ -13,6 +13,7 @@ import 'package:shavtzak/presentation/screens/team_task/widgets/team_task_sheet.
 import 'package:shavtzak/presentation/screens/team_task/widgets/team_task_style.dart';
 import 'package:shavtzak/presentation/screens/summary/tasks/mgr_tasks_cubit.dart';
 import 'package:shavtzak/presentation/screens/summary/tasks/mgr_tasks_tab.dart';
+import 'package:shavtzak/presentation/screens/summary/tasks/mgr_team_overview_image.dart';
 
 import '../../support/fake_team_task_repository.dart';
 import '../../support/mgr_task_fixture.dart';
@@ -313,6 +314,23 @@ void main() {
     await tester.tap(find.byKey(const Key('mgr-link-box-none')));
     await tester.pump();
     expect(cubit.state.filter.linkKeys, {'none'});
+  });
+
+  testWidgets('"תמונת מצב לצוות" makes one picture of the live tasks (msg 7378)', (tester) async {
+    await pumpTab(tester, size: const Size(1200, 900));
+    await tester.tap(find.byKey(const Key('mgr-overview-button')));
+    await tester.pumpAndSettle();
+    final image = tester.widget<MgrTeamOverviewImage>(find.byType(MgrTeamOverviewImage));
+    expect(image.overview, mgrTeamOverview(fixture(), MgrTaskFilter.none, now));
+    expect(find.byKey(const Key('mgr-overview-table')), findsOneWidget);
+    expect(find.text('כל הצוות'), findsOneWidget);
+    // דנה (m1) is permanent: her line has the shield.
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('mgr-overview-image')),
+            matching: find.byType(PermanentMemberMark)),
+        findsOneWidget);
+    expect(find.textContaining('15/11/2026 12:00'), findsOneWidget);
   });
 
   test('fixture sanity: a done task is not open', () {

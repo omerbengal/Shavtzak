@@ -368,3 +368,79 @@ List<MgrOwnerChoice> mgrOwnerChoices(List<TeamTask> tasks, List<TeamMember> memb
       if (!known.contains(id)) MgrOwnerChoice(id, unknownMemberLabel, hasTasks: true),
   ];
 }
+
+/// One line of the team overview picture: a member (or the whole team,
+/// [id] '') and how many of their open tasks are in each column.
+class MgrOverviewRow extends Equatable {
+  const MgrOverviewRow(this.id, {this.late = 0, this.quiet = 0, this.high = 0, this.total = 0});
+  final String id;
+
+  /// Past the deadline.
+  final int late;
+
+  /// No log entry for more than [mgrOverviewQuietDays] days (an empty log
+  /// counts from creation).
+  final int quiet;
+
+  /// High urgency.
+  final int high;
+
+  /// Tasks in at least one column, each once.
+  final int total;
+
+  @override
+  List<Object?> get props => [id, late, quiet, high, total];
+}
+
+class MgrTeamOverview extends Equatable {
+  const MgrTeamOverview(this.rows, this.team);
+  final List<MgrOverviewRow> rows;
+
+  /// "כל הצוות": every task once, also one with several owners.
+  final MgrOverviewRow team;
+
+  @override
+  List<Object?> get props => [rows, team];
+}
+
+/// "בלי עדכון מעל 3 ימים": more than this many quiet days.
+const int mgrOverviewQuietDays = 3;
+
+/// "תמונת מצב לצוות" (Omer, msg 7378), the morning overview picture from live
+/// data: the open tasks passing the אחראי and שיוך filters (not the charts'
+/// selections), per owner: past deadline / no update for more than 3 days /
+/// high urgency / total. A task counts in every column it fits and once in
+/// the total; one fitting no column is left out, and so is a member with no
+/// task left. With an owner filter only the picked members get a line.
+/// Order: the largest total first, then late, quiet, high.
+MgrTeamOverview mgrTeamOverview(List<TeamTask> tasks, MgrTaskFilter filter, DateTime now) {
+  bool late(TeamTask t) => teamTaskDaysLate(t, now) > 0;
+  bool quiet(TeamTask t) => teamTaskDaysSinceActivity(t, now) > mgrOverviewQuietDays;
+  bool high(TeamTask t) => t.urgency == TeamTaskUrgency.high;
+  final shown = [
+    for (final t in tasks)
+      if (_isOpen(t) && _passesDropdowns(t, filter) && (late(t) || quiet(t) || high(t))) t,
+  ];
+  MgrOverviewRow count(String id, Iterable<TeamTask> rows) => MgrOverviewRow(
+        id,
+        late: rows.where(late).length,
+        quiet: rows.where(quiet).length,
+        high: rows.where(high).length,
+        total: rows.length,
+      );
+  final byOwner = <String, List<TeamTask>>{};
+  for (final t in shown) {
+    for (final id in t.ownerIds.toSet()) {
+      if (filter.ownerIds.isNotEmpty && !filter.ownerIds.contains(id)) continue;
+      (byOwner[id] ??= []).add(t);
+    }
+  }
+  final rows = [for (final e in byOwner.entries) count(e.key, e.value)]
+    ..sort((a, b) {
+      for (final d in [b.total - a.total, b.late - a.late, b.quiet - a.quiet, b.high - a.high]) {
+        if (d != 0) return d;
+      }
+      return a.id.compareTo(b.id);
+    });
+  return MgrTeamOverview(rows, count('', shown));
+}

@@ -18,6 +18,7 @@ import 'mgr_export_actions.dart';
 import 'mgr_filter_pickers.dart';
 import 'mgr_tasks_cubit.dart';
 import 'mgr_tasks_table.dart';
+import 'mgr_team_overview_image.dart';
 
 /// The "משימות" tab of מסך מנהלים (29/11/2026): five cards of column charts
 /// that cross-filter each other and the tasks table, an owner and a link
@@ -158,6 +159,16 @@ class _Loaded extends StatelessWidget {
       onOwners: cubit.setOwners,
       onLinks: cubit.setLinks,
       onClear: cubit.clear,
+      onOverview: () => showMgrTeamOverview(
+        context,
+        overview: mgrTeamOverview(tasks, filter, now),
+        members: members,
+        // Only the two dropdowns shape this picture.
+        filterLabel: mgrFilterLabel(MgrTaskFilter(ownerIds: filter.ownerIds, linkKeys: filter.linkKeys),
+            ownerName: (id) => ownerNames[id] ?? unknownMemberLabel,
+            linkName: (key) => linkNames[key] ?? ''),
+        now: now,
+      ),
     );
 
     final cards = [
@@ -267,6 +278,7 @@ class _FilterBar extends StatelessWidget {
     required this.onOwners,
     required this.onLinks,
     required this.onClear,
+    required this.onOverview,
   });
 
   final List<MgrOwnerChoice> owners;
@@ -276,6 +288,9 @@ class _FilterBar extends StatelessWidget {
   final void Function(Set<String>) onOwners;
   final void Function(Set<String>) onLinks;
   final void Function(MgrChart) onClear;
+
+  /// "תמונת מצב לצוות" (Omer, msg 7378).
+  final VoidCallback onOverview;
 
   @override
   Widget build(BuildContext context) {
@@ -331,6 +346,20 @@ class _FilterBar extends StatelessWidget {
                       style: const TextStyle(fontSize: 13, color: Color(0xFF616161)),
                     ),
                   ],
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    key: const Key('mgr-overview-button'),
+                    onPressed: onOverview,
+                    icon: const Icon(Icons.groups_outlined, size: 18),
+                    label: const Text('תמונת מצב לצוות'),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: const VisualDensity(vertical: -2),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                  ),
                 ),
                 if (selected.isNotEmpty) ...[
                   const SizedBox(height: 6),
