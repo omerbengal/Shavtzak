@@ -26,8 +26,11 @@ feature and registers it.
 - Made-up names only (the repo is public). Never real team members.
 - A short feature that fits one screen = an **image** (shown 5 s). A flow with steps = a **video**,
   at most 30 s (aim for 10-15).
-- One story per feature. Each story has an audience: `all` (default), `managers`, `permanent`
-  (blue-shield members; managers see everything).
+- One story per feature. Each story has an audience: `all` (default), `managers` (admins),
+  `permanent` (blue-shield members), `summary` (everyone who opens מסך מנהלים: admins and members
+  with that permission, Omer 29/11/2026); admins see everything. An app version from before an
+  audience existed reads it as `all`, so write a story with a new audience only after the build that
+  knows it is live.
 
 ## Steps
 
@@ -69,7 +72,7 @@ feature and registers it.
 
 7. **Register it** - only after the merge, and only with Omer's OK (production data): in
    `utilities/information` **append** to `WhatsNewStories`
-   `{type: 'video'|'image', file: 'stories/<id>.mp4', audience: 'all'|'managers'|'permanent'}`
+   `{type: 'video'|'image', file: 'stories/<id>.mp4', audience: 'all'|'managers'|'permanent'|'summary'}`
    (the list's order is the playing order), keeping every story already there. Read it back after
    writing. A release with no new story leaves the list as it is (never empty it to "reset" it).
    Removing a story = delete its item from the list (+ its file, step 6). Every signed-in member in

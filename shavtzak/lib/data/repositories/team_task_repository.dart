@@ -49,10 +49,21 @@ class TeamTaskRepository {
 
   /// [watchTasksFor], joined with live events, categories, topics and
   /// members, so renaming any of them re-emits the affected tasks.
-  Stream<TeamTaskBoard> watchBoardFor(TeamMember viewer) {
+  Stream<TeamTaskBoard> watchBoardFor(TeamMember viewer) => _joined(watchTasksFor(viewer));
+
+  /// The board of the "משימות" tab in מסך מנהלים (29/11/2026): every task
+  /// for a viewer who may read them all ([canSeeAllTeamTasksInSummary]; the
+  /// Firestore rule grants "מסך מנהלים" read-only access), else as
+  /// [watchBoardFor].
+  Stream<TeamTaskBoard> watchSummaryBoard(TeamMember viewer) =>
+      _joined(canSeeAllTeamTasksInSummary(viewer)
+          ? _database.watchAllTeamTasks()
+          : watchTasksFor(viewer));
+
+  Stream<TeamTaskBoard> _joined(Stream<List<TeamTask>> tasksStream) {
     return Rx.combineLatest6<List<TeamTask>, List<Event>, List<Category>, List<TaskTopic>,
         List<TeamMember>, List<TaskTopic>, TeamTaskBoard>(
-      watchTasksFor(viewer),
+      tasksStream,
       _database.watchEvents().startWith(const []),
       _database.watchCategories().startWith(const []),
       _database.watchTaskTopics().startWith(const []),

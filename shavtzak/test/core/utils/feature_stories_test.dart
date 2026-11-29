@@ -54,6 +54,36 @@ void main() {
     test('nothing for them = empty (no stories screen)', () {
       expect(storiesFor([managers], isAdmin: false, isPermanent: true), isEmpty);
     });
+ 
+    // "מסך מנהלים" (Omer, msg 7408): admins and members with that permission.
+    const summary = FeatureStory(
+        type: FeatureStoryType.video,
+        file: 'stories/mgr-tasks.mp4',
+        audience: FeatureStoryAudience.summaryScreen);
+
+    test('"summary" parses, and an unknown audience is still everyone', () {
+      expect(
+          parseFeatureStories([
+            {'type': 'video', 'file': 'stories/mgr-tasks.mp4', 'audience': 'summary'},
+          ]),
+          [summary]);
+      expect(
+          parseFeatureStories([
+            {'type': 'video', 'file': 'stories/x.mp4', 'audience': 'later'},
+          ]).single.audience,
+          FeatureStoryAudience.all);
+    });
+
+    test('a "summary" story: admins and members with מסך מנהלים only', () {
+      expect(storiesFor([summary], isAdmin: false, isPermanent: true), isEmpty);
+      expect(
+          storiesFor([summary], isAdmin: false, isPermanent: false, hasSummaryScreen: true),
+          [summary]);
+      expect(storiesFor([summary], isAdmin: true, isPermanent: false), [summary]);
+      // "managers" stays admins only.
+      expect(storiesFor([managers], isAdmin: false, isPermanent: true, hasSummaryScreen: true),
+          isEmpty);
+    });
   });
 
   group('storiesFromQuery', () {

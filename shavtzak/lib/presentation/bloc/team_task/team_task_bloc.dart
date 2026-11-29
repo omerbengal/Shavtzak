@@ -49,9 +49,16 @@ class TeamTaskBloc extends Bloc<TeamTaskEvent, TeamTaskState> {
   /// Changes not sent yet, per task and field, laid over everything else.
   final Map<String, Map<String, TeamTask Function(TeamTask task)>> _drafts = {};
 
+  /// The managers screen's own bloc (29/11/2026): it streams every task to a
+  /// member with "מסך מנהלים" too ([TeamTaskRepository.watchSummaryBoard]),
+  /// so its task card opens any of them; editing still follows
+  /// [canManageTeamTasks].
+  final bool readAllForSummary;
+
   TeamTaskBloc({
     required TeamTaskRepository repository,
     DateTime Function()? clock,
+    this.readAllForSummary = false,
   })  : _repository = repository,
         _clock = clock ?? DateTime.now,
         super(const TeamTasksInitial()) {
@@ -130,7 +137,10 @@ class TeamTaskBloc extends Bloc<TeamTaskEvent, TeamTaskState> {
     _board = null;
     _pending.clear();
     _drafts.clear();
-    _subscription = _repository.watchBoardFor(viewer).listen(
+    _subscription = (readAllForSummary
+            ? _repository.watchSummaryBoard(viewer)
+            : _repository.watchBoardFor(viewer))
+        .listen(
       (board) => add(_BoardArrived(board)),
       onError: (Object error) {
         // A dead stream (sign-out, a refused query) must not block the next

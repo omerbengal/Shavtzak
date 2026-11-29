@@ -211,4 +211,18 @@ void main() {
     await pumpEventQueue();
     expect(repository.viewers, hasLength(2));
   });
+
+  test("the managers screen's bloc streams every task, editing stays for managers (msg 7355)",
+      () async {
+    final summary = TeamTaskBloc(repository: repository, clock: () => now, readAllForSummary: true);
+    addTearDown(summary.close);
+    final reader = buildMember(id: 'r', name: 'יובל', canAccessSummaryScreen: true);
+    summary.add(TeamTasksSubscribe(reader));
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.summaryViewers, [reader]);
+    repository.controller.add(TeamTaskBoard(tasks: [mine, theirs]));
+    final state = await summary.stream.firstWhere((s) => s is TeamTasksLoaded) as TeamTasksLoaded;
+    expect(state.taskById('b'), isNotNull);
+    expect(state.canManage, isFalse);
+  });
 }

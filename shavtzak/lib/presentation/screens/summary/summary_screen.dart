@@ -11,7 +11,6 @@ import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_event.dart';
 import '../../bloc/category/category_state.dart';
 import '../../../domain/entities/assignment.dart';
-import '../../../domain/entities/checklist_item.dart';
 import '../../bloc/user_selection/user_selection_bloc.dart';
 import '../../bloc/user_selection/user_selection_event.dart';
 import '../../bloc/user_selection/user_selection_state.dart';
@@ -21,7 +20,6 @@ import '../../bloc/event/event_state.dart';
 import '../../bloc/assignment/assignment_bloc.dart';
 import '../../bloc/assignment/assignment_event.dart';
 import '../../bloc/assignment/assignment_state.dart';
-import '../../bloc/checklist/checklist_bloc.dart';
 import '../../../data/repositories/assignment_label_repository.dart';
 import '../../../data/repositories/category_repository.dart';
 import '../../../data/repositories/event_repository.dart';
@@ -29,11 +27,12 @@ import 'widgets/calendar_share/calendar_share_flow_dialog.dart';
 import 'widgets/summary_header_cards.dart';
 import 'widgets/events_overview_chart.dart';
 import 'widgets/staffing_status_chart.dart';
-import 'widgets/checklist_compliance_chart.dart';
 import 'widgets/event_summary_tile.dart';
 import 'widgets/category_summary_card.dart';
 import '../../bloc/event_item/event_item_state.dart';
 import '../../bloc/event_item/event_item_bloc.dart';
+import '../../../core/theme/app_theme.dart';
+import 'tasks/mgr_tasks_tab.dart';
 
 /// Summary screen - dashboard for managers
 /// Accessible directly via /summary route (not part of main navigation)
@@ -48,6 +47,9 @@ class _SummaryScreenState extends State<SummaryScreen> {
   List<Assignment> _lastKnownAssignments = const [];
   bool _isPreparingCalendarShare = false;
 
+  /// The tab shown: "אירועים" (false) or "משימות" (true, 29/11/2026).
+  bool _tasksTab = false;
+
   @override
   void initState() {
     super.initState();
@@ -58,7 +60,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
   void _loadData() {
     final eventBloc = context.read<EventBloc>();
     final assignmentBloc = context.read<AssignmentBloc>();
-    final checklistBloc = context.read<ChecklistBloc>();
     final categoryBloc = context.read<CategoryBloc>();
 
     if (_shouldLoadEvents(eventBloc.state)) {
@@ -66,9 +67,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
     }
     if (_shouldLoadAssignments(assignmentBloc.state)) {
       assignmentBloc.add(const LoadAssignments());
-    }
-    if (_shouldLoadChecklistItems(checklistBloc.state)) {
-      checklistBloc.add(LoadChecklistItems());
     }
     if (_shouldLoadCategories(categoryBloc.state)) {
       categoryBloc.add(const LoadCategories());
@@ -87,11 +85,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
     if (state is AssignmentsLoaded) return state.filterType != 'all';
     if (state is AssignmentsEmpty) return state.message != 'אין שיבוצים במערכת';
     return true;
-  }
-
-  bool _shouldLoadChecklistItems(ChecklistState state) {
-    if (state is ChecklistLoading) return false;
-    return state is! ChecklistLoaded;
   }
 
   bool _shouldLoadCategories(CategoryState state) {
@@ -166,7 +159,57 @@ class _SummaryScreenState extends State<SummaryScreen> {
           ],
         ),
         body: SafeArea(
-          child: _buildBody(),
+          child: Column(
+            children: [
+              _buildTabs(),
+              Expanded(
+                child: _tasksTab ? const MgrTasksTab() : _buildBody(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "אירועים | משימות" (Omer, 29/11/2026), the du-yomi switch's colours,
+  /// the first tab on the right.
+  Widget _buildTabs() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              // Explicit colours: the theme's selected segment is unreadable.
+              style: SegmentedButton.styleFrom(
+                selectedBackgroundColor: AppTheme.primaryDark,
+                selectedForegroundColor: Colors.white,
+                visualDensity: const VisualDensity(vertical: -4),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(0, 34),
+              ),
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  label: Text('אירועים', key: Key('summary-tab-events')),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text('משימות', key: Key('summary-tab-tasks')),
+                ),
+              ],
+              selected: {_tasksTab},
+              onSelectionChanged: (selection) {
+                Logger.action('toggle:summaryTab', {'tasks': selection.first});
+                setState(() => _tasksTab = selection.first);
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -182,8 +225,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
           builder: (context, eventState) {
             return BlocBuilder<AssignmentBloc, AssignmentState>(
               builder: (context, assignmentState) {
-                return BlocBuilder<ChecklistBloc, ChecklistState>(
-                  builder: (context, checklistState) {
                     return StreamBuilder<List<AssignmentLabel>>(
                       stream: context
                           .read<AssignmentLabelRepository>()
@@ -191,9 +232,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
                       builder: (context, labelSnapshot) {
                         final isEventBlocking = eventState is EventLoading ||
                             eventState is EventInitial;
-                        final isChecklistBlocking =
-                            checklistState is ChecklistLoading ||
-                                checklistState is ChecklistInitial;
                         final hasAssignmentData =
                             assignmentState is AssignmentsLoaded ||
                                 assignmentState is AssignmentSlotsLoaded ||
@@ -203,9 +241,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                                     assignmentState is AssignmentInitial) &&
                                 !hasAssignmentData;
 
-                        if (isEventBlocking ||
-                            isChecklistBlocking ||
-                            isAssignmentBlocking) {
+                        if (isEventBlocking || isAssignmentBlocking) {
                           return const Center(
                             child: CircularProgressIndicator(),
                           );
@@ -213,8 +249,8 @@ class _SummaryScreenState extends State<SummaryScreen> {
 
                         // Deactivated events have no presence in the summary —
                         // exclude them up front so every downstream metric
-                        // (counts, staffing %, category breakdown, checklist
-                        // compliance) ignores them.
+                        // (counts, staffing %, category breakdown)
+                        // ignores them.
                         final events = eventState is EventsLoaded
                             ? eventState.events
                                 .where((e) => !e.isDeactivated)
@@ -237,10 +273,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
                           labelSnapshot.data ?? const <AssignmentLabel>[],
                         );
                         _lastKnownAssignments = assignments;
-
-                        final checklistItems = checklistState is ChecklistLoaded
-                            ? checklistState.items
-                            : <ChecklistItem>[];
 
                         final now = DateTime.now();
                         final today =
@@ -272,21 +304,17 @@ class _SummaryScreenState extends State<SummaryScreen> {
                         final metrics = _computeMetrics(
                           upcomingEvents,
                           assignments,
-                          checklistItems,
                         );
 
                         final summaryCardsData = computeSummaryCardsData(
                           events,
                           assignments,
-                          checklistItems,
                         );
 
                         return _buildContent(metrics, assignments,
                             upcomingEvents, categories, summaryCardsData);
                       },
                     );
-                  },
-                );
               },
             );
           },
@@ -342,7 +370,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: SizedBox(
-              height: isWideScreen ? 220 : 580,
+              height: isWideScreen ? 220 : 380,
               child: isWideScreen
                   ? _buildHorizontalCharts(metrics)
                   : _buildVerticalCharts(metrics),
@@ -449,13 +477,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
             isVerticalLayout: false,
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: ChecklistComplianceChart(
-            data: metrics.checklistData,
-            isVerticalLayout: false,
-          ),
-        ),
       ],
     );
   }
@@ -476,13 +497,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
             isVerticalLayout: true,
           ),
         ),
-        const SizedBox(height: 20),
-        Expanded(
-          child: ChecklistComplianceChart(
-            data: metrics.checklistData,
-            isVerticalLayout: true,
-          ),
-        ),
       ],
     );
   }
@@ -490,7 +504,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
   _SummaryMetrics _computeMetrics(
     List<Event> upcomingEvents,
     List<Assignment> allAssignments,
-    List<ChecklistItem> allChecklistItems,
   ) {
     // Get event IDs for filtering
     final upcomingEventIds = upcomingEvents.map((e) => e.id).toSet();
@@ -500,23 +513,11 @@ class _SummaryScreenState extends State<SummaryScreen> {
         .where((a) => upcomingEventIds.contains(a.eventId))
         .toList();
 
-    // Filter checklist items to upcoming events only
-    final upcomingChecklistItems = allChecklistItems
-        .where((c) => upcomingEventIds.contains(c.eventId))
-        .toList();
-
     // Create assignment lookup by event
     final assignmentsByEvent = <String, List<Assignment>>{};
     for (final assignment in upcomingAssignments) {
       assignmentsByEvent.putIfAbsent(assignment.eventId, () => []);
       assignmentsByEvent[assignment.eventId]!.add(assignment);
-    }
-
-    // Create checklist lookup by event
-    final checklistByEvent = <String, List<ChecklistItem>>{};
-    for (final item in upcomingChecklistItems) {
-      checklistByEvent.putIfAbsent(item.eventId, () => []);
-      checklistByEvent[item.eventId]!.add(item);
     }
 
     // Compute events overview data
@@ -528,16 +529,11 @@ class _SummaryScreenState extends State<SummaryScreen> {
     int totalSlots = 0;
     int filledSlots = 0;
 
-    // Compute checklist totals
-    int totalChecklistCompleted = 0;
-    int totalChecklistPending = 0;
-
     // Build event summaries
     final eventSummaries = <EventSummaryData>[];
 
     for (final event in upcomingEvents) {
       final eventAssignments = assignmentsByEvent[event.id] ?? [];
-      final eventChecklistItems = checklistByEvent[event.id] ?? [];
       final status = EventAssignmentStatusHelper.calculateStatus(
         event,
         eventAssignments,
@@ -586,22 +582,12 @@ class _SummaryScreenState extends State<SummaryScreen> {
         }
       }
 
-      // Compute checklist stats for this event
-      final eventChecklistCompleted =
-          eventChecklistItems.where((i) => i.status).length;
-      final eventChecklistPending =
-          eventChecklistItems.where((i) => !i.status).length;
-
-      totalChecklistCompleted += eventChecklistCompleted;
-      totalChecklistPending += eventChecklistPending;
-
       // Create event summary
       eventSummaries.add(EventSummaryData(
         event: event,
         filledSlots: eventFilledSlots,
         totalSlots: eventTotalSlots,
         missingRoles: missingRoles,
-        checklistItems: eventChecklistItems,
       ));
     }
 
@@ -614,10 +600,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
       staffingData: StaffingStatusData(
         filledSlots: filledSlots,
         unfilledSlots: totalSlots - filledSlots,
-      ),
-      checklistData: ChecklistComplianceData(
-        completedItems: totalChecklistCompleted,
-        pendingItems: totalChecklistPending,
       ),
       eventSummaries: eventSummaries,
     );
@@ -697,13 +679,11 @@ class _SummaryScreenState extends State<SummaryScreen> {
 class _SummaryMetrics {
   final EventsOverviewData eventsOverviewData;
   final StaffingStatusData staffingData;
-  final ChecklistComplianceData checklistData;
   final List<EventSummaryData> eventSummaries;
 
   const _SummaryMetrics({
     required this.eventsOverviewData,
     required this.staffingData,
-    required this.checklistData,
     required this.eventSummaries,
   });
 }
