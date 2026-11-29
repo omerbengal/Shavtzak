@@ -17,6 +17,7 @@ import '../bloc/event/event_state.dart';
 import '../bloc/team/team_bloc.dart';
 import '../bloc/team/team_event.dart';
 import '../bloc/team/team_state.dart';
+import 'app_text_field.dart';
 import 'map_location_picker.dart';
 
 /// Dialog for exporting shamap details into clipboard in Google Sheets format
@@ -392,7 +393,7 @@ class _ShamapExportDialogState extends State<ShamapExportDialog> {
           ),
         ),
         const SizedBox(height: 12),
-        TextField(
+        AppTextField(
           controller: _shamapLocationController,
           autofocus: false,
           maxLines: 1,

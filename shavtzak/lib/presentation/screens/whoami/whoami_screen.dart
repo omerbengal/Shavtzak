@@ -10,6 +10,7 @@ import '../../../domain/entities/team_member.dart';
 import '../../bloc/user_selection/user_selection_bloc.dart';
 import '../../bloc/user_selection/user_selection_event.dart';
 import '../../bloc/user_selection/user_selection_state.dart';
+import '../../widgets/app_text_field.dart';
 import '../../widgets/loading_overlay.dart';
 import '../../widgets/passcode_verification_dialog.dart';
 import '../../widgets/test_environment_indicator.dart';
@@ -272,7 +273,7 @@ class _WhoamiScreenState extends State<WhoamiScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 32),
-                  TextField(
+                  AppTextField(
                     controller: _searchController,
                     focusNode: _searchFocusNode,
                     decoration: const InputDecoration(
