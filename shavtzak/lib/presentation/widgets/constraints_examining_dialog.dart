@@ -8,6 +8,7 @@ import '../bloc/team/team_bloc.dart';
 import '../bloc/team/team_event.dart' as team;
 import '../bloc/team/team_state.dart';
 import '../utils/constraint_warning_actions.dart';
+import 'app_text_field.dart';
 
 class ConstraintsExaminingDialog extends StatefulWidget {
   const ConstraintsExaminingDialog({super.key});
@@ -117,7 +118,7 @@ class _ConstraintsExaminingDialogState
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: TextField(
+                    child: AppTextField(
                       controller: _searchController,
                       decoration: InputDecoration(
                         hintText: 'חיפוש לפי שם חבר צוות או הערת מגבלה...',

@@ -6,6 +6,7 @@ import '../../../core/debug/logger.dart';
 import '../../../core/services/environment_service.dart';
 import '../../../core/constants/role_types.dart';
 import '../../../core/utils/rtl_text_field_utils.dart';
+import '../../widgets/app_text_field.dart';
 import 'widgets/collection_viewer.dart';
 
 /// A hidden diagnostic screen for viewing Firestore data in real-time.
@@ -1012,7 +1013,7 @@ class _DbPreviewScreenState extends State<DbPreviewScreen> {
     return Container(
       padding: const EdgeInsets.all(8),
       color: Colors.grey.shade100,
-      child: TextField(
+      child: AppTextField(
         controller: _searchController,
         focusNode: _searchFocusNode,
         decoration: InputDecoration(
