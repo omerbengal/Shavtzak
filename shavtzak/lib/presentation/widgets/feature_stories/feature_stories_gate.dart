@@ -130,7 +130,11 @@ class _FeatureStoriesGateState extends State<FeatureStoriesGate> {
       final seen = await _source.seenFiles();
       if (seen != null) {
         stories = unseenStories(
-          storiesFor(_source.stories, isAdmin: user.isAdmin, isPermanent: user.isPermanent),
+          storiesFor(_source.stories,
+              isAdmin: user.isAdmin,
+              isPermanent: user.isPermanent,
+              // The same permission the router checks for /summary.
+              hasSummaryScreen: user.canAccessSummaryScreen),
           seen,
         );
         // Marked as the screen opens, so a tab closed mid-story never loops.

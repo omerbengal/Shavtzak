@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 /// one story per feature, an image (a short feature) or a video (a flow, up
 /// to 30 s). A standing list (26/11/2026), not tied to a version, in
 /// `utilities/information` → `WhatsNewStories`:
-/// `[{type: video|image, file: 'stories/x.mp4', audience: all|managers|permanent}]`.
+/// `[{type: video|image, file: 'stories/x.mp4', audience: all|managers|permanent|summary}]`.
 /// Each story shows once per browser while it is in the list (a story added
 /// later shows alone); one taken out of the list never shows. Missing or
 /// empty = no stories screen. Pure rules; the screen is
@@ -13,8 +13,12 @@ import 'package:equatable/equatable.dart';
 enum FeatureStoryType { image, video }
 
 /// Who sees a story. `all` = every member; `managers` = admins;
-/// `permanent` = permanent members (blue shield). Admins see every story.
-enum FeatureStoryAudience { all, managers, permanent }
+/// `permanent` = permanent members (blue shield); `summary` = everyone who
+/// opens מסך מנהלים: admins and members with that permission (Omer, msg
+/// 7408). Admins see every story. An app from before `summary` reads it as
+/// `all` (unknown audience), so write a `summary` story only once the build
+/// that knows it is live.
+enum FeatureStoryAudience { all, managers, permanent, summaryScreen }
 
 /// How long an image story stays up (its bar fills over this time).
 const Duration featureStoryImageDuration = Duration(seconds: 5);
@@ -56,6 +60,7 @@ List<FeatureStory> parseFeatureStories(dynamic raw) {
     final audience = switch (item['audience']) {
       'managers' => FeatureStoryAudience.managers,
       'permanent' => FeatureStoryAudience.permanent,
+      'summary' => FeatureStoryAudience.summaryScreen,
       _ => FeatureStoryAudience.all,
     };
     stories.add(FeatureStory(type: type, file: file.trim(), audience: audience));
@@ -64,16 +69,19 @@ List<FeatureStory> parseFeatureStories(dynamic raw) {
 }
 
 /// The stories a member sees, in order. A non-permanent member sees only
-/// the `all` ones; an admin sees every story.
+/// the `all` ones (and `summary` ones with [hasSummaryScreen], the "מסך
+/// מנהלים" permission); an admin sees every story.
 List<FeatureStory> storiesFor(
   List<FeatureStory> all, {
   required bool isAdmin,
   required bool isPermanent,
+  bool hasSummaryScreen = false,
 }) {
   bool sees(FeatureStory story) => switch (story.audience) {
         FeatureStoryAudience.all => true,
         FeatureStoryAudience.managers => isAdmin,
         FeatureStoryAudience.permanent => isAdmin || isPermanent,
+        FeatureStoryAudience.summaryScreen => isAdmin || hasSummaryScreen,
       };
   return [for (final story in all) if (sees(story)) story];
 }
