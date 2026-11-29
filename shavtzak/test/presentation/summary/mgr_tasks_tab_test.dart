@@ -174,6 +174,18 @@ void main() {
     await tester.tap(find.byKey(const Key('mgr-filter-owner')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('mgr-owner-search')), findsOneWidget);
+    // Permanent on top; the others in a closed fold at the bottom (msg 7372).
+    expect(find.byKey(const Key('mgr-owner-m1')), findsOneWidget);
+    expect(find.byKey(const Key('mgr-owner-m2')), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byType(ExpansionTile), matching: find.byType(Checkbox, skipOffstage: false)),
+        findsNothing,
+        reason: 'the fold has no select-all box');
+    expect(tester.getTopLeft(find.byKey(const Key('mgr-owner-others'))).dy,
+        greaterThan(tester.getTopLeft(find.byKey(const Key('mgr-owner-m1'))).dy));
+    await tester.tap(find.byKey(const Key('mgr-owner-others')));
+    await tester.pumpAndSettle();
     // גיל owns nothing: shown, greyed, not pickable.
     final gil = tester.widget<CheckboxListTile>(find.byKey(const Key('mgr-owner-m3')));
     expect(gil.onChanged, isNull);
@@ -183,7 +195,7 @@ void main() {
     await tester.pump();
     expect(cubit.state.filter.ownerIds, {'m1', 'm2'});
     await tester.enterText(find.byKey(const Key('mgr-owner-search')), 'אב');
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('mgr-owner-m1')), findsNothing);
     expect(find.byKey(const Key('mgr-owner-m2')), findsOneWidget);
     await tester.tap(find.byKey(const Key('mgr-picker-done')));
@@ -269,6 +281,38 @@ void main() {
         find.descendant(
             of: find.byKey(const Key('mgr-owner-m2')), matching: find.byType(PermanentMemberMark)),
         findsNothing);
+  });
+
+  testWidgets('a search for a member who is not permanent opens their fold', (tester) async {
+    await pumpTab(tester);
+    await tester.tap(find.byKey(const Key('mgr-filter-owner')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mgr-owner-m2')), findsNothing);
+    await tester.enterText(find.byKey(const Key('mgr-owner-search')), 'אבי');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mgr-owner-m2')), findsOneWidget);
+  });
+
+  testWidgets('"ללא שיוך" lines up with the boxes of the folds (msg 7372)', (tester) async {
+    final cat = buildCategory(id: 'c1', name: 'חנוכה');
+    final e1 = buildEvent(id: 'e1', name: 'הדלקה', categoryId: 'c1');
+    await pumpTab(tester,
+        with_: TeamTaskBoard(tasks: [
+          buildTeamTask(id: 'a', link: const TaskLink(TaskLinkType.event, 'e1'), event: e1, events: [e1], createdAt: now),
+          buildTeamTask(id: 'b', createdAt: now),
+        ], members: members, categories: [cat]));
+    await tester.tap(find.byKey(const Key('mgr-filter-link')));
+    await tester.pumpAndSettle();
+    final head = tester.getRect(find.byKey(const Key('mgr-link-group-box-0')));
+    final none = tester.getRect(find.byKey(const Key('mgr-link-box-none')));
+    expect(none.right, head.right);
+    expect(none.width, head.width);
+    final headText = tester.widget<Text>(find.text('חנוכה'));
+    final noneText = tester.widget<Text>(find.text('ללא שיוך').last);
+    expect(noneText.style?.fontWeight, headText.style?.fontWeight);
+    await tester.tap(find.byKey(const Key('mgr-link-box-none')));
+    await tester.pump();
+    expect(cubit.state.filter.linkKeys, {'none'});
   });
 
   test('fixture sanity: a done task is not open', () {

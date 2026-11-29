@@ -142,8 +142,7 @@ Future<void> showMgrOwnerPicker(
 }) =>
     _showPicker(
       context,
-      (sheetContext) =>
-          _OwnerPicker(choices: choices, selected: selected, onChanged: onChanged),
+      (sheetContext) => _OwnerPicker(choices: choices, selected: selected, onChanged: onChanged),
     );
 
 class _OwnerPicker extends StatefulWidget {
@@ -179,6 +178,10 @@ class _OwnerPickerState extends State<_OwnerPicker> {
       for (final choice in widget.choices)
         if (query.isEmpty || normalizeTeamTaskSearch(choice.name).contains(query)) choice,
     ];
+    final others = [
+      for (final c in shown)
+        if (!c.permanent) c
+    ];
     return Column(
       key: const Key('mgr-owner-picker'),
       mainAxisSize: MainAxisSize.min,
@@ -203,49 +206,18 @@ class _OwnerPickerState extends State<_OwnerPicker> {
           child: ListView(
             shrinkWrap: true,
             children: [
-              for (final choice in shown)
-                CheckboxListTile(
-                  key: Key('mgr-owner-${choice.id}'),
-                  dense: true,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: _selected.contains(choice.id),
-                  onChanged: choice.hasTasks
-                      ? (on) {
-                          Logger.action('tap:mgrOwnerPick', {'id': choice.id, 'on': on});
-                          final next = {..._selected};
-                          if (on == true) {
-                            next.add(choice.id);
-                          } else {
-                            next.remove(choice.id);
-                          }
-                          _set(next);
-                        }
-                      : null,
-                  title: Row(
-                    children: [
-                      Flexible(
-                        // The blue shield of a permanent member, as in every
-                        // member list (Omer, msg 7365).
-                        child: MemberNameText(
-                          name: choice.name,
-                          permanent: choice.permanent,
-                          style: TextStyle(color: choice.hasTasks ? null : const Color(0xFF9E9E9E)),
-                        ),
-                      ),
-                      if (!choice.hasTasks) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEEEEEE),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Text('אין משימות',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF757575))),
-                        ),
-                      ],
-                    ],
-                  ),
+              for (final choice in shown.where((c) => c.permanent)) _row(choice),
+              // Not permanent: one fold at the bottom, closed, with no
+              // "select all" (Omer, msg 7372); a search hit opens it.
+              if (others.isNotEmpty)
+                ExpansionTile(
+                  key: Key('mgr-owner-others-${_search.text}'),
+                  initiallyExpanded:
+                      _search.text.trim().isNotEmpty || others.any((c) => _selected.contains(c.id)),
+                  title: Text('חברי צוות לא קבועים (${others.length})',
+                      key: const Key('mgr-owner-others'),
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  children: [for (final choice in others) _row(choice)],
                 ),
               if (shown.isEmpty)
                 const Padding(
@@ -259,6 +231,50 @@ class _OwnerPickerState extends State<_OwnerPicker> {
       ],
     );
   }
+
+  Widget _row(MgrOwnerChoice choice) => CheckboxListTile(
+        key: Key('mgr-owner-${choice.id}'),
+        dense: true,
+        controlAffinity: ListTileControlAffinity.leading,
+        value: _selected.contains(choice.id),
+        onChanged: choice.hasTasks
+            ? (on) {
+                Logger.action('tap:mgrOwnerPick', {'id': choice.id, 'on': on});
+                final next = {..._selected};
+                if (on == true) {
+                  next.add(choice.id);
+                } else {
+                  next.remove(choice.id);
+                }
+                _set(next);
+              }
+            : null,
+        title: Row(
+          children: [
+            Flexible(
+              // The blue shield of a permanent member, as in every
+              // member list (Omer, msg 7365).
+              child: MemberNameText(
+                name: choice.name,
+                permanent: choice.permanent,
+                style: TextStyle(color: choice.hasTasks ? null : const Color(0xFF9E9E9E)),
+              ),
+            ),
+            if (!choice.hasTasks) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEEEEE),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text('אין משימות',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF757575))),
+              ),
+            ],
+          ],
+        ),
+      );
 }
 
 Future<void> showMgrLinkPicker(
@@ -305,7 +321,10 @@ class _LinkPickerState extends State<_LinkPicker> {
         if (hit(group.title))
           group
         else if (group.options.any((o) => hit(o.label)))
-          MgrLinkGroup(group.title, [for (final o in group.options) if (hit(o.label)) o]),
+          MgrLinkGroup(group.title, [
+            for (final o in group.options)
+              if (hit(o.label)) o
+          ]),
     ];
   }
 
@@ -355,14 +374,14 @@ class _LinkPickerState extends State<_LinkPicker> {
                 ),
               for (final (i, group) in _shown.indexed)
                 group.options.length == 1 && group.title == group.options.single.label
-                    ? _option(group.options.single)
+                    ? _topRow(group.options.single)
                     : ExpansionTile(
                         // A new key per search, so a match opens its fold.
                         key: Key('mgr-link-group-$i-${_search.text}'),
                         controlAffinity: ListTileControlAffinity.trailing,
                         initiallyExpanded:
                             _search.text.trim().isNotEmpty || group.keys.any(_selected.contains),
-                        tilePadding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+                        tilePadding: _headPadding,
                         title: Row(
                           children: [
                             Checkbox(
@@ -392,6 +411,40 @@ class _LinkPickerState extends State<_LinkPicker> {
         _footer(context, onClear: () => _set({})),
       ],
     );
+  }
+
+  /// A choice with no fold ("ללא שיוך"): drawn exactly like a fold's head
+  /// (same padding, box and bold title), so its box lines up with theirs
+  /// (Omer, msg 7372: it sat to the left).
+  Widget _topRow(MgrLinkOption option) => ListTile(
+        key: Key('mgr-link-top-${option.key}'),
+        contentPadding: _headPadding,
+        title: Row(
+          children: [
+            Checkbox(
+              key: Key('mgr-link-box-${option.key}'),
+              value: _selected.contains(option.key),
+              onChanged: (on) => _toggle(option.key, on),
+            ),
+            Expanded(
+              child: Text(option.label, style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+        onTap: () => _toggle(option.key, !_selected.contains(option.key)),
+      );
+
+  static const EdgeInsetsDirectional _headPadding = EdgeInsetsDirectional.only(start: 4, end: 12);
+
+  void _toggle(String key, bool? on) {
+    Logger.action('tap:mgrLinkPick', {'key': key, 'on': on});
+    final next = {..._selected};
+    if (on == true) {
+      next.add(key);
+    } else {
+      next.remove(key);
+    }
+    _set(next);
   }
 
   Widget _option(MgrLinkOption option) => CheckboxListTile(
