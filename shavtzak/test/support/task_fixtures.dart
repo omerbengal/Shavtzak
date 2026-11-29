@@ -49,6 +49,7 @@ TeamMember buildMember({
   bool isActive = true,
   bool isArchived = false,
   bool isPermanent = false,
+  bool canAccessSummaryScreen = false,
   String? phoneNumber,
 }) {
   return TeamMember(
@@ -65,6 +66,7 @@ TeamMember buildMember({
     isAdmin: isAdmin,
     canManageTasks: canManageTasks,
     isPermanent: isPermanent,
+    canAccessSummaryScreen: canAccessSummaryScreen,
   );
 }
 

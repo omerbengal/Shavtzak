@@ -24,6 +24,12 @@ class FakeTeamTaskRepository extends Fake implements TeamTaskRepository {
     return controller.stream;
   }
 
+  @override
+  Stream<TeamTaskBoard> watchSummaryBoard(TeamMember viewer) {
+    viewers.add(viewer);
+    return controller.stream;
+  }
+
   Future<void> _record(String call) async {
     calls.add(call);
     await gate?.future;

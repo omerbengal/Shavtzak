@@ -119,22 +119,28 @@ service cloud.firestore {
     // canManageTasks is not a token claim) read every task; any other member
     // reads only the tasks whose ownerIds hold their id, so a non-manager's
     // screen must query `ownerIds array-contains <me>`.
-    function isTeamTaskManager(membersPath) {
+    // Every task, READ ONLY, also for a member with "מסך מנהלים"
+    // (canAccessSummaryScreen): the managers screen's "משימות" tab counts
+    // them all (Omer, 29/11/2026). Writes stay backend-only. The team tasks
+    // screen still hides its "כל המשימות" tab from them; that is UI gating,
+    // not a data boundary.
+    function canReadAllTeamTasks(membersPath) {
       let member = get(/databases/$(database)/documents/$(membersPath)/$(request.auth.uid)).data;
-      return member.isAdmin == true || member.canManageTasks == true;
+      return member.isAdmin == true || member.canManageTasks == true
+        || member.canAccessSummaryScreen == true;
     }
 
     // A member tagged ("@") in a task's log reads it too (19/11/2026).
     match /teamTasks/{taskId} {
       allow read: if isAuthorizedProdUser()
-        && (isTeamTaskManager('teamMembers') || request.auth.uid in resource.data.ownerIds
+        && (canReadAllTeamTasks('teamMembers') || request.auth.uid in resource.data.ownerIds
           || request.auth.uid in resource.data.mentionIds);
       allow write: if false;
     }
 
     match /test_teamTasks/{taskId} {
       allow read: if isAuthorizedTestUser()
-        && (isTeamTaskManager('test_teamMembers') || request.auth.uid in resource.data.ownerIds
+        && (canReadAllTeamTasks('test_teamMembers') || request.auth.uid in resource.data.ownerIds
           || request.auth.uid in resource.data.mentionIds);
       allow write: if false;
     }
