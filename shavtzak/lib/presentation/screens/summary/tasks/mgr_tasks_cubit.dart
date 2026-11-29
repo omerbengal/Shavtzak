@@ -67,11 +67,11 @@ class MgrTasksCubit extends Cubit<MgrTasksState> {
 
   void clear(MgrChart chart) => emit(state.copyWith(filter: state.filter.clear(chart)));
 
-  void setOwner(String? ownerId) =>
-      emit(state.copyWith(filter: state.filter.copyWith(ownerId: () => ownerId)));
+  void setOwners(Set<String> ownerIds) =>
+      emit(state.copyWith(filter: state.filter.copyWith(ownerIds: ownerIds)));
 
-  void setLink(String? linkKey) =>
-      emit(state.copyWith(filter: state.filter.copyWith(linkKey: () => linkKey)));
+  void setLinks(Set<String> linkKeys) =>
+      emit(state.copyWith(filter: state.filter.copyWith(linkKeys: linkKeys)));
 
   @override
   Future<void> close() async {

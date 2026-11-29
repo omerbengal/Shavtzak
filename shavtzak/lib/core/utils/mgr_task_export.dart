@@ -60,8 +60,8 @@ String mgrFilterLabel(
   return [
     for (final chart in MgrChart.values)
       if (filter.selected[chart] case final column?) '${chart.title}: ${chart.columns[column]}',
-    if (filter.ownerId case final id?) 'אחראי: ${ownerName(id)}',
-    if (filter.linkKey case final key?) 'שיוך: ${linkName(key)}',
+    if (filter.ownerIds.isNotEmpty) 'אחראי: ${filter.ownerIds.map(ownerName).join(', ')}',
+    if (filter.linkKeys.isNotEmpty) 'שיוך: ${filter.linkKeys.map(linkName).join(', ')}',
   ].join(' + ');
 }
 

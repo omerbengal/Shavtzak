@@ -1,5 +1,8 @@
 import 'package:equatable/equatable.dart';
 
+import '../../domain/entities/category.dart';
+import '../../domain/entities/event.dart';
+import '../../domain/entities/team_member.dart';
 import '../../domain/entities/team_task.dart';
 import 'team_task_rules.dart';
 
@@ -111,32 +114,34 @@ Set<String> mgrLinkKeys(TeamTask task) {
 /// The dropdown key of the tasks with no link ("ללא שיוך").
 const String mgrNoLinkKey = 'none';
 
-/// The tab's filter: one selected column per chart, an owner and a link.
+/// The tab's filter: one selected column per chart, owners and links
+/// (several of each, Omer msg 7355).
 class MgrTaskFilter extends Equatable {
   /// Chart → its selected column.
   final Map<MgrChart, int> selected;
 
-  /// Only the tasks this member owns; null = everyone.
-  final String? ownerId;
+  /// Only the tasks any of these members owns; empty = everyone.
+  final Set<String> ownerIds;
 
-  /// Only the tasks with this link key ([mgrLinkKeys]); null = every link.
-  final String? linkKey;
+  /// Only the tasks with any of these link keys ([mgrLinkKeys]); empty =
+  /// every link.
+  final Set<String> linkKeys;
 
-  const MgrTaskFilter({this.selected = const {}, this.ownerId, this.linkKey});
+  const MgrTaskFilter({this.selected = const {}, this.ownerIds = const {}, this.linkKeys = const {}});
 
   static const MgrTaskFilter none = MgrTaskFilter();
 
-  bool get isEmpty => selected.isEmpty && ownerId == null && linkKey == null;
+  bool get isEmpty => selected.isEmpty && ownerIds.isEmpty && linkKeys.isEmpty;
 
   MgrTaskFilter copyWith({
     Map<MgrChart, int>? selected,
-    String? Function()? ownerId,
-    String? Function()? linkKey,
+    Set<String>? ownerIds,
+    Set<String>? linkKeys,
   }) =>
       MgrTaskFilter(
         selected: selected ?? this.selected,
-        ownerId: ownerId != null ? ownerId() : this.ownerId,
-        linkKey: linkKey != null ? linkKey() : this.linkKey,
+        ownerIds: ownerIds ?? this.ownerIds,
+        linkKeys: linkKeys ?? this.linkKeys,
       );
 
   /// Selects [column] of [chart]; the selected column again clears it.
@@ -155,14 +160,14 @@ class MgrTaskFilter extends Equatable {
   @override
   List<Object?> get props => [
         [for (final chart in MgrChart.values) selected[chart]],
-        ownerId,
-        linkKey,
+        ownerIds.toList()..sort(),
+        linkKeys.toList()..sort(),
       ];
 }
 
 bool _passesDropdowns(TeamTask task, MgrTaskFilter filter) =>
-    (filter.ownerId == null || task.ownerIds.contains(filter.ownerId)) &&
-    (filter.linkKey == null || mgrLinkKeys(task).contains(filter.linkKey));
+    (filter.ownerIds.isEmpty || task.ownerIds.any(filter.ownerIds.contains)) &&
+    (filter.linkKeys.isEmpty || mgrLinkKeys(task).any(filter.linkKeys.contains));
 
 /// [task] passes the dropdowns and every selection except those of [skip].
 bool _passes(TeamTask task, MgrTaskFilter filter, DateTime now, {Set<MgrChart> skip = const {}}) {
@@ -233,4 +238,129 @@ List<TeamTask> mgrCardRows(MgrCard card, List<TeamTask> tasks, MgrTaskFilter fil
     }),
     now,
   );
+}
+
+/// One choice of the "שיוך" filter: a link key and its name, "אירוע - X"
+/// style (Omer, msg 7355).
+class MgrLinkOption extends Equatable {
+  const MgrLinkOption(this.key, this.label);
+  final String key;
+  final String label;
+
+  @override
+  List<Object?> get props => [key, label];
+}
+
+/// One fold of the "שיוך" filter: a category (its own tasks and its events),
+/// or the events with no category, the topics, the pending events, "ללא שיוך".
+class MgrLinkGroup extends Equatable {
+  const MgrLinkGroup(this.title, this.options);
+  final String title;
+  final List<MgrLinkOption> options;
+
+  /// Every key in it: ticking the fold's head ticks them all.
+  Set<String> get keys => {for (final option in options) option.key};
+
+  @override
+  List<Object?> get props => [title, options];
+}
+
+/// The "שיוך" filter's folds, built from what the tasks are linked to: one
+/// per category of [categories] (by name; "קטגוריה - X" first when tasks are
+/// linked to the category itself, then its events by name), then "אירועים
+/// בלי קטגוריה", "נושאים", "אירועים שעוד לא נוצרו" and "ללא שיוך". Empty
+/// folds are left out.
+List<MgrLinkGroup> mgrLinkGroups(List<TeamTask> tasks, List<Category> categories) {
+  final categoryById = {for (final c in categories) c.id: c};
+  final ownCategory = <String, String>{}; // category id -> name
+  final eventsByCategory = <String, Map<String, String>>{}; // category id -> event id -> name
+  final loose = <String, String>{};
+  final topics = <String, String>{};
+  final pending = <String, String>{};
+  var none = false;
+  void addEvent(Event event) {
+    final category = categoryById[event.categoryId];
+    if (category == null) {
+      loose[event.id] = event.name;
+    } else {
+      (eventsByCategory[category.id] ??= {})[event.id] = event.name;
+    }
+  }
+
+  for (final task in tasks) {
+    final link = task.link;
+    if (link == null) {
+      none = true;
+      continue;
+    }
+    switch (link.type) {
+      case TaskLinkType.event:
+        final events = {for (final e in task.events) e.id: e, if (task.event != null) task.event!.id: task.event!};
+        for (final id in task.linkedEventIds) {
+          final event = events[id];
+          if (event != null) {
+            addEvent(event);
+          } else {
+            loose[id] = 'אירוע שנמחק';
+          }
+        }
+      case TaskLinkType.category:
+        ownCategory[link.id] = task.category?.name ?? categoryById[link.id]?.name ?? 'קטגוריה שנמחקה';
+      case TaskLinkType.topic:
+        topics[link.id] = task.topic?.name ?? 'נושא שנמחק';
+      case TaskLinkType.pendingEvent:
+        pending[link.id] = task.pendingEvent?.name ?? 'אירוע שעוד לא נוצר';
+    }
+  }
+
+  List<MgrLinkOption> sorted(Map<String, String> names, String type, String prefix) {
+    final entries = names.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+    return [for (final e in entries) MgrLinkOption('$type:${e.key}', '$prefix - ${e.value}')];
+  }
+
+  final categoryIds = {...ownCategory.keys, ...eventsByCategory.keys}.toList()
+    ..sort((a, b) => (categoryById[a]?.name ?? ownCategory[a] ?? '')
+        .compareTo(categoryById[b]?.name ?? ownCategory[b] ?? ''));
+  return [
+    for (final id in categoryIds)
+      MgrLinkGroup(categoryById[id]?.name ?? ownCategory[id]!, [
+        if (ownCategory[id] case final name?) MgrLinkOption('category:$id', 'קטגוריה - $name'),
+        ...sorted(eventsByCategory[id] ?? const {}, 'event', 'אירוע'),
+      ]),
+    if (loose.isNotEmpty) MgrLinkGroup('אירועים בלי קטגוריה', sorted(loose, 'event', 'אירוע')),
+    if (topics.isNotEmpty) MgrLinkGroup('נושאים', sorted(topics, 'topic', 'נושא')),
+    if (pending.isNotEmpty)
+      MgrLinkGroup('אירועים שעוד לא נוצרו', sorted(pending, 'pendingEvent', 'אירוע שעוד לא נוצר')),
+    if (none) const MgrLinkGroup('ללא שיוך', [MgrLinkOption(mgrNoLinkKey, 'ללא שיוך')]),
+  ];
+}
+
+/// One choice of the "אחראי" filter.
+class MgrOwnerChoice extends Equatable {
+  const MgrOwnerChoice(this.id, this.name, {required this.hasTasks});
+  final String id;
+  final String name;
+
+  /// Owns at least one task; a member without one is shown greyed, not
+  /// pickable (Omer, msg 7355).
+  final bool hasTasks;
+
+  @override
+  List<Object?> get props => [id, name, hasTasks];
+}
+
+/// Every active, unarchived member by name, then the owners no longer on the
+/// team ("חבר צוות לא ידוע").
+List<MgrOwnerChoice> mgrOwnerChoices(List<TeamTask> tasks, List<TeamMember> members) {
+  final owners = {for (final task in tasks) ...task.ownerIds};
+  final team = [
+    for (final m in members)
+      if (m.isActive && !m.isArchived) MgrOwnerChoice(m.id, m.name, hasTasks: owners.contains(m.id)),
+  ]..sort((a, b) => a.name.compareTo(b.name));
+  final known = {for (final m in members) m.id};
+  return [
+    ...team,
+    for (final id in owners)
+      if (!known.contains(id)) MgrOwnerChoice(id, unknownMemberLabel, hasTasks: true),
+  ];
 }

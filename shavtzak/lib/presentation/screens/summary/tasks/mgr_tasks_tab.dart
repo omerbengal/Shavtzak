@@ -7,12 +7,14 @@ import '../../../../core/utils/mgr_task_export.dart';
 import '../../../../core/utils/mgr_task_stats.dart';
 import '../../../../core/utils/team_task_rules.dart';
 import '../../../../data/repositories/team_task_repository.dart';
+import '../../../../domain/entities/category.dart';
 import '../../../../domain/entities/team_member.dart';
 import '../../../../domain/entities/team_task.dart';
 import '../../../bloc/user_selection/user_selection_bloc.dart';
 import '../../../bloc/user_selection/user_selection_state.dart';
 import 'mgr_column_chart.dart';
 import 'mgr_export_actions.dart';
+import 'mgr_filter_pickers.dart';
 import 'mgr_tasks_cubit.dart';
 import 'mgr_tasks_table.dart';
 
@@ -72,6 +74,7 @@ class MgrTasksView extends StatelessWidget {
         return _Loaded(
           tasks: board.tasks,
           members: board.members,
+          categories: board.categories,
           filter: state.filter,
           now: now,
           viewer: viewer,
@@ -102,6 +105,7 @@ class _Loaded extends StatelessWidget {
   const _Loaded({
     required this.tasks,
     required this.members,
+    required this.categories,
     required this.filter,
     required this.now,
     required this.viewer,
@@ -110,51 +114,25 @@ class _Loaded extends StatelessWidget {
 
   final List<TeamTask> tasks;
   final List<TeamMember> members;
+  final List<Category> categories;
   final MgrTaskFilter filter;
   final DateTime now;
   final TeamMember viewer;
   final TaskImportFiles files;
 
-  /// Every link key in the tasks, with its name as "כל המשימות" shows it.
-  Map<String, String> _linkNames() {
-    final names = <String, String>{};
-    for (final task in tasks) {
-      final link = task.link;
-      if (link == null) {
-        names[mgrNoLinkKey] = noLinkLabel;
-        continue;
-      }
-      if (link.type == TaskLinkType.event) {
-        for (final event in task.events) {
-          names['event:${event.id}'] = event.name;
-        }
-        names.putIfAbsent('event:${link.id}', () => task.event?.name ?? 'אירוע שנמחק');
-      } else {
-        names['${link.type.key}:${link.id}'] = teamTaskLinkLabel(task);
-      }
-    }
-    return names;
-  }
-
-  /// Every owner of a task, by name.
-  Map<String, String> _ownerNames() {
-    final byId = {for (final m in members) m.id: m.name};
-    final names = <String, String>{};
-    for (final task in tasks) {
-      for (final id in task.ownerIds) {
-        names[id] = byId[id] ?? unknownMemberLabel;
-      }
-    }
-    return names;
-  }
-
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<MgrTasksCubit>();
-    final owners = _ownerNames();
-    final links = _linkNames();
+    final owners = mgrOwnerChoices(tasks, members);
+    final groups = mgrLinkGroups(tasks, categories);
+    final ownerNames = {for (final o in owners) o.id: o.name};
+    final linkNames = {
+      for (final g in groups)
+        for (final o in g.options) o.key: o.label,
+    };
     final label = mgrFilterLabel(filter,
-        ownerName: (id) => owners[id] ?? unknownMemberLabel, linkName: (key) => links[key] ?? '');
+        ownerName: (id) => ownerNames[id] ?? unknownMemberLabel,
+        linkName: (key) => linkNames[key] ?? '');
     final rows = mgrFilteredTasks(tasks, filter, now);
     final filtered = !filter.isEmpty;
     final tableTitle = filtered ? 'המשימות שבסינון (${rows.length})' : 'כל המשימות (${rows.length})';
@@ -164,11 +142,11 @@ class _Loaded extends StatelessWidget {
 
     final filterBar = _FilterBar(
       owners: owners,
-      links: links,
+      groups: groups,
       filter: filter,
       count: rows.length,
-      onOwner: cubit.setOwner,
-      onLink: cubit.setLink,
+      onOwners: cubit.setOwners,
+      onLinks: cubit.setLinks,
       onClear: cubit.clear,
     );
 
@@ -274,58 +252,21 @@ class _Loaded extends StatelessWidget {
 class _FilterBar extends StatelessWidget {
   const _FilterBar({
     required this.owners,
-    required this.links,
+    required this.groups,
     required this.filter,
     required this.count,
-    required this.onOwner,
-    required this.onLink,
+    required this.onOwners,
+    required this.onLinks,
     required this.onClear,
   });
 
-  final Map<String, String> owners;
-  final Map<String, String> links;
+  final List<MgrOwnerChoice> owners;
+  final List<MgrLinkGroup> groups;
   final MgrTaskFilter filter;
   final int count;
-  final void Function(String?) onOwner;
-  final void Function(String?) onLink;
+  final void Function(Set<String>) onOwners;
+  final void Function(Set<String>) onLinks;
   final void Function(MgrChart) onClear;
-
-  Widget _dropdown({
-    required String keyName,
-    required String all,
-    required Map<String, String> items,
-    required String? value,
-    required void Function(String?) onChanged,
-  }) {
-    final sorted = items.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFBDBDBD)),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String?>(
-          key: Key(keyName),
-          value: items.containsKey(value) ? value : null,
-          isDense: true,
-          isExpanded: true,
-          style: const TextStyle(fontSize: 14, color: Color(0xFF212121)),
-          items: [
-            DropdownMenuItem<String?>(value: null, child: Text(all)),
-            for (final e in sorted)
-              DropdownMenuItem<String?>(
-                  value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: (v) {
-            Logger.action('pick:$keyName', {'value': v});
-            onChanged(v);
-          },
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -348,22 +289,28 @@ class _FilterBar extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: _dropdown(
-                        keyName: 'mgr-filter-owner',
-                        all: 'כל האחראים',
-                        items: owners,
-                        value: filter.ownerId,
-                        onChanged: onOwner,
+                      child: MgrFilterButton(
+                        key: const Key('mgr-filter-owner'),
+                        label: mgrOwnersLabel(filter.ownerIds, owners),
+                        active: filter.ownerIds.isNotEmpty,
+                        onTap: () {
+                          Logger.action('open:mgrOwnerPicker');
+                          showMgrOwnerPicker(context,
+                              choices: owners, selected: filter.ownerIds, onChanged: onOwners);
+                        },
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _dropdown(
-                        keyName: 'mgr-filter-link',
-                        all: 'כל השיוכים',
-                        items: links,
-                        value: filter.linkKey,
-                        onChanged: onLink,
+                      child: MgrFilterButton(
+                        key: const Key('mgr-filter-link'),
+                        label: mgrLinksLabel(filter.linkKeys, groups),
+                        active: filter.linkKeys.isNotEmpty,
+                        onTap: () {
+                          Logger.action('open:mgrLinkPicker');
+                          showMgrLinkPicker(context,
+                              groups: groups, selected: filter.linkKeys, onChanged: onLinks);
+                        },
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -457,8 +404,8 @@ class _CardView extends StatelessWidget {
       case MgrCard.open:
         final total = mgrOpenTotal(tasks, filter, now);
         final others = filter.selected.keys.any((c) => c != MgrChart.created) ||
-            filter.ownerId != null ||
-            filter.linkKey != null;
+            filter.ownerIds.isNotEmpty ||
+            filter.linkKeys.isNotEmpty;
         children.addAll([
           Text.rich(
             key: const Key('mgr-open-total'),

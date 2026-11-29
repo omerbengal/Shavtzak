@@ -25,6 +25,12 @@ class _Files implements TaskImportFiles {
   void saveXlsx(List<int> bytes, String filename) => saved.add(filename);
 }
 
+final members = [
+  buildMember(id: 'm1', name: 'דנה'),
+  buildMember(id: 'm2', name: 'אבי'),
+  buildMember(id: 'm3', name: 'גיל'),
+];
+
 void main() {
   late FakeTeamTaskRepository repository;
   late MgrTasksCubit cubit;
@@ -32,7 +38,8 @@ void main() {
 
   setUp(() => files = _Files());
 
-  Future<void> pumpTab(WidgetTester tester, {Size size = const Size(420, 900), bool board = true}) async {
+  Future<void> pumpTab(WidgetTester tester,
+      {Size size = const Size(420, 900), bool board = true, TeamTaskBoard? with_}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -52,7 +59,7 @@ void main() {
       ),
     ));
     if (board) {
-      repository.controller.add(TeamTaskBoard(tasks: fixture()));
+      repository.controller.add(with_ ?? TeamTaskBoard(tasks: fixture(), members: members));
       await tester.pump();
       await tester.pump();
     }
@@ -75,7 +82,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('mgr-chip-highQuiet')), findsOneWidget);
     expect(find.text('דחיפות: 7-29 ימים'), findsOneWidget);
-    expect(find.text('המשימות שבסינון (1)'), findsOneWidget);
+    expect(find.text('1 משימות בסינון'), findsOneWidget);
     expect(cubit.state.filter.selected, {MgrChart.highQuiet: 2});
 
     await tester.tap(find.descendant(
@@ -145,6 +152,62 @@ void main() {
     final long = await heightOf(60);
     expect(long, greaterThan(short * 2));
     expect(find.byKey(const Key('mgr-image-table')), findsOneWidget);
+  });
+
+  testWidgets('owners: several, a search, a member with no task greyed (msg 7355)', (tester) async {
+    await pumpTab(tester, size: const Size(420, 900));
+    await tester.tap(find.byKey(const Key('mgr-filter-owner')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mgr-owner-search')), findsOneWidget);
+    // גיל owns nothing: shown, greyed, not pickable.
+    final gil = tester.widget<CheckboxListTile>(find.byKey(const Key('mgr-owner-m3')));
+    expect(gil.onChanged, isNull);
+    expect(find.text('אין משימות'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mgr-owner-m1')));
+    await tester.tap(find.byKey(const Key('mgr-owner-m2')));
+    await tester.pump();
+    expect(cubit.state.filter.ownerIds, {'m1', 'm2'});
+    await tester.enterText(find.byKey(const Key('mgr-owner-search')), 'אב');
+    await tester.pump();
+    expect(find.byKey(const Key('mgr-owner-m1')), findsNothing);
+    expect(find.byKey(const Key('mgr-owner-m2')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mgr-picker-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('אחראים (2)'), findsOneWidget);
+  });
+
+  testWidgets('links: a fold per category, the whole of it or one event, and a search', (tester) async {
+    final cat = buildCategory(id: 'c1', name: 'חנוכה');
+    final e1 = buildEvent(id: 'e1', name: 'הדלקה', categoryId: 'c1');
+    final e2 = buildEvent(id: 'e2', name: 'מסיבה', categoryId: 'c1');
+    final tasks = [
+      buildTeamTask(id: 'a', link: const TaskLink(TaskLinkType.event, 'e1'), event: e1, events: [e1], createdAt: now),
+      buildTeamTask(id: 'b', link: const TaskLink(TaskLinkType.event, 'e2'), event: e2, events: [e2], createdAt: now),
+      buildTeamTask(id: 'c', link: const TaskLink(TaskLinkType.category, 'c1'), category: cat, createdAt: now),
+      buildTeamTask(id: 'd', createdAt: now),
+    ];
+    await pumpTab(tester,
+        with_: TeamTaskBoard(tasks: tasks, members: members, categories: [cat]));
+    await tester.tap(find.byKey(const Key('mgr-filter-link')));
+    await tester.pumpAndSettle();
+    // The fold's box ticks the category and every event in it.
+    await tester.tap(find.byKey(const Key('mgr-link-group-box-0')));
+    await tester.pump();
+    expect(cubit.state.filter.linkKeys, {'category:c1', 'event:e1', 'event:e2'});
+    await tester.tap(find.byKey(const Key('mgr-link-group-box-0')));
+    await tester.pump();
+    expect(cubit.state.filter.linkKeys, isEmpty);
+    // Search "מסיב": the fold stays, open, with only that event.
+    await tester.enterText(find.byKey(const Key('mgr-link-search')), 'מסיב');
+    await tester.pumpAndSettle();
+    expect(find.text('חנוכה'), findsOneWidget);
+    expect(find.text('אירוע - הדלקה'), findsNothing);
+    await tester.tap(find.text('אירוע - מסיבה'));
+    await tester.pump();
+    expect(cubit.state.filter.linkKeys, {'event:e2'});
+    await tester.tap(find.byKey(const Key('mgr-picker-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 משימות בסינון'), findsOneWidget);
   });
 
   test('fixture sanity: a done task is not open', () {

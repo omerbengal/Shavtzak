@@ -59,12 +59,12 @@ void main() {
     expect(cubit.state.filter.selected, {MgrChart.late: 1});
     cubit.toggle(MgrChart.late, 1);
     expect(cubit.state.filter, MgrTaskFilter.none);
-    cubit.setOwner('m2');
-    cubit.setLink('topic:p1');
-    expect(cubit.state.filter.ownerId, 'm2');
-    expect(cubit.state.filter.linkKey, 'topic:p1');
-    cubit.setOwner(null);
-    cubit.setLink(null);
+    cubit.setOwners({'m2', 'm3'});
+    cubit.setLinks({'topic:p1'});
+    expect(cubit.state.filter.ownerIds, {'m2', 'm3'});
+    expect(cubit.state.filter.linkKeys, {'topic:p1'});
+    cubit.setOwners({});
+    cubit.setLinks({});
     expect(cubit.state.filter, MgrTaskFilter.none);
     await cubit.close();
   });

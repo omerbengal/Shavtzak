@@ -58,8 +58,10 @@ void main() {
     expect(label(MgrTaskFilter.none), 'בלי סינון');
     final f = MgrTaskFilter.none
         .toggle(MgrChart.late, 2)
-        .copyWith(ownerId: () => 'm1', linkKey: () => 'category:c1');
+        .copyWith(ownerIds: {'m1'}, linkKeys: {'category:c1'});
     expect(label(f), 'עבר הדדליין: 8-14 ימים + אחראי: דנה + שיוך: חנוכה');
+    final two = MgrTaskFilter.none.copyWith(ownerIds: {'m1', 'm2'}, linkKeys: {'a', 'b'});
+    expect(label(two), 'אחראי: דנה, דנה + שיוך: חנוכה, חנוכה');
   });
 
   test('the xlsx: a title row, the headers, then the rows', () {

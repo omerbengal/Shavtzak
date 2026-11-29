@@ -3,6 +3,7 @@ import 'package:shavtzak/core/utils/mgr_task_stats.dart';
 import 'package:shavtzak/domain/entities/team_task.dart';
 
 import '../../support/mgr_task_fixture.dart';
+import '../../support/task_fixtures.dart';
 import '../../support/team_task_fixtures.dart';
 
 void main() {
@@ -70,9 +71,13 @@ void main() {
       expect(once.clear(MgrChart.late), MgrTaskFilter.none);
     });
 
-    test('the owner dropdown matches any owner of a task', () {
-      final filter = MgrTaskFilter.none.copyWith(ownerId: () => 'm2');
+    test('the owner filter matches any owner of a task, several owners = any of them', () {
+      final filter = MgrTaskFilter.none.copyWith(ownerIds: {'m2'});
       expect(counts(MgrChart.late, filter), [0, 1, 0, 0, 0]);
+      final none = MgrTaskFilter.none.copyWith(ownerIds: {'nobody'});
+      expect(counts(MgrChart.late, none), [0, 0, 0, 0, 0]);
+      final both = MgrTaskFilter.none.copyWith(ownerIds: {'m2', 'm1'});
+      expect(counts(MgrChart.late, both), [1, 1, 2, 2, 1]);
     });
 
     test('the link dropdown matches every event of a task', () {
@@ -81,10 +86,12 @@ void main() {
           link: const TaskLink(TaskLinkType.event, 'e1'),
           eventIds: const ['e1', 'e2'],
           createdAt: now);
-      final filter = MgrTaskFilter.none.copyWith(linkKey: () => 'event:e2');
+      final filter = MgrTaskFilter.none.copyWith(linkKeys: {'event:e2'});
       expect(mgrFilteredTasks([several, ...tasks], filter, now).map((t) => t.id), ['s']);
-      final none = MgrTaskFilter.none.copyWith(linkKey: () => mgrNoLinkKey);
+      final none = MgrTaskFilter.none.copyWith(linkKeys: {mgrNoLinkKey});
       expect(mgrFilteredTasks([several, ...tasks], none, now).length, tasks.length);
+      final either = MgrTaskFilter.none.copyWith(linkKeys: {'event:e2', mgrNoLinkKey});
+      expect(mgrFilteredTasks([several, ...tasks], either, now).length, tasks.length + 1);
     });
   });
 
@@ -118,5 +125,45 @@ void main() {
       expect(mgrOpenTotal(tasks, MgrTaskFilter.none.toggle(MgrChart.created, 0), now), 8);
       expect(mgrOpenTotal(tasks, MgrTaskFilter.none.toggle(MgrChart.byUrgency, 0), now), 5);
     });
+  });
+
+  group('link groups (msg 7355)', () {
+    test('a category accordion with its own tasks and its events; topics, pending, no link', () {
+      final cat = buildCategory(id: 'c1', name: 'חנוכה');
+      final e1 = buildEvent(id: 'e1', name: 'הדלקה', categoryId: 'c1');
+      final e2 = buildEvent(id: 'e2', name: 'מסיבה', categoryId: null);
+      final rows = [
+        buildTeamTask(id: 'a', link: const TaskLink(TaskLinkType.event, 'e1'), event: e1, events: [e1]),
+        buildTeamTask(id: 'b', link: const TaskLink(TaskLinkType.category, 'c1'), category: cat),
+        buildTeamTask(id: 'c', link: const TaskLink(TaskLinkType.event, 'e2'), event: e2, events: [e2]),
+        buildTeamTask(id: 'd').copyWith(
+            link: () => const TaskLink(TaskLinkType.topic, 'p1'), topic: () => buildTopic()),
+        buildTeamTask(id: 'e'),
+      ];
+      final groups = mgrLinkGroups(rows, [cat]);
+      expect(groups.map((g) => g.title), ['חנוכה', 'אירועים בלי קטגוריה', 'נושאים', 'ללא שיוך']);
+      expect(groups.first.options.map((o) => o.label), ['קטגוריה - חנוכה', 'אירוע - הדלקה']);
+      expect(groups.first.keys, {'category:c1', 'event:e1'});
+      expect(groups[1].options.single.label, 'אירוע - מסיבה');
+      expect(groups[2].options.single.label, 'נושא - נשות מגדים');
+      expect(groups[3].options.single.key, mgrNoLinkKey);
+      // The whole category ticked = its own tasks and its events' tasks.
+      final f = MgrTaskFilter.none.copyWith(linkKeys: groups.first.keys);
+      expect(mgrFilteredTasks(rows, f, now).map((t) => t.id).toSet(), {'a', 'b'});
+    });
+  });
+
+  test('owner choices: every active member, the ones with no task marked', () {
+    final members = [
+      buildMember(id: 'm1', name: 'דנה'),
+      buildMember(id: 'm2', name: 'אבי'),
+      buildMember(id: 'm3', name: 'גיל', isArchived: true),
+    ];
+    final choices = mgrOwnerChoices([buildTeamTask(assigneeIds: ['m1', 'gone'])], members);
+    expect(choices.map((c) => (c.id, c.name, c.hasTasks)).toList(), [
+      ('m2', 'אבי', false),
+      ('m1', 'דנה', true),
+      ('gone', 'חבר צוות לא ידוע', true),
+    ]);
   });
 }
