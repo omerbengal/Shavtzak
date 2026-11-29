@@ -78,7 +78,10 @@ class MgrTasksTable extends StatelessWidget {
       children: [
         tap(_text(task.title, bold: true)),
         tap(_text(teamTaskLinkLabel(task))),
-        tap(_text(teamTaskOwnerNames(task).join(', '))),
+        tap(Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          child: MgrOwnersText(task: task, style: const TextStyle(fontSize: 13)),
+        )),
         tap(_text(
           urgency.hebrewLabel,
           bold: urgency == TeamTaskUrgency.high,
@@ -130,6 +133,31 @@ class MgrTasksTable extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: SizedBox(width: 860, child: body),
             ),
+    );
+  }
+}
+
+/// A task's owners, comma separated, each permanent one with the app's blue
+/// shield (Omer, msg 7365: every member list has it).
+class MgrOwnersText extends StatelessWidget {
+  const MgrOwnersText({super.key, required this.task, this.style});
+
+  final TeamTask task;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final owners = teamTaskOwnerChips(task);
+    return Text.rich(
+      TextSpan(children: [
+        for (final (i, owner) in owners.indexed) ...[
+          if (i > 0) const TextSpan(text: ', '),
+          TextSpan(text: owner.name),
+          if (owner.permanent)
+            const WidgetSpan(alignment: PlaceholderAlignment.middle, child: PermanentMemberMark()),
+        ],
+      ]),
+      style: style,
     );
   }
 }

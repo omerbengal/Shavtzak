@@ -4,6 +4,7 @@ import '../../../../core/debug/logger.dart';
 import '../../../../core/utils/mgr_task_stats.dart';
 import '../../../../core/utils/team_task_rules.dart';
 import '../../../widgets/app_text_field.dart';
+import '../../team_task/widgets/team_task_style.dart';
 
 /// The two filters of the managers screen's tasks tab (Omer, msg 7355):
 /// "אחראי" (several, with a search; a member with no task is shown greyed)
@@ -17,11 +18,15 @@ class MgrFilterButton extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onTap,
+    this.permanent = false,
   });
 
   final String label;
   final bool active;
   final VoidCallback onTap;
+
+  /// The label is one permanent member's name: the blue shield after it.
+  final bool permanent;
 
   @override
   Widget build(BuildContext context) {
@@ -39,8 +44,9 @@ class MgrFilterButton extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(label,
-                  overflow: TextOverflow.ellipsis,
+              child: MemberNameText(
+                  name: label,
+                  permanent: permanent,
                   style: TextStyle(
                       fontSize: 14, color: color, fontWeight: active ? FontWeight.bold : null)),
             ),
@@ -218,8 +224,11 @@ class _OwnerPickerState extends State<_OwnerPicker> {
                   title: Row(
                     children: [
                       Flexible(
-                        child: Text(
-                          choice.name,
+                        // The blue shield of a permanent member, as in every
+                        // member list (Omer, msg 7365).
+                        child: MemberNameText(
+                          name: choice.name,
+                          permanent: choice.permanent,
                           style: TextStyle(color: choice.hasTasks ? null : const Color(0xFF9E9E9E)),
                         ),
                       ),

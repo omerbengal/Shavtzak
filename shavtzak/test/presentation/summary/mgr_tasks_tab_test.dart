@@ -10,6 +10,7 @@ import 'package:shavtzak/domain/entities/team_member.dart';
 import 'package:shavtzak/presentation/bloc/team_task/team_task_bloc.dart';
 import 'package:shavtzak/presentation/screens/summary/tasks/mgr_export_actions.dart';
 import 'package:shavtzak/presentation/screens/team_task/widgets/team_task_sheet.dart';
+import 'package:shavtzak/presentation/screens/team_task/widgets/team_task_style.dart';
 import 'package:shavtzak/presentation/screens/summary/tasks/mgr_tasks_cubit.dart';
 import 'package:shavtzak/presentation/screens/summary/tasks/mgr_tasks_tab.dart';
 
@@ -29,7 +30,7 @@ class _Files implements TaskImportFiles {
 }
 
 final members = [
-  buildMember(id: 'm1', name: 'דנה'),
+  buildMember(id: 'm1', name: 'דנה', isPermanent: true),
   buildMember(id: 'm2', name: 'אבי'),
   buildMember(id: 'm3', name: 'גיל'),
 ];
@@ -240,6 +241,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TeamTaskSheet), findsOneWidget);
     expect((tasksBloc.state as TeamTasksLoaded).canManage, isTrue);
+  });
+
+  testWidgets('a permanent member has the blue shield in the owner filter and the table (msg 7365)',
+      (tester) async {
+    final dana = members.first;
+    final tasks = [
+      buildTeamTask(id: 'x', title: 'משימה של דנה', assigneeIds: ['m1'], createdAt: now)
+          .copyWith(owners: [dana]),
+      buildTeamTask(id: 'y', title: 'משימה של אבי', assigneeIds: ['m2'], createdAt: now)
+          .copyWith(owners: [members[1]]),
+    ];
+    await pumpTab(tester,
+        size: const Size(1200, 900), with_: TeamTaskBoard(tasks: tasks, members: members));
+    // The table: one shield, דנה's.
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('mgr-tasks-table')), matching: find.byType(PermanentMemberMark)),
+        findsOneWidget);
+    await tester.tap(find.byKey(const Key('mgr-filter-owner')));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('mgr-owner-m1')), matching: find.byType(PermanentMemberMark)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('mgr-owner-m2')), matching: find.byType(PermanentMemberMark)),
+        findsNothing);
   });
 
   test('fixture sanity: a done task is not open', () {

@@ -302,6 +302,8 @@ class _FilterBar extends StatelessWidget {
                         key: const Key('mgr-filter-owner'),
                         label: mgrOwnersLabel(filter.ownerIds, owners),
                         active: filter.ownerIds.isNotEmpty,
+                        permanent: filter.ownerIds.length == 1 &&
+                            owners.any((o) => o.id == filter.ownerIds.first && o.permanent),
                         onTap: () {
                           Logger.action('open:mgrOwnerPicker');
                           showMgrOwnerPicker(context,

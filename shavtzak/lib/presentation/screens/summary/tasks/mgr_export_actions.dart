@@ -5,6 +5,7 @@ import '../../../../core/services/task_import_files.dart';
 import '../../../../core/utils/mgr_task_export.dart';
 import '../../../../domain/entities/team_task.dart';
 import '../../../widgets/share_preview_dialog.dart';
+import 'mgr_tasks_table.dart';
 
 /// What one export holds: the card's (or the table's) name, the active
 /// filters in words and its rows, already in order.
@@ -163,7 +164,18 @@ class MgrTableImage extends StatelessWidget {
                   children: [for (final h in mgrExportColumns) _cell(h, header: true)],
                 ),
                 for (final task in data.rows)
-                  TableRow(children: [for (final v in mgrExportRow(task, now)) _cell(v)]),
+                  TableRow(children: [
+                    for (final (i, v) in mgrExportRow(task, now).indexed)
+                      // אחראי: the names with the permanent members' shield.
+                      i == 2
+                          ? Padding(
+                              padding: const EdgeInsets.all(5),
+                              child: MgrOwnersText(
+                                  task: task,
+                                  style: const TextStyle(fontSize: 13, color: Color(0xFF212121))),
+                            )
+                          : _cell(v),
+                  ]),
               ],
             ),
           ],

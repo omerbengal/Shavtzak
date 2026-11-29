@@ -155,15 +155,15 @@ void main() {
 
   test('owner choices: every active member, the ones with no task marked', () {
     final members = [
-      buildMember(id: 'm1', name: 'דנה'),
+      buildMember(id: 'm1', name: 'דנה', isPermanent: true),
       buildMember(id: 'm2', name: 'אבי'),
       buildMember(id: 'm3', name: 'גיל', isArchived: true),
     ];
     final choices = mgrOwnerChoices([buildTeamTask(assigneeIds: ['m1', 'gone'])], members);
-    expect(choices.map((c) => (c.id, c.name, c.hasTasks)).toList(), [
-      ('m2', 'אבי', false),
-      ('m1', 'דנה', true),
-      ('gone', 'חבר צוות לא ידוע', true),
+    expect(choices.map((c) => (c.id, c.name, c.hasTasks, c.permanent)).toList(), [
+      ('m2', 'אבי', false, false),
+      ('m1', 'דנה', true, true),
+      ('gone', 'חבר צוות לא ידוע', true, false),
     ]);
   });
 }

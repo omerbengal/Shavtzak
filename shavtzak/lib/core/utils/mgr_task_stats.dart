@@ -337,16 +337,19 @@ List<MgrLinkGroup> mgrLinkGroups(List<TeamTask> tasks, List<Category> categories
 
 /// One choice of the "אחראי" filter.
 class MgrOwnerChoice extends Equatable {
-  const MgrOwnerChoice(this.id, this.name, {required this.hasTasks});
+  const MgrOwnerChoice(this.id, this.name, {required this.hasTasks, this.permanent = false});
   final String id;
   final String name;
+
+  /// A permanent team member (קבוע): the blue shield next to the name.
+  final bool permanent;
 
   /// Owns at least one task; a member without one is shown greyed, not
   /// pickable (Omer, msg 7355).
   final bool hasTasks;
 
   @override
-  List<Object?> get props => [id, name, hasTasks];
+  List<Object?> get props => [id, name, hasTasks, permanent];
 }
 
 /// Every active, unarchived member by name, then the owners no longer on the
@@ -355,7 +358,8 @@ List<MgrOwnerChoice> mgrOwnerChoices(List<TeamTask> tasks, List<TeamMember> memb
   final owners = {for (final task in tasks) ...task.ownerIds};
   final team = [
     for (final m in members)
-      if (m.isActive && !m.isArchived) MgrOwnerChoice(m.id, m.name, hasTasks: owners.contains(m.id)),
+      if (m.isActive && !m.isArchived) MgrOwnerChoice(m.id, m.name,
+            hasTasks: owners.contains(m.id), permanent: m.isPermanent),
   ]..sort((a, b) => a.name.compareTo(b.name));
   final known = {for (final m in members) m.id};
   return [
