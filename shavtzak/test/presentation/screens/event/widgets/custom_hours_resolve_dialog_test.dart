@@ -274,7 +274,7 @@ void main() {
     });
   });
 
-  group('hours that began or ended with the event follow it by default', () {
+  group('hours at the old assembly / team end follow it by default', () {
     const follow = 'לעדכן לפי שעות האירוע';
 
     testWidgets(
@@ -378,10 +378,10 @@ void main() {
       expect(find.textContaining('סומן מראש'), findsNothing);
     });
 
-    testWidgets('a move of days with a new assembly follows on the new day',
+    testWidgets('moved days: no default, even with a new assembly',
         (tester) async {
       final dana = _member('m1', 'דנה כהן');
-      final opened = await open(
+      await open(
         tester,
         oldEvent: _oldEvent,
         newEvent: _event(
@@ -395,40 +395,16 @@ void main() {
         ],
       );
 
-      expect(inCard('m1', '3.11 11:00–18:00'), findsOneWidget);
-      await save(tester);
-      expect(await opened.result, [
-        _resolution('a1', '2026-11-03T11:00', '2026-11-03T18:00'),
-      ]);
-    });
-
-    testWidgets(
-        'when following equals moving with the event, move is preselected '
-        '(no extra tile)', (tester) async {
-      final dana = _member('m1', 'דנה כהן');
-      final opened = await open(
-        tester,
-        oldEvent: _oldEvent,
-        newEvent: _movedEvent,
-        withHours: [
-          _assignment('a1', dana,
-              start: '2026-10-27T12:00', end: '2026-10-27T18:00'),
-        ],
-      );
-
       expect(inCard('m1', follow), findsNothing);
-      expect(saveEnabled(tester), isTrue);
-      await save(tester);
-      expect(await opened.result, [
-        _resolution('a1', '2026-11-03T12:00', '2026-11-03T18:00'),
-      ]);
+      expect(find.textContaining('סומן מראש'), findsNothing);
+      expect(saveEnabled(tester), isFalse);
     });
 
     testWidgets(
-        'when the matched end did not change, keep is preselected',
-        (tester) async {
+        'an end at the team end does not follow when only the assembly '
+        'changed', (tester) async {
       final dana = _member('m1', 'דנה כהן');
-      final opened = await open(
+      await open(
         tester,
         oldEvent: _oldEvent,
         newEvent: _event(
@@ -443,11 +419,7 @@ void main() {
       );
 
       expect(inCard('m1', follow), findsNothing);
-      expect(saveEnabled(tester), isTrue);
-      await save(tester);
-      expect(await opened.result, [
-        _resolution('a1', '2026-10-28T15:00', '2026-10-28T23:30'),
-      ]);
+      expect(saveEnabled(tester), isFalse);
     });
   });
 

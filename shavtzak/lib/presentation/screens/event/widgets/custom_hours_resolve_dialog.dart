@@ -15,9 +15,9 @@ const String _intro =
     'מועדי האירוע השתנו. בחר/י מה קורה עם השעות של כל אחד לפני השמירה.';
 const String _followLabel = 'לעדכן לפי שעות האירוע';
 const String _followIntro =
-    'מי שהשעות שלו התחילו או הסתיימו עם האירוע סומן מראש לעדכון לפי השעות החדשות. אפשר לשנות לכל אחד.';
+    'מי שהשעות שלו התחילו בשעת ההתייצבות או הסתיימו בשעת סיום הצוות סומן מראש לעדכון לפי השעות החדשות. אפשר לשנות לכל אחד.';
 const String _followInvalid =
-    'ℹ️ לא עודכן אוטומטית: עם שעות האירוע החדשות הסיום יוצא לפני ההתחלה';
+    'ℹ️ לא עודכן אוטומטית: עם השעה החדשה הסיום יוצא לפני ההתחלה';
 const String _moveLabel = 'להזיז עם האירוע';
 const String _keepLabel = 'להשאיר כמו שזה';
 const String _keepNoOverlapSuffix = ' ⚠️ לא חופף לאירוע החדש';
@@ -61,7 +61,8 @@ class _HoursCard {
   _Choice? choice;
 
   /// The hours under "לעדכן לפי שעות האירוע", when that tile is offered (they
-  /// began or ended with the event and differ from both "move" and "keep").
+  /// began at the old assembly or ended at the old team end, and that field
+  /// changed).
   WallInterval? follow;
 
   /// An end matched the event, but following it gave no usable window.
@@ -159,18 +160,17 @@ class _CustomHoursResolveDialogState extends State<CustomHoursResolveDialog> {
     _preselectFollow();
   }
 
-  /// Hours that began or ended with the event follow its new times by
-  /// default ([followEventTimes]): the matching choice is taken up front, so
-  /// one tap on save confirms everyone. Hours that matched neither end stay
+  /// Hours that began at the old assembly or ended at the old team end follow
+  /// the new one by default ([followEventTimes]; only those two fields
+  /// trigger it, and never when the days moved): "לעדכן לפי שעות האירוע" is
+  /// taken up front, so one tap on save confirms everyone. Other hours stay
   /// undecided, as before.
   void _preselectFollow() {
-    final oldStretch = eventStretch(widget.oldEvent);
     for (final card in _cards) {
       final result = followEventTimes(
         current: card.current,
-        oldStretch: oldStretch,
-        newStretch: _newStretch,
-        shiftDays: _shift,
+        oldEvent: widget.oldEvent,
+        newEvent: widget.newEvent,
       );
       switch (result.outcome) {
         case HoursFollowOutcome.unmatched:
@@ -179,19 +179,11 @@ class _CustomHoursResolveDialogState extends State<CustomHoursResolveDialog> {
           card.followInvalid = true;
         case HoursFollowOutcome.followed:
           _followedAny = true;
-          final window = result.window!;
-          if (window == _windowFor(card, _Choice.keep)) {
-            card.choice = _Choice.keep;
-          } else if (_shift != 0 && window == _windowFor(card, _Choice.move)) {
-            card.choice = _Choice.move;
-          } else {
-            card.follow = window;
-            card.choice = _Choice.follow;
-          }
+          card.follow = result.window;
+          card.choice = _Choice.follow;
       }
     }
   }
-
 
   List<_HoursCard> _buildCards() {
     final byKey = <String, _HoursCard>{};
