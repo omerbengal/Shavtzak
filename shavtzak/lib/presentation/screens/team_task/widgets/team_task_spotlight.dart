@@ -1114,14 +1114,12 @@ class _TeamTaskSpotlightState extends State<TeamTaskSpotlight> with TickerProvid
                 mainAxisSize: _fill ? MainAxisSize.max : MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  TeamTaskStyle.titleWithSerial(
+                    task,
                     task.title,
+                    SpotlightStyle.titleSize * s,
                     key: Key('spotlight-title-${task.id}'),
-                    style: TextStyle(
-                      fontSize: SpotlightStyle.titleSize * s,
-                      fontWeight: FontWeight.w800,
-                      height: 1.25,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w800, height: 1.25),
                   ),
                   SizedBox(height: 12 * s),
                   Wrap(

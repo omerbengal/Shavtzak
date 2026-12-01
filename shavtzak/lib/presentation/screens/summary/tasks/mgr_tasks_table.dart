@@ -26,6 +26,7 @@ class MgrTasksTable extends StatelessWidget {
   final bool fillWidth;
 
   static const List<String> headers = [
+    'מס"ד',
     'כותרת',
     'שיוך',
     'אחראי',
@@ -37,14 +38,15 @@ class MgrTasksTable extends StatelessWidget {
   ];
 
   static const Map<int, TableColumnWidth> _widths = {
-    0: FlexColumnWidth(2.2),
-    1: FlexColumnWidth(1.6),
-    2: FlexColumnWidth(1.3),
-    3: FlexColumnWidth(0.9),
-    4: FlexColumnWidth(1.1),
-    5: FlexColumnWidth(0.9),
-    6: FlexColumnWidth(0.7),
-    7: FlexColumnWidth(0.8),
+    0: FlexColumnWidth(0.6),
+    1: FlexColumnWidth(2.2),
+    2: FlexColumnWidth(1.6),
+    3: FlexColumnWidth(1.3),
+    4: FlexColumnWidth(0.9),
+    5: FlexColumnWidth(1.1),
+    6: FlexColumnWidth(0.9),
+    7: FlexColumnWidth(0.7),
+    8: FlexColumnWidth(0.8),
   };
 
   static const _line = BorderSide(color: Color(0xFFEEEEEE));
@@ -76,6 +78,7 @@ class MgrTasksTable extends StatelessWidget {
     return TableRow(
       key: ValueKey('mgr-row-${task.id}'),
       children: [
+        tap(_text(task.serial?.toString() ?? '', color: const Color(0xFF757575))),
         tap(_text(task.title, bold: true)),
         tap(_text(teamTaskLinkLabel(task))),
         tap(Padding(
@@ -131,7 +134,7 @@ class MgrTasksTable extends StatelessWidget {
           ? body
           : SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: SizedBox(width: 860, child: body),
+              child: SizedBox(width: 910, child: body),
             ),
     );
   }

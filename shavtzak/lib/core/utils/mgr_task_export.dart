@@ -10,6 +10,8 @@ import 'team_task_rules.dart';
 /// (msg 7309).
 
 const List<String> mgrExportColumns = [
+  // The task's number (מס"ד, 01/12/2026), first.
+  'מס"ד',
   'שיוך',
   'כותרת',
   'אחראי',
@@ -36,6 +38,7 @@ List<String> mgrExportRow(TeamTask task, DateTime now) {
   final last = task.updates.isEmpty ? null : task.updates.first;
   final late = teamTaskDaysLate(task, now);
   return [
+    task.serial?.toString() ?? '',
     teamTaskLinkLabel(task),
     task.title,
     teamTaskOwnerNames(task).join(', '),
@@ -87,7 +90,7 @@ final CellStyle _cellStyle = CellStyle(
   textWrapping: TextWrapping.WrapText,
 );
 
-const List<double> _widths = [24, 34, 22, 10, 12, 40, 44, 12, 12, 10];
+const List<double> _widths = [8, 24, 34, 22, 10, 12, 40, 44, 12, 12, 10];
 
 /// The xlsx of [rows]: row 1 "title · date · filters", row 2 the
 /// headers, then one row per task; a right-to-left sheet.
@@ -118,7 +121,7 @@ List<int> buildMgrTaskExcel({
     final values = mgrExportRow(rows[row], now);
     for (var column = 0; column < values.length; column++) {
       final text = values[column];
-      final number = column >= 8 ? int.tryParse(text) : null;
+      final number = column == 0 || column >= 9 ? int.tryParse(text) : null;
       cell(column, row + 2)
         ..value = number != null ? IntCellValue(number) : TextCellValue(text)
         ..cellStyle = _cellStyle;

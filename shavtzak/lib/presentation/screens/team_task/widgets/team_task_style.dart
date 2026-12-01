@@ -11,6 +11,34 @@ import '../../task/task_style.dart';
 /// Colours and small formatters of the team tasks screen, on top of the
 /// דו יומי [TaskStyle].
 abstract final class TeamTaskStyle {
+  /// A task's number ("#47", מס"ד 01/12/2026) before its title: small,
+  /// muted, never struck through; null when the task has no number yet.
+  /// [fontSize] is the title's.
+  static TextSpan? serialSpan(TeamTask task, double fontSize) {
+    final label = task.serialLabel;
+    if (label == null) return null;
+    return TextSpan(
+      text: '$label ',
+      style: TextStyle(
+        fontSize: fontSize * 0.82,
+        fontWeight: FontWeight.w500,
+        color: TaskStyle.faintText,
+        decoration: TextDecoration.none,
+      ),
+    );
+  }
+
+  /// [title] with [task]'s number before it ([serialSpan]).
+  static Widget titleWithSerial(TeamTask task, String title, double fontSize,
+      {TextStyle? style, Key? key}) {
+    final serial = serialSpan(task, fontSize);
+    return Text.rich(
+      TextSpan(children: [if (serial != null) serial, TextSpan(text: title)]),
+      key: key,
+      style: (style ?? const TextStyle()).copyWith(fontSize: fontSize),
+    );
+  }
+
   static Color statusColor(TeamTaskStatus status) => switch (status) {
         TeamTaskStatus.open => TaskStyle.neutralText,
         TeamTaskStatus.inProgress => TaskStyle.mine,

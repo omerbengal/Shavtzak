@@ -150,10 +150,17 @@ class TeamTaskRow extends StatelessWidget {
                 const SizedBox(width: 6),
               ],
               Expanded(
-                child: Text(
-                  mention == null ? task.title : (mentionTitle ?? task.title),
-                  style: _titleStyle(TaskStyle.rowTitleSize, FontWeight.w600),
-                ),
+                child: mention == null
+                    ? TeamTaskStyle.titleWithSerial(
+                        task,
+                        task.title,
+                        TaskStyle.rowTitleSize,
+                        style: _titleStyle(TaskStyle.rowTitleSize, FontWeight.w600),
+                      )
+                    : Text(
+                        mentionTitle ?? task.title,
+                        style: _titleStyle(TaskStyle.rowTitleSize, FontWeight.w600),
+                      ),
               ),
               if (onAddUpdate != null)
                 IconButton(
