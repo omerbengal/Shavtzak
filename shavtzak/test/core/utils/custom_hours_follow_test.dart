@@ -1,4 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shavtzak/core/constants/role_types.dart';
+import 'package:shavtzak/domain/entities/assignment.dart';
+import 'package:shavtzak/domain/entities/custom_hours_resolution.dart';
+import 'package:shavtzak/domain/entities/team_member.dart';
 import 'package:shavtzak/core/utils/custom_hours_follow.dart';
 import 'package:shavtzak/core/utils/event_stretch.dart';
 import 'package:shavtzak/domain/entities/event.dart';
@@ -204,6 +208,153 @@ void main() {
         old: old,
       );
       expect(result.window, _w('2026-12-06T23:00', '2026-12-07T03:00'));
+    });
+  });
+
+  group('splitHoursQuestion', () {
+    TeamMember member(String id, {bool exempt = false}) => TeamMember(
+          id: id,
+          name: 'חבר $id',
+          isActive: true,
+          isPermanent: true,
+          constraints: const [],
+          roleCapabilities: const {},
+          createdAt: _stamp,
+          updatedAt: _stamp,
+          uniqueKey: 'k-$id',
+          allowMultipleAssignments: exempt,
+        );
+
+    Assignment hours(String id, TeamMember who, String start, String end,
+            {String role = 'medic'}) =>
+        Assignment(
+          id: id,
+          eventId: 'e1',
+          teamMemberId: who.id,
+          roleType: role,
+          slotIndex: 0,
+          status: AssignmentStatus.confirmed,
+          notes: '',
+          customStartAt: start,
+          customEndAt: end,
+          createdAt: _stamp,
+          updatedAt: _stamp,
+          teamMember: who,
+        );
+
+    List<String> ids(List<Assignment> list) =>
+        list.map((assignment) => assignment.id).toList();
+
+    test('nobody touched: no question, everyone keeps the stored hours', () {
+      final split = splitHoursQuestion(
+        oldEvent: oldEvent,
+        newEvent: _event(assemblyTime: '08:30'),
+        withHours: [
+          hours('a1', member('m1'), '2026-12-06T10:00', '2026-12-06T14:00'),
+        ],
+      );
+      expect(split.ask, isEmpty);
+      expect(split.keep, const [
+        CustomHoursResolution(
+          assignmentId: 'a1',
+          customStartAt: '2026-12-06T10:00',
+          customEndAt: '2026-12-06T14:00',
+        ),
+      ]);
+    });
+
+    test('a touched member is asked, the others kept', () {
+      final split = splitHoursQuestion(
+        oldEvent: oldEvent,
+        newEvent: _event(assemblyTime: '08:30'),
+        withHours: [
+          hours('a1', member('m1'), '2026-12-06T08:00', '2026-12-06T12:00'),
+          hours('a2', member('m2'), '2026-12-06T10:00', '2026-12-06T14:00'),
+        ],
+      );
+      expect(ids(split.ask), ['a1']);
+      expect(split.keep.map((r) => r.assignmentId), ['a2']);
+    });
+
+    test('a follow that would be invalid still asks (the card says why)', () {
+      final split = splitHoursQuestion(
+        oldEvent: oldEvent,
+        newEvent: _event(assemblyTime: '10:00'),
+        withHours: [
+          hours('a1', member('m1'), '2026-12-06T08:00', '2026-12-06T09:00'),
+        ],
+      );
+      expect(ids(split.ask), ['a1']);
+      expect(split.keep, isEmpty);
+    });
+
+    test('hours left outside the new event are asked, never kept silently',
+        () {
+      // The team end moved from 18:00 to 12:00; 13:00-17:00 no longer touches
+      // the event, though it matched nothing.
+      final split = splitHoursQuestion(
+        oldEvent: oldEvent,
+        newEvent: _event(teamEndTime: '12:00', endTime: '11:00'),
+        withHours: [
+          hours('a1', member('m1'), '2026-12-06T13:00', '2026-12-06T17:00'),
+        ],
+      );
+      expect(ids(split.ask), ['a1']);
+    });
+
+    test('one touched role asks about all the roles of the member', () {
+      final dana = member('m1');
+      final split = splitHoursQuestion(
+        oldEvent: oldEvent,
+        newEvent: _event(assemblyTime: '08:30'),
+        withHours: [
+          hours('a1', dana, '2026-12-06T08:00', '2026-12-06T12:00'),
+          hours('a2', dana, '2026-12-06T08:00', '2026-12-06T12:00',
+              role: 'driver'),
+        ],
+      );
+      expect(ids(split.ask), ['a1', 'a2']);
+      expect(split.keep, isEmpty);
+    });
+
+    test('an exempt member is judged per assignment', () {
+      final slot = member('m9', exempt: true);
+      final split = splitHoursQuestion(
+        oldEvent: oldEvent,
+        newEvent: _event(assemblyTime: '08:30'),
+        withHours: [
+          hours('a1', slot, '2026-12-06T08:00', '2026-12-06T12:00'),
+          hours('a2', slot, '2026-12-06T10:00', '2026-12-06T14:00'),
+        ],
+      );
+      expect(ids(split.ask), ['a1']);
+      expect(split.keep.map((r) => r.assignmentId), ['a2']);
+    });
+
+    test('moved days: everyone with hours is asked, as before', () {
+      final split = splitHoursQuestion(
+        oldEvent: oldEvent,
+        newEvent: _event(
+          startDate: DateTime(2026, 12, 7),
+          endDate: DateTime(2026, 12, 7),
+        ),
+        withHours: [
+          hours('a1', member('m1'), '2026-12-06T10:00', '2026-12-06T14:00'),
+          hours('a2', member('m2'), '2026-12-06T08:00', '2026-12-06T12:00'),
+        ],
+      );
+      expect(ids(split.ask), ['a1', 'a2']);
+      expect(split.keep, isEmpty);
+    });
+
+    test('hours that cannot be read are in neither list', () {
+      final split = splitHoursQuestion(
+        oldEvent: oldEvent,
+        newEvent: _event(assemblyTime: '08:30'),
+        withHours: [hours('a1', member('m1'), 'bad', '2026-12-06T12:00')],
+      );
+      expect(split.ask, isEmpty);
+      expect(split.keep, isEmpty);
     });
   });
 }
