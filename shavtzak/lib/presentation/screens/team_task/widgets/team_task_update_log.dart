@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/debug/logger.dart';
 import '../../../../core/utils/crud_action_result.dart';
 import '../../../../core/utils/team_task_rules.dart';
 import '../../../../domain/entities/team_member.dart';
@@ -43,21 +42,6 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
   final MentionTextEditingController _update = MentionTextEditingController();
   final FocusNode _updateFocus = FocusNode();
   bool _sending = false;
-
-  /// The "@" list opens above the field (Omer, msg 5298), in the overlay so
-  /// the field does not move.
-  final OverlayPortalController _suggestions = OverlayPortalController();
-  final LayerLink _fieldLink = LayerLink();
-  final GlobalKey _fieldKey = GlobalKey();
-
-  @override
-  void initState() {
-    super.initState();
-    // Always shown: it draws nothing while there is no "@" query.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _suggestions.show();
-    });
-  }
 
   /// The members picked from the "@" list for the update being written,
   /// name → id (19/11/2026).
@@ -200,27 +184,9 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
     );
   }
 
-  /// The "@" query the caret is in, or null.
-  ({int start, String query})? get _mentionQuery {
-    final selection = _update.selection;
-    if (!selection.isValid || !selection.isCollapsed) return null;
-    return activeMentionQuery(_update.text, selection.baseOffset);
-  }
-
   /// [member] picked from the "@" list: "@<name> " in place of the query.
   void _pickMention(TeamMember member, ({int start, String query}) at) {
-    Logger.action('tap:teamTaskMention', {'memberId': member.id});
-    final text = _update.text;
-    final insert = '@${member.name} ';
-    final end = at.start + 1 + at.query.length;
-    _update.value = TextEditingValue(
-      text: text.replaceRange(at.start, end, insert),
-      selection: TextSelection.collapsed(offset: at.start + insert.length),
-    );
-    setState(() {
-      _picked[member.name] = member.id;
-      _update.picked.add(member.name);
-    });
+    setState(() => insertMention(_update, _picked, member, at));
     _updateFocus.requestFocus();
   }
 
@@ -253,18 +219,9 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
     final viewerId = state is TeamTasksLoaded ? state.viewer.id : '';
     final members = state is TeamTasksLoaded ? state.members : const <TeamMember>[];
     final nameById = {for (final m in members) m.id: m.name};
-    final query = widget.canWrite ? _mentionQuery : null;
-    // Who can be tagged: the active team, the writer too (Omer, 23/11/2026:
-    // a member may tag themself).
-    final candidates = query == null
-        ? const <TeamMember>[]
-        : mentionCandidates(
-            [
-              for (final m in members)
-                if (m.isActive && !m.isArchived) m,
-            ],
-            query.query,
-          );
+    final query = widget.canWrite ? mentionQueryOf(_update) : null;
+    final candidates =
+        query == null ? const <TeamMember>[] : mentionablesFor(members, query.query);
     final links = teamTaskLogLinks(task.updates);
     final openTags = {
       for (final mention in task.mentions)
@@ -274,14 +231,14 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.canWrite)
-          _withSuggestions(
-            query == null || candidates.isEmpty
+          MentionSuggestionsAnchor(
+            suggestions: query == null || candidates.isEmpty
                 ? null
                 : MentionSuggestions(
                     members: candidates,
                     onPick: (member) => _pickMention(member, query),
                   ),
-            Row(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
@@ -391,49 +348,6 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
 
   /// The gap above each update in the log.
   static const double _entryGap = 6;
-
-  /// [field] with [suggestions] (the "@" list) drawn right above it, over
-  /// whatever is there (Omer, msg 5298); a tap on it still counts as inside
-  /// the field, so the field keeps its focus.
-  Widget _withSuggestions(Widget? suggestions, Widget field) {
-    return OverlayPortal(
-      controller: _suggestions,
-      overlayChildBuilder: (context) {
-        if (suggestions == null) return const SizedBox.shrink();
-        final box = _fieldLink.leaderSize;
-        // The list opens upwards: never taller than the room above the field.
-        final fieldBox = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
-        final room = fieldBox == null || !fieldBox.hasSize
-            ? double.infinity
-            : fieldBox.localToGlobal(Offset.zero).dy - MediaQuery.paddingOf(context).top - 8;
-        return Align(
-          alignment: Alignment.topLeft,
-          child: CompositedTransformFollower(
-            link: _fieldLink,
-            showWhenUnlinked: false,
-            targetAnchor: Alignment.topLeft,
-            followerAnchor: Alignment.bottomLeft,
-            child: TextFieldTapRegion(
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: SizedBox(
-                    width: box?.width ?? 320,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: room < 96 ? 96 : room),
-                      child: suggestions,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-      child: CompositedTransformTarget(key: _fieldKey, link: _fieldLink, child: field),
-    );
-  }
 
   /// [entry] (the update at [index]) with the log's brackets beside it, on
   /// the right (Omer, 20/11/2026): a "done" line joined to the update that

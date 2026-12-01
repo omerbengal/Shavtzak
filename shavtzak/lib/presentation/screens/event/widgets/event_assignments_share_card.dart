@@ -375,7 +375,7 @@ class _ShareRow extends StatelessWidget {
   final bool isMe;
   final void Function(EventAssignmentsShareRow row)? onCall;
 
-  /// Narrow columns: no bullet, and a long name wraps to a second line.
+  /// Narrow columns: no bullet.
   final bool compact;
 
   const _ShareRow({
@@ -391,10 +391,10 @@ class _ShareRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final note = row.noteText?.trim() ?? '';
     final call = onCall;
+    // The whole name, always: a long one wraps onto more lines rather than
+    // being cut with "…" (Omer, msg 7850).
     final nameText = Text(
       isMe ? 'אני' : row.memberName,
-      maxLines: compact ? 2 : 1,
-      overflow: TextOverflow.ellipsis,
       style: TextStyle(
         color: isMe ? _me : const Color(0xFF111827),
         fontSize: 21,

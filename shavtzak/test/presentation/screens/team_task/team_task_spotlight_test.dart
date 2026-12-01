@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/data/repositories/team_task_repository.dart';
 import 'package:shavtzak/domain/entities/team_task.dart';
+import 'package:shavtzak/presentation/screens/team_task/widgets/team_task_mentions.dart';
 
 import '../../../support/task_fixtures.dart';
 import '../../../support/team_task_fixtures.dart';
@@ -12,10 +13,11 @@ import '../../../support/team_tasks_harness.dart';
 void main() {
   final dana = buildMember(id: 'm1', name: 'דנה');
   final manager = buildMember(id: 'mgr', name: 'מנהלת', isAdmin: true);
+  final yossi = buildMember(id: 'm2', name: 'יוסי כהן');
 
   TeamTaskBoard board(List<TeamTask> tasks) => TeamTaskBoard(
         tasks: tasks,
-        members: [dana, manager],
+        members: [dana, manager, yossi],
         topics: [buildTopic(), buildTopic(id: 'p2', name: 'חנוכה')],
         categories: [buildCategory()],
       );
@@ -115,6 +117,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(harness.repository.calls, ['log:c:מחכה למישהו ⏳ לטלפון']);
     expect(find.byKey(const Key('spotlight-card-b')), findsOneWidget);
+  });
+
+  group('"@" tags in "עדכון קצר" (Omer, msg 7863), as in the task log', () {
+    testWidgets('typing "@" lists the team above the field; the pick is sent as a tag',
+        (tester) async {
+      final harness = await open(tester);
+      await tester.tap(find.byKey(const Key('spotlight-update')));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('spotlight-update-field'));
+      await tester.enterText(field, 'תבדוק @יו');
+      await tester.pumpAndSettle();
+      final list = find.byKey(const Key('team-task-mention-suggestions'));
+      expect(list, findsOneWidget);
+      expect(tester.getBottomLeft(list).dy, lessThanOrEqualTo(tester.getTopLeft(field).dy));
+      // Only the names that hold the query.
+      expect(find.byKey(const Key('team-task-mention-option-m1')), findsNothing);
+      await tester.tap(find.byKey(const Key('team-task-mention-option-m2')));
+      await tester.pumpAndSettle();
+      final controller = tester.widget<TextField>(field).controller!;
+      expect(controller.text, 'תבדוק @יוסי כהן ');
+      expect(list, findsNothing);
+      // Coloured in the field before sending, as in the log.
+      final shown = controller.buildTextSpan(context: tester.element(field), withComposing: false);
+      final coloured = shown.children!.cast<TextSpan>().firstWhere((s) => s.text == '@יוסי כהן');
+      expect(coloured.style?.color, mentionColor);
+      await tester.ensureVisible(find.byKey(const Key('spotlight-send')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('spotlight-send')));
+      await tester.pumpAndSettle();
+      expect(harness.repository.calls, ['log:c:תבדוק @יוסי כהן:@m2']);
+      expect(find.byKey(const Key('spotlight-card-b')), findsOneWidget);
+    });
+
+    testWidgets('a tag deleted from the text is not sent; the next card starts with no tags',
+        (tester) async {
+      final harness = await open(tester);
+      await tester.tap(find.byKey(const Key('spotlight-update')));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('spotlight-update-field'));
+      await tester.enterText(field, '@יו');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('team-task-mention-option-m2')));
+      await tester.pumpAndSettle();
+      await tester.enterText(field, 'בלי תיוג');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('spotlight-send')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('spotlight-send')));
+      await tester.pumpAndSettle();
+      expect(harness.repository.calls, ['log:c:בלי תיוג']);
+      // Card b: a plain update carries no tag from card c.
+      await tester.tap(find.byKey(const Key('spotlight-update')));
+      await tester.pumpAndSettle();
+      await tester.enterText(field, 'רגיל @יוסי כהן');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('spotlight-send')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('spotlight-send')));
+      await tester.pumpAndSettle();
+      expect(harness.repository.calls.last, 'log:b:רגיל @יוסי כהן');
+    });
   });
 
   testWidgets('the last screen sums up, and the list flashes what changed', (tester) async {
