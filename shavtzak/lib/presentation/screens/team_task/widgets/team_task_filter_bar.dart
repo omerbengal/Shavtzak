@@ -202,7 +202,7 @@ class _TeamTaskFilterBarState extends State<TeamTaskFilterBar> {
     final options = _ownerOptions;
     final style = Theme.of(context).textTheme.labelLarge;
     var width = 0.0;
-    for (final label in ['כל האחראים', for (final m in options) m.name]) {
+    for (final label in ['כל האחראים', 'חברי צוות לא קבועים (00)', for (final m in options) m.name]) {
       final painter = TextPainter(
         text: TextSpan(text: label, style: style),
         textDirection: TextDirection.rtl,
@@ -215,6 +215,15 @@ class _TeamTaskFilterBarState extends State<TeamTaskFilterBar> {
     width += 22;
     Widget centred(Widget child) => SizedBox(width: width, child: Center(child: child));
     final ids = _filter.ownerIds;
+    final others = [for (final m in options) if (!m.isPermanent) m];
+    final othersOpen = _ownerOthersOpen ?? others.any((m) => ids.contains(m.id));
+    Widget ownerRow(TeamMember member) => CheckboxMenuButton(
+          key: Key('$keyPrefix-${member.id}'),
+          value: ids.contains(member.id),
+          closeOnActivate: false,
+          onChanged: (_) => _toggleOwner(member.id),
+          child: centred(MemberNameText(name: member.name, permanent: member.isPermanent)),
+        );
     return [
       MenuItemButton(
         key: Key('$keyPrefix-all'),
@@ -225,15 +234,29 @@ class _TeamTaskFilterBarState extends State<TeamTaskFilterBar> {
         child: centred(const Text('כל האחראים')),
       ),
       for (final member in options)
-        CheckboxMenuButton(
-          key: Key('$keyPrefix-${member.id}'),
-          value: ids.contains(member.id),
+        if (member.isPermanent) ownerRow(member),
+      // Not permanent: one fold at the bottom, closed unless one of them is
+      // ticked, as the managers screen's owner filter (Omer, msg 7770).
+      if (others.isNotEmpty) ...[
+        MenuItemButton(
+          key: Key('$keyPrefix-others'),
           closeOnActivate: false,
-          onChanged: (_) => _toggleOwner(member.id),
-          child: centred(MemberNameText(name: member.name, permanent: member.isPermanent)),
+          onPressed: () {
+            Logger.action('tap:teamTasksOwnerOthers', {'open': !othersOpen});
+            setState(() => _ownerOthersOpen = !othersOpen);
+          },
+          leadingIcon: Icon(othersOpen ? Icons.expand_less : Icons.expand_more, size: 20),
+          child: centred(Text('חברי צוות לא קבועים (${others.length})',
+              style: const TextStyle(fontWeight: FontWeight.bold))),
         ),
+        if (othersOpen) ...[for (final member in others) ownerRow(member)],
+      ],
     ];
   }
+
+  /// The owner menu's fold of non-permanent members: null = as the filter
+  /// says (open when one of them is ticked), then as the user toggled it.
+  bool? _ownerOthersOpen;
 
   List<TeamMember> get _ownerOptions {
     final owners = {for (final task in widget.state.all) ...task.ownerIds};

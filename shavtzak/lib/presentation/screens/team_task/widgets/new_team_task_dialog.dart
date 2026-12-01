@@ -420,6 +420,7 @@ class _TeamTaskFormState extends State<_TeamTaskForm> {
               emptyLabel: 'אין חברי צוות',
               pickedFirst: true,
               showPermanentMark: true,
+              foldNonPermanent: true,
               onChanged: (ids) => setState(() => _owners = ids),
             ),
           ),

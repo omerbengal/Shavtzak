@@ -93,6 +93,7 @@ class _LiveOwners extends StatelessWidget {
                   notOfferedLabel: 'כבר לא פעיל/ה בצוות',
                   pickedFirst: true,
                   showPermanentMark: true,
+                  foldNonPermanent: true,
                 );
               },
             ),

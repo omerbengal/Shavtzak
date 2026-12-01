@@ -246,7 +246,13 @@ class AssigneesEditor extends StatefulWidget {
     this.maxWidth = 300,
     this.pickedFirst = false,
     this.showPermanentMark = false,
+    this.foldNonPermanent = false,
   });
+
+  /// The permanent members first, the others in one closed fold at the
+  /// bottom, "חברי צוות לא קבועים (N)", as the managers screen's owner filter
+  /// (Omer, msg 7770); a search or a picked member in it opens it.
+  final bool foldNonPermanent;
 
   /// The picked members on top, a divider, then the rest; each part by name.
   final bool pickedFirst;
@@ -307,6 +313,38 @@ class _AssigneesEditorState extends State<AssigneesEditor> {
     widget.onChanged([..._picked]);
   }
 
+  /// One checkbox row per member, the picked ones split from the rest by a
+  /// line when [AssigneesEditor.pickedFirst].
+  List<Widget> _rows(List<TeamMember> members, Set<String> offeredIds) => [
+        for (final (i, member) in members.indexed) ...[
+          if (widget.pickedFirst &&
+              i > 0 &&
+              _picked.contains(members[i - 1].id) &&
+              !_picked.contains(member.id))
+            const Divider(key: Key('edit-assignee-divider'), height: 8),
+          CheckboxListTile(
+            key: Key('edit-assignee-${member.id}'),
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: widget.showPermanentMark && member.isPermanent
+                ? Text.rich(TextSpan(children: [
+                    TextSpan(text: member.name),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 4),
+                        child: Icon(Icons.verified_user, size: 12, color: Colors.blue.shade700),
+                      ),
+                    ),
+                  ]))
+                : Text(member.name),
+            subtitle: offeredIds.contains(member.id) ? null : Text(widget.notOfferedLabel),
+            value: _picked.contains(member.id),
+            onChanged: (on) => _toggle(member.id, on ?? false),
+          ),
+        ],
+      ];
+
   @override
   Widget build(BuildContext context) {
     final offeredIds = {for (final member in widget.offered) member.id};
@@ -329,6 +367,11 @@ class _AssigneesEditorState extends State<AssigneesEditor> {
             .where((member) =>
                 normalizeForSearch(member.name).toLowerCase().contains(query))
             .toList();
+    final others = [
+      if (widget.foldNonPermanent)
+        for (final m in visible)
+          if (!m.isPermanent) m,
+    ];
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: widget.maxWidth),
       child: Column(
@@ -361,36 +404,19 @@ class _AssigneesEditorState extends State<AssigneesEditor> {
             child: ListView(
               shrinkWrap: true,
               children: [
-                for (final (i, member) in visible.indexed) ...[
-                  if (widget.pickedFirst &&
-                      i > 0 &&
-                      _picked.contains(visible[i - 1].id) &&
-                      !_picked.contains(member.id))
-                    const Divider(key: Key('edit-assignee-divider'), height: 8),
-                  CheckboxListTile(
-                    key: Key('edit-assignee-${member.id}'),
-                    dense: true,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: widget.showPermanentMark && member.isPermanent
-                        ? Text.rich(TextSpan(children: [
-                            TextSpan(text: member.name),
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(start: 4),
-                                child: Icon(Icons.verified_user,
-                                    size: 12, color: Colors.blue.shade700),
-                              ),
-                            ),
-                          ]))
-                        : Text(member.name),
-                    subtitle: offeredIds.contains(member.id)
-                        ? null
-                        : Text(widget.notOfferedLabel),
-                    value: _picked.contains(member.id),
-                    onChanged: (on) => _toggle(member.id, on ?? false),
+                ..._rows(widget.foldNonPermanent
+                    ? [for (final m in visible) if (m.isPermanent) m]
+                    : visible, offeredIds),
+                if (widget.foldNonPermanent && others.isNotEmpty)
+                  ExpansionTile(
+                    key: Key('edit-assignee-others-$query'),
+                    initiallyExpanded:
+                        query.isNotEmpty || others.any((m) => _picked.contains(m.id)),
+                    title: Text('חברי צוות לא קבועים (${others.length})',
+                        key: const Key('edit-assignee-others'),
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    children: _rows(others, offeredIds),
                   ),
-                ],
               ],
             ),
           ),
