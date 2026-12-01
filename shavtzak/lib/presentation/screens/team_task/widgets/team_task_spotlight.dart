@@ -10,12 +10,14 @@ import '../../../../core/utils/crud_action_result.dart';
 import '../../../../core/web/browser_insets.dart';
 import '../../../../core/utils/team_task_rules.dart';
 import '../../../../core/utils/team_task_spotlight.dart';
+import '../../../../domain/entities/team_member.dart';
 import '../../../../domain/entities/team_task.dart';
 import '../../../bloc/team_task/team_task_bloc.dart';
 import '../../../widgets/rtl_arrow_keys.dart';
 import '../../task/task_style.dart';
 import 'task_link_picker.dart' show pendingEventLabel;
 import 'team_task_actions.dart';
+import 'team_task_mentions.dart';
 import 'team_task_style.dart';
 
 /// "בליץ" (Spotlight, Omer 16/11/2026): a quick pass over the viewer's tasks
@@ -272,8 +274,20 @@ class _TeamTaskSpotlightState extends State<TeamTaskSpotlight> with TickerProvid
   Rect? _dustAt;
   final math.Random _random = math.Random();
 
-  final TextEditingController _update = TextEditingController();
+  /// "עדכון קצר" tags team members with "@" exactly as the task's update
+  /// log does (Omer, msg 7863): a picked name is coloured while written.
+  final MentionTextEditingController _update = MentionTextEditingController();
   final FocusNode _updateFocus = FocusNode();
+
+  /// The members picked from the "@" list for the update being written,
+  /// name → id.
+  final Map<String, String> _picked = {};
+
+  void _clearUpdate() {
+    _update.clear();
+    _picked.clear();
+    _update.picked.clear();
+  }
 
   int get _total => widget.taskIds.length;
   bool get _finished => _index >= _total;
@@ -324,7 +338,7 @@ class _TeamTaskSpotlightState extends State<TeamTaskSpotlight> with TickerProvid
       _flightFrom = null;
       _landed = false;
       _exitKind = _Exit.none;
-      _update.clear();
+      _clearUpdate();
       _dust = const [];
       _dustAt = null;
     });
@@ -469,7 +483,8 @@ class _TeamTaskSpotlightState extends State<TeamTaskSpotlight> with TickerProvid
     if (text.isEmpty || _leaving) return;
     Logger.action('tap:spotlightSend');
     final completion = CrudActionCompleter();
-    context.read<TeamTaskBloc>().add(AddTeamTaskUpdate(task.id, text, completion: completion));
+    context.read<TeamTaskBloc>().add(AddTeamTaskUpdate(task.id, text,
+        mentionIds: mentionIdsInText(text, _picked), completion: completion));
     // Take off right away, from where the field is now, before the keyboard
     // goes. Not after the save: Firestore shows the new update in the log
     // the moment it is written locally, while the save itself waits for the
@@ -512,6 +527,10 @@ class _TeamTaskSpotlightState extends State<TeamTaskSpotlight> with TickerProvid
     });
     final result = await _await(completion);
     if (!mounted) return;
+    if (result.isSuccess) {
+      _picked.clear();
+      _update.picked.clear();
+    }
     if (!result.isSuccess) {
       // Back to the field with the text, as if it never left.
       _flight.value = 0;
@@ -1776,25 +1795,47 @@ class _TeamTaskSpotlightState extends State<TeamTaskSpotlight> with TickerProvid
             ],
           ),
           SizedBox(height: 12 * s),
-          RtlArrowKeys(
-            key: _fieldKey,
-            multiline: true,
-            child: TextField(
-              key: const Key('spotlight-update-field'),
-              controller: _update,
-              focusNode: _updateFocus,
-              readOnly: _busy || _leaving,
-              minLines: 2,
-              maxLines: 5,
-              style: TextStyle(fontSize: SpotlightStyle.bodySize * s),
-              decoration: InputDecoration(
-                hintText: 'מה קרה במשימה?',
-                filled: true,
-                fillColor: TaskStyle.stageCard,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          // Only this part follows the text and the caret (the "@" list),
+          // not the whole Blitz page on every key.
+          ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _update,
+              builder: (context, _, __) {
+            final query = _busy || _leaving ? null : mentionQueryOf(_update);
+            final state = context.watch<TeamTaskBloc>().state;
+            final members = state is TeamTasksLoaded ? state.members : const <TeamMember>[];
+            final candidates =
+                query == null ? const <TeamMember>[] : mentionablesFor(members, query.query);
+            return MentionSuggestionsAnchor(
+              suggestions: query == null || candidates.isEmpty
+                  ? null
+                  : MentionSuggestions(
+                      members: candidates,
+                      onPick: (member) {
+                        insertMention(_update, _picked, member, query);
+                        _updateFocus.requestFocus();
+                      },
+                    ),
+              child: RtlArrowKeys(
+                key: _fieldKey,
+                multiline: true,
+                child: TextField(
+                  key: const Key('spotlight-update-field'),
+                  controller: _update,
+                  focusNode: _updateFocus,
+                  readOnly: _busy || _leaving,
+                  minLines: 2,
+                  maxLines: 5,
+                  style: TextStyle(fontSize: SpotlightStyle.bodySize * s),
+                  decoration: InputDecoration(
+                    hintText: 'מה קרה במשימה? (@ לתיוג)',
+                    filled: true,
+                    fillColor: TaskStyle.stageCard,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          }),
           SizedBox(height: 12 * s),
           Row(
             children: [
@@ -1819,7 +1860,7 @@ class _TeamTaskSpotlightState extends State<TeamTaskSpotlight> with TickerProvid
                     ? null
                     : () => setState(() {
                           _composing = false;
-                          _update.clear();
+                          _clearUpdate();
                         }),
                 child: Text('ביטול', style: TextStyle(fontSize: 16 * s)),
               ),

@@ -235,6 +235,116 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
   }
 }
 
+/// The "@" query the caret of [controller] is in, or null (nothing
+/// selected, see [activeMentionQuery]).
+({int start, String query})? mentionQueryOf(TextEditingController controller) {
+  final selection = controller.selection;
+  if (!selection.isValid || !selection.isCollapsed) return null;
+  return activeMentionQuery(controller.text, selection.baseOffset);
+}
+
+/// [member] picked from the "@" list: `@<name> ` in place of the query [at],
+/// the caret after it, and the pick remembered in [picked] (name → id) and
+/// in the controller (its colour).
+void insertMention(
+  MentionTextEditingController controller,
+  Map<String, String> picked,
+  TeamMember member,
+  ({int start, String query}) at,
+) {
+  Logger.action('tap:teamTaskMention', {'memberId': member.id});
+  final text = controller.text;
+  final insert = '@${member.name} ';
+  final end = at.start + 1 + at.query.length;
+  controller.value = TextEditingValue(
+    text: text.replaceRange(at.start, end, insert),
+    selection: TextSelection.collapsed(offset: at.start + insert.length),
+  );
+  picked[member.name] = member.id;
+  controller.picked.add(member.name);
+}
+
+/// Who can be tagged: the active team, the writer too (Omer, 23/11/2026: a
+/// member may tag themself), matched to [query].
+List<TeamMember> mentionablesFor(List<TeamMember> members, String query) =>
+    mentionCandidates([
+      for (final m in members)
+        if (m.isActive && !m.isArchived) m,
+    ], query);
+
+/// An update field with the "@" list above it (Omer, msg 5298), in the
+/// overlay so the field does not move and the list may cover whatever is
+/// there; a tap on it still counts as inside the field, so the field keeps
+/// its focus. Shared by the task's update log and Blitz's "עדכון קצר"
+/// (Omer, msg 7863: Blitz could not tag).
+class MentionSuggestionsAnchor extends StatefulWidget {
+  const MentionSuggestionsAnchor({super.key, required this.suggestions, required this.child});
+
+  /// The list to show now, or null (no "@" query / no match).
+  final Widget? suggestions;
+  final Widget child;
+
+  @override
+  State<MentionSuggestionsAnchor> createState() => _MentionSuggestionsAnchorState();
+}
+
+class _MentionSuggestionsAnchorState extends State<MentionSuggestionsAnchor> {
+  final OverlayPortalController _portal = OverlayPortalController();
+  final LayerLink _link = LayerLink();
+  final GlobalKey _fieldKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    // Always shown: it draws nothing while there is no "@" query.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _portal.show();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: (context) {
+        final suggestions = widget.suggestions;
+        if (suggestions == null) return const SizedBox.shrink();
+        final box = _link.leaderSize;
+        // The list opens upwards: never taller than the room above the field.
+        final fieldBox = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
+        final room = fieldBox == null || !fieldBox.hasSize
+            ? double.infinity
+            : fieldBox.localToGlobal(Offset.zero).dy - MediaQuery.paddingOf(context).top - 8;
+        return Align(
+          alignment: Alignment.topLeft,
+          child: CompositedTransformFollower(
+            link: _link,
+            showWhenUnlinked: false,
+            targetAnchor: Alignment.topLeft,
+            followerAnchor: Alignment.bottomLeft,
+            child: TextFieldTapRegion(
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: SizedBox(
+                    width: box?.width ?? 320,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: room < 96 ? 96 : room),
+                      child: suggestions,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: CompositedTransformTarget(key: _fieldKey, link: _link, child: widget.child),
+    );
+  }
+}
+
 /// The coloured "@" of a task the viewer is tagged in (not an owner).
 class MentionMark extends StatelessWidget {
   const MentionMark({super.key, this.size = 18});
