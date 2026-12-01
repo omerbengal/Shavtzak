@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/presentation/screens/event/widgets/event_assignments_share_card.dart';
 import 'package:shavtzak/presentation/screens/event/widgets/event_assignments_share_models.dart';
@@ -213,4 +214,54 @@ void main() {
     expect(box.width, lessThanOrEqualTo(400));
     expect(tester.takeException(), isNull);
   });
+
+  for (final (label, columns, onCall) in [
+    ('the narrow on-screen picture', 3, null),
+    ('the "מי איתי" view with call buttons', 3, (EventAssignmentsShareRow _) {}),
+    ('the one-column export', 1, null),
+  ]) {
+    testWidgets('$label shows a long name in full, never cut with "…"',
+        (tester) async {
+      const longName = 'אלכסנדרה-מרגריטה בן שושן-וולפנזון רוזנבלום';
+      final data = EventAssignmentsShareData(
+        eventName: 'אירוע',
+        dateLine: 'יום',
+        timeLine: '',
+        locationLine: '',
+        sections: [
+          for (final title in ['א', 'ב', 'ג'])
+            EventAssignmentsShareSection(
+              title: title,
+              rows: const [
+                EventAssignmentsShareRow(
+                    memberName: longName, memberId: 'm', phoneNumber: '050'),
+              ],
+            ),
+        ],
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: SingleChildScrollView(
+          child: Center(
+            child: EventAssignmentsShareCard(
+              data: data,
+              width: columns > 1 ? 360 : 400,
+              columns: columns,
+              onCall: onCall,
+            ),
+          ),
+        ),
+      ));
+      for (final element in find.text(longName).evaluate()) {
+        final text = element.widget as Text;
+        expect(text.maxLines, isNull);
+        expect(text.overflow, isNot(TextOverflow.ellipsis));
+        final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(
+                of: find.byWidget(text), matching: find.byType(RichText)));
+        expect(paragraph.didExceedMaxLines, isFalse);
+      }
+      expect(find.text(longName), findsNWidgets(3));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

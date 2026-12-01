@@ -25,7 +25,12 @@ import '../../../widgets/assignment_label_chip.dart';
 import '../../../widgets/map_location_picker.dart';
 import '../../../widgets/constrained_member_reasons.dart';
 import '../../../widgets/name_search_field.dart';
-import '../../event/widgets/event_assignments_dialog.dart';
+import '../../../bloc/event_item/event_item_bloc.dart';
+import '../../../bloc/event_item/event_item_state.dart';
+import '../../../bloc/user_selection/user_selection_bloc.dart';
+import '../../../bloc/user_selection/user_selection_state.dart';
+import '../../../widgets/event_team_members_dialog.dart';
+import '../../event/widgets/event_items_icons_row.dart';
 
 /// Combined data for a single event's summary
 class EventSummaryData {
@@ -53,11 +58,17 @@ class EventSummaryTile extends StatelessWidget {
   final List<Assignment> allAssignments;
   final List<Event> allEvents;
 
+  /// Tests only: the assignments window's bloc (production lets the window
+  /// create and own its own).
+  @visibleForTesting
+  final AssignmentBloc? assignmentsWindowBloc;
+
   const EventSummaryTile({
     super.key,
     required this.data,
     required this.allAssignments,
     required this.allEvents,
+    this.assignmentsWindowBloc,
   });
 
   @override
@@ -94,36 +105,7 @@ class EventSummaryTile extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.people_outline),
               tooltip: 'צפה בשיבוצים',
-              onPressed: () {
-                Logger.action('open:eventAssignmentsDialog', {'eventId': data.event.id});
-                // Filter assignments for this event from the already-loaded list
-                final eventAssignments = allAssignments
-                    .where((a) => a.eventId == data.event.id)
-                    .toList();
-                // allAssignments is every assignment; allEvents is every
-                // non-deactivated event that has NOT yet ended (SummaryScreen
-                // narrows it to upcomingEvents before it reaches this tile). So
-                // the mark sees the member's real calendar rather than just this
-                // event's roster — with one deliberate gap: a conflict on a day
-                // that has already passed inside a still-running multi-day event
-                // is not marked. That conflict is history and cannot be acted on,
-                // and /admin/assignments applies the same window by default (it
-                // can widen it via the "show past events" filter; this screen has
-                // no such toggle).
-                final sameDayOtherEvents = sameDayOtherEventsByMember(
-                  event: data.event,
-                  allEvents: allEvents,
-                  allAssignments: allAssignments,
-                );
-                showDialog(
-                  context: context,
-                  builder: (context) => EventAssignmentsDialog.withAssignments(
-                    event: data.event,
-                    assignments: eventAssignments,
-                    sameDayOtherEventsByMemberId: sameDayOtherEvents,
-                  ),
-                );
-              },
+              onPressed: () => _showAssignments(context),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             ),
@@ -136,6 +118,9 @@ class EventSummaryTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // What the event has ("מה יש באירוע"), as on the admin event
+              // card: each item's emoji, or its name without one.
+              EventItemsIconsRow(choices: data.event.items),
               const SizedBox(height: 4),
               // Date in Hebrew with urgency color
               Text(
@@ -181,6 +166,27 @@ class EventSummaryTile extends StatelessWidget {
         children: [
           _buildExpandedContent(),
         ],
+      ),
+    );
+  }
+
+  /// The event's assignments as the live "תמונת שיבוצים" picture, the same
+  /// window as the team tasks 👥 (Omer, msg 7850: this one still opened the
+  /// old list), with its share button.
+  Future<void> _showAssignments(BuildContext context) async {
+    Logger.action('open:summaryEventAssignments', {'eventId': data.event.id});
+    final userState = context.read<UserSelectionBloc>().state;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => EventTeamMembersDialog(
+        event: data.event,
+        currentUserId: userState is UserAuthenticated ? userState.user.id : '',
+        labels: context.read<AssignmentLabelRepository>().watchAssignmentLabels(),
+        eventItems: context.read<EventItemBloc>().state.catalogue,
+        title: 'שיבוצים ל${data.event.name}',
+        canShare: true,
+        emptyText: 'אין עדיין שיבוצים לאירוע',
+        assignmentBloc: assignmentsWindowBloc,
       ),
     );
   }
