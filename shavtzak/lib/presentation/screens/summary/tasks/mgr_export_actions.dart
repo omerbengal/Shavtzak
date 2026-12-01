@@ -104,16 +104,17 @@ class MgrTableImage extends StatelessWidget {
   static const double width = 1100;
   static const _border = BorderSide(color: Color(0xFFC8D0D8));
   static const Map<int, TableColumnWidth> _widths = {
-    0: FlexColumnWidth(1.3),
-    1: FlexColumnWidth(1.8),
-    2: FlexColumnWidth(1.1),
-    3: FlexColumnWidth(0.6),
-    4: FlexColumnWidth(0.8),
-    5: FlexColumnWidth(1.8),
-    6: FlexColumnWidth(2),
-    7: FlexColumnWidth(0.8),
-    8: FlexColumnWidth(0.7),
-    9: FlexColumnWidth(0.6),
+    0: FlexColumnWidth(0.5),
+    1: FlexColumnWidth(1.3),
+    2: FlexColumnWidth(1.8),
+    3: FlexColumnWidth(1.1),
+    4: FlexColumnWidth(0.6),
+    5: FlexColumnWidth(0.8),
+    6: FlexColumnWidth(1.8),
+    7: FlexColumnWidth(2),
+    8: FlexColumnWidth(0.8),
+    9: FlexColumnWidth(0.7),
+    10: FlexColumnWidth(0.6),
   };
 
   Widget _cell(String text, {bool header = false}) => Padding(
@@ -167,7 +168,7 @@ class MgrTableImage extends StatelessWidget {
                   TableRow(children: [
                     for (final (i, v) in mgrExportRow(task, now).indexed)
                       // אחראי: the names with the permanent members' shield.
-                      i == 2
+                      i == 3
                           ? Padding(
                               padding: const EdgeInsets.all(5),
                               child: MgrOwnersText(

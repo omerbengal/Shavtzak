@@ -12,6 +12,7 @@ import '../../../../core/utils/rtl_text_field_utils.dart';
 import '../../../../core/utils/slot_annotations.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../domain/entities/assignment.dart';
+import '../../../../core/utils/custom_hours_follow.dart';
 import '../../../../domain/entities/custom_hours_resolution.dart';
 import '../../../../domain/entities/event.dart';
 import '../../../../domain/entities/event_item.dart';
@@ -664,13 +665,24 @@ class _EventFormModalState extends State<EventFormModal> {
         assignments.where((assignment) => assignment.hasCustomHours).toList();
     if (withHours.isEmpty) return const [];
 
-    final resolutions = await CustomHoursResolveDialog.show(
-      context,
+    // Only members whose hours this change touches are asked; the rest keep
+    // their hours with no question (splitHoursQuestion).
+    final question = splitHoursQuestion(
       oldEvent: original,
       newEvent: newEvent,
       withHours: withHours,
+    );
+    if (question.ask.isEmpty) return question.keep;
+
+    final asked = await CustomHoursResolveDialog.show(
+      context,
+      oldEvent: original,
+      newEvent: newEvent,
+      withHours: question.ask,
       roleNames: roleNames,
     );
+    final resolutions =
+        asked == null ? null : [...asked, ...question.keep];
     if (resolutions == null) {
       if (mounted) {
         setState(() {

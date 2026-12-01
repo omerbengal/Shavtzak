@@ -276,6 +276,14 @@ test('teamTaskFromStored tolerates missing fields', () => {
   assert.deepEqual(task.updates, []);
   assert.equal(task.link, null);
   assert.equal(task.deadline, null);
+  assert.equal(task.serial, null);
+});
+
+test('teamTaskFromStored reads a whole positive serial only', () => {
+  assert.equal(teamTaskFromStored('t', {serial: 47}).serial, 47);
+  for (const bad of [0, -3, 4.5, '47', null, true]) {
+    assert.equal(teamTaskFromStored('t', {serial: bad}).serial, null, String(bad));
+  }
 });
 
 test('an edit keeps a stored parent status set by hand', () => {

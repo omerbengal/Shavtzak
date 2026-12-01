@@ -375,9 +375,11 @@ class _TeamTaskSheetState extends State<TeamTaskSheet> {
   /// line that divides them from the other fields), and on the end the
   /// manager's red 🗑 next to ✕.
   Widget _header(TeamTask task, bool manage) {
-    final title = Text(
+    final title = TeamTaskStyle.titleWithSerial(
+      task,
       task.title,
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+      18,
+      style: const TextStyle(fontWeight: FontWeight.w700),
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),

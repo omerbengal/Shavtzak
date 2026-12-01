@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/debug/logger.dart';
 import '../../../../core/utils/custom_hours.dart';
+import '../../../../core/utils/custom_hours_follow.dart';
 import '../../../../core/utils/event_stretch.dart';
 import '../../../../domain/entities/assignment.dart';
 import '../../../../domain/entities/custom_hours_resolution.dart';
@@ -12,6 +13,11 @@ import '../../../widgets/custom_hours_fields.dart';
 const String _title = '⏰ לחלק מהצוות יש שעות מותאמות';
 const String _intro =
     'מועדי האירוע השתנו. בחר/י מה קורה עם השעות של כל אחד לפני השמירה.';
+const String _followLabel = 'לעדכן לפי שעות האירוע';
+const String _followIntro =
+    'מי שהשעות שלו התחילו בשעת ההתייצבות או הסתיימו בשעת סיום הצוות סומן מראש לעדכון לפי השעות החדשות. אפשר לשנות לכל אחד.';
+const String _followInvalid =
+    'ℹ️ לא עודכן אוטומטית: עם השעה החדשה הסיום יוצא לפני ההתחלה';
 const String _moveLabel = 'להזיז עם האירוע';
 const String _keepLabel = 'להשאיר כמו שזה';
 const String _keepNoOverlapSuffix = ' ⚠️ לא חופף לאירוע החדש';
@@ -22,7 +28,7 @@ const String _cancelLabel = 'ביטול';
 const String _saveLabel = 'שמור אירוע';
 
 /// What the admin decided for one card.
-enum _Choice { move, keep, edit, remove }
+enum _Choice { follow, move, keep, edit, remove }
 
 /// A pair of stored hours; both null clears them.
 typedef _Hours = ({String? start, String? end});
@@ -53,6 +59,14 @@ class _HoursCard {
   final WallInterval current;
 
   _Choice? choice;
+
+  /// The hours under "לעדכן לפי שעות האירוע", when that tile is offered (they
+  /// began at the old assembly or ended at the old team end, and that field
+  /// changed).
+  WallInterval? follow;
+
+  /// An end matched the event, but following it gave no usable window.
+  bool followInvalid = false;
 
   /// The hours typed under "לערוך…"; null while they are not a usable interval.
   WallInterval? editValue;
@@ -129,17 +143,46 @@ class _CustomHoursResolveDialogState extends State<CustomHoursResolveDialog> {
   late final int _shift;
 
   late final WallInterval _newStretch;
+
+  /// Whether any card's hours followed the event by default (the intro says so).
+  bool _followedAny = false;
   bool _closing = false;
 
   @override
   void initState() {
     super.initState();
-    _cards = _buildCards();
     _shift = calendarDaysBetween(
       widget.oldEvent.startDate,
       widget.newEvent.startDate,
     );
     _newStretch = eventStretch(widget.newEvent);
+    _cards = _buildCards();
+    _preselectFollow();
+  }
+
+  /// Hours that began at the old assembly or ended at the old team end follow
+  /// the new one by default ([followEventTimes]; only those two fields
+  /// trigger it, and never when the days moved): "לעדכן לפי שעות האירוע" is
+  /// taken up front, so one tap on save confirms everyone. Other hours stay
+  /// undecided, as before.
+  void _preselectFollow() {
+    for (final card in _cards) {
+      final result = followEventTimes(
+        current: card.current,
+        oldEvent: widget.oldEvent,
+        newEvent: widget.newEvent,
+      );
+      switch (result.outcome) {
+        case HoursFollowOutcome.unmatched:
+          break;
+        case HoursFollowOutcome.invalid:
+          card.followInvalid = true;
+        case HoursFollowOutcome.followed:
+          _followedAny = true;
+          card.follow = result.window;
+          card.choice = _Choice.follow;
+      }
+    }
   }
 
   List<_HoursCard> _buildCards() {
@@ -184,6 +227,9 @@ class _CustomHoursResolveDialogState extends State<CustomHoursResolveDialog> {
   /// usable interval.
   _Hours? _hoursFor(_HoursCard card, _Choice choice) {
     switch (choice) {
+      case _Choice.follow:
+        final follow = card.follow!;
+        return (start: _text(follow.start), end: _text(follow.end));
       case _Choice.move:
         return (
           start: shiftWallMoment(_text(card.current.start), _shift),
@@ -425,6 +471,13 @@ class _CustomHoursResolveDialogState extends State<CustomHoursResolveDialog> {
   Widget _options(_HoursCard card) {
     final keepOverlaps = card.current.overlaps(_newStretch);
     final tiles = <Widget>[
+      if (card.follow != null)
+        _option(
+          card: card,
+          choice: _Choice.follow,
+          label: _followLabel,
+          hint: formatCustomHours(card.follow!),
+        ),
       if (_shift != 0)
         _option(
           card: card,
@@ -509,6 +562,14 @@ class _CustomHoursResolveDialogState extends State<CustomHoursResolveDialog> {
             ),
           ),
           _options(card),
+          if (card.followInvalid)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _followInvalid,
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+              ),
+            ),
           if (card.choice == _Choice.edit) ...[
             const SizedBox(height: 10),
             CustomHoursFields(
@@ -601,6 +662,17 @@ class _CustomHoursResolveDialogState extends State<CustomHoursResolveDialog> {
                           color: Colors.grey.shade600,
                         ),
                       ),
+                      if (_followedAny)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            _followIntro,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade800,
+                            ),
+                          ),
+                        ),
                       _changeBox(),
                       if (_shift != 0) _bulkButton(),
                       for (final card in _cards) _card(card),

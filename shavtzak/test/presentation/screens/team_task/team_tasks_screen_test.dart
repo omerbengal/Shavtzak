@@ -127,7 +127,7 @@ void main() {
     final late =
         buildTeamTask(id: 'l', title: 'באיחור', deadline: '2026-11-10').copyWith(owners: [dana]);
     final fine =
-        buildTeamTask(id: 'f', title: 'בזמן', deadline: '2026-11-20').copyWith(owners: [dana]);
+        buildTeamTask(id: 'f', title: 'בזמן', deadline: '2099-11-20').copyWith(owners: [dana]);
     await pumpTeamTasks(tester, user: dana, board: board([late, fine]));
     Text deadline(String id) => tester.widget<Text>(find.byKey(Key('team-task-deadline-$id')));
     expect(deadline('l').style?.color, TaskStyle.late);
@@ -288,6 +288,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('new-team-task-title')), 'לסגור להקה');
     await tester.tap(find.byKey(const Key('new-team-task-owners')));
     await tester.pumpAndSettle();
+    // Not permanent: in the fold at the bottom (Omer, msg 7770).
+    await tester.tap(find.byKey(const Key('edit-assignee-others')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('edit-assignee-m1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('new-team-task-save')));
@@ -324,6 +327,9 @@ void main() {
       await pumpTeamTasks(tester,
           user: manager, board: board([mine, theirs]), size: const Size(700, 1000));
       await tester.tap(find.byKey(const Key('team-filter-owner')));
+      await tester.pumpAndSettle();
+      // Not permanent: in the fold (Omer, msg 7770).
+      await tester.tap(find.byKey(const Key('team-filter-owner-others')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('יוסי').last);
       await tester.pumpAndSettle();
@@ -527,6 +533,11 @@ void main() {
           user: manager, board: board([mine, theirs]), size: const Size(700, 1000));
       expect(find.text('אחראי/ת'), findsOneWidget);
       await tester.tap(find.byKey(const Key('team-filter-owner')));
+      await tester.pumpAndSettle();
+      // Both are not permanent: closed in the fold at first (Omer, msg 7770).
+      expect(find.byKey(const Key('team-filter-owner-m1')), findsNothing);
+      expect(find.text('חברי צוות לא קבועים (2)'), findsWidgets);
+      await tester.tap(find.byKey(const Key('team-filter-owner-others')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('team-filter-owner-m1')).first);
       await tester.pumpAndSettle();

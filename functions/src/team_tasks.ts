@@ -98,6 +98,12 @@ export type TeamTaskMention = {
 
 export type TeamTaskDoc = {
   id: string;
+  /**
+   * The task's running number ("מס\"ד", 01/12/2026): given once by
+   * `teamTask.insert` from `counters/teamTasks.last`, never edited, never
+   * reused. Null = an older task the backfill has not numbered yet.
+   */
+  serial: number | null;
   title: string;
   description: string;
   link: TaskLink;
@@ -403,11 +409,17 @@ function storedMentions(value: unknown): TeamTaskMention[] {
   return mentions;
 }
 
+/** A stored serial: a whole number from 1 up, else null. */
+function storedSerial(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
+}
+
 export function teamTaskFromStored(id: string, raw: Record<string, unknown>): TeamTaskDoc {
   const status = storedStatus(raw['status']);
   const link = storedLink(raw['link']);
   return {
     id,
+    serial: storedSerial(raw['serial']),
     title: storedString(raw['title']) ?? '',
     description: storedString(raw['description']) ?? '',
     link,
@@ -607,6 +619,8 @@ export function buildNewTeamTask(input: Record<string, unknown>, ctx: Ctx): Team
   const fields = parseEditableFields(input);
   return finish({
     id,
+    // Given by `teamTask.insert` from the counter, never by the client.
+    serial: null,
     ...fields,
     eventIds: normalizeEventIds(fields.link, fields.eventIds ?? []),
     urgency: fields.urgency ?? 'normal',

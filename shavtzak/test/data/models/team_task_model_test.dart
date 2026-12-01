@@ -48,6 +48,19 @@ void main() {
         'updatedAt': Timestamp.fromDate(updatedAt),
       };
 
+  test('reads the serial (מס"ד, 01/12/2026); anything but a whole number from 1 = none', () {
+    expect(TeamTaskModel.fromMap('t1', {...fullMap(), 'serial': 47}).serial, 47);
+    expect(TeamTaskModel.fromMap('t1', fullMap()).serial, isNull);
+    for (final bad in [0, -1, 4.5, '47', null]) {
+      expect(TeamTaskModel.fromMap('t1', {...fullMap(), 'serial': bad}).serial, isNull, reason: '$bad');
+    }
+  });
+
+  test('the payload never carries the serial: the backend gives it', () {
+    final task = TeamTaskModel.fromMap('t1', {...fullMap(), 'serial': 47});
+    expect(TeamTaskModel.toMutationPayload(task).containsKey('serial'), isFalse);
+  });
+
   test('round-trips every field', () {
     final task = TeamTaskModel.fromMap('t1', fullMap());
     expect(task.id, 't1');

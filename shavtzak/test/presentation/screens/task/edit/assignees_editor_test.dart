@@ -83,4 +83,61 @@ void main() {
     await tester.pump();
     expect(top('m1'), lessThan(tester.getTopLeft(find.byKey(const Key('edit-assignee-divider'))).dy));
   });
+
+  group('foldNonPermanent (Omer, msg 7770)', () {
+    final perm = buildMember(id: 'p1', name: 'עומר').copyWith(isPermanent: true);
+    final temp = buildMember(id: 't1', name: 'רז');
+    final temp2 = buildMember(id: 't2', name: 'שני');
+
+    Future<void> pumpFold(WidgetTester tester, List<String> initial, List<List<String>> reports) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: AssigneesEditor(
+              key: ValueKey(initial.join()),
+              initial: initial,
+              offered: [perm, temp, temp2],
+              current: const [],
+              onChanged: reports.add,
+              pickedFirst: true,
+              showPermanentMark: true,
+              foldNonPermanent: true,
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the permanent ones with the shield, the others in a closed fold at the bottom',
+        (tester) async {
+      await pumpFold(tester, const [], []);
+      expect(find.byKey(const Key('edit-assignee-p1')), findsOneWidget);
+      expect(find.byIcon(Icons.verified_user), findsOneWidget);
+      expect(find.text('חברי צוות לא קבועים (2)'), findsOneWidget);
+      expect(find.byKey(const Key('edit-assignee-t1')), findsNothing);
+      expect(tester.getTopLeft(find.byKey(const Key('edit-assignee-others'))).dy,
+          greaterThan(tester.getTopLeft(find.byKey(const Key('edit-assignee-p1'))).dy));
+      await tester.tap(find.byKey(const Key('edit-assignee-others')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('edit-assignee-t1')), findsOneWidget);
+    });
+
+    testWidgets('open when one of them is picked, and on a search', (tester) async {
+      final reports = <List<String>>[];
+      await pumpFold(tester, const ['t2'], reports);
+      expect(find.byKey(const Key('edit-assignee-t2')), findsOneWidget);
+      await pumpFold(tester, const [], reports);
+      await tester.enterText(find.byKey(const Key('edit-assignee-search')), 'רז');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('edit-assignee-t1')), findsOneWidget);
+      expect(find.text('חברי צוות לא קבועים (1)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('edit-assignee-t1')));
+      await tester.pumpAndSettle();
+      expect(reports.last, ['t1']);
+      // The search is emptied; the fold stays open on the picked one.
+      expect(find.byKey(const Key('edit-assignee-t1')), findsOneWidget);
+    });
+  });
 }

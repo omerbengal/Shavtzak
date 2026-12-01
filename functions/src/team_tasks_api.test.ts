@@ -33,6 +33,13 @@ class MemoryStore implements TeamTaskStore {
   }
   async writeTask(doc: {id: string}) { this.tasks.set(doc.id, doc as Record<string, unknown>); }
   async deleteTask(id: string) { this.tasks.delete(id); }
+  /** `counters/teamTasks.last`; null = no counter document yet. */
+  serialCounter: number | null = null;
+  async takeTeamTaskSerial() {
+    const next = (this.serialCounter ?? 0) + 1;
+    this.serialCounter = next;
+    return next;
+  }
 }
 
 function task(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -232,4 +239,49 @@ test('addUpdate with tags: an inactive member is refused; setMentionDone by the 
     runTeamTaskOperation(store, 'teamTask.setStatus', {id: 't1', status: 'done'}, tagged, now),
     status(403),
   );
+});
+
+test('insert numbers the task after the counter (מס"ד, 01/12/2026)', async () => {
+  const store = new MemoryStore();
+  const first = await insert(store);
+  assert.equal(first.after?.serial, 1);
+  assert.equal(store.serialCounter, 1);
+  store.serialCounter = 46;
+  const next = await insert(store, {id: 't2', serial: 999});
+  assert.equal(next.after?.serial, 47, 'a payload serial is ignored');
+  assert.equal(store.tasks.get('t2')?.['serial'], 47);
+  assert.equal(store.serialCounter, 47);
+});
+
+test('a refused insert takes no number', async () => {
+  const store = new MemoryStore();
+  await insert(store);
+  await assert.rejects(insert(store), status(409));
+  await assert.rejects(insert(store, {id: 't3', link: {type: 'event', id: 'nope'}}), status(404));
+  assert.equal(store.serialCounter, 1);
+});
+
+test('every other operation keeps the serial', async () => {
+  const store = new MemoryStore();
+  store.serialCounter = 11;
+  await insert(store);
+  const edited = await runTeamTaskOperation(store, 'teamTask.update',
+    {task: task({title: 'חדש', serial: 5})}, manager, now);
+  assert.equal(edited.after?.serial, 12);
+  const moved = await runTeamTaskOperation(store, 'teamTask.setStatus',
+    {id: 't1', status: 'inProgress'}, owner, now);
+  assert.equal(moved.after?.serial, 12);
+  const logged = await runTeamTaskOperation(store, 'teamTask.addUpdate',
+    {id: 't1', text: 'עדכון'}, owner, now);
+  assert.equal(logged.after?.serial, 12);
+  assert.equal(store.tasks.get('t1')?.['serial'], 12);
+});
+
+test('an old task with no serial stays without one on an edit', async () => {
+  const store = new MemoryStore();
+  store.tasks.set('old', {title: 'ישנה', assigneeIds: ['a'], status: 'open'});
+  const edited = await runTeamTaskOperation(store, 'teamTask.update',
+    {task: task({id: 'old', title: 'ישנה 2'})}, manager, now);
+  assert.equal(edited.after?.serial, null);
+  assert.equal(store.serialCounter, null);
 });

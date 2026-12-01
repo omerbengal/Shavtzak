@@ -84,10 +84,24 @@ void main() {
     uniqueKey: 'k1',
   );
 
-  Assignment assignment(String id, {String? start, String? end}) => Assignment(
+  final yossi = TeamMember(
+    id: 'm2',
+    name: 'יוסי לוי',
+    isActive: true,
+    isPermanent: true,
+    constraints: const [],
+    roleCapabilities: const {},
+    createdAt: stamp,
+    updatedAt: stamp,
+    uniqueKey: 'k2',
+  );
+
+  Assignment assignment(String id,
+          {String? start, String? end, TeamMember? member}) =>
+      Assignment(
         id: id,
         eventId: 'e1',
-        teamMemberId: 'm1',
+        teamMemberId: (member ?? dana).id,
         roleType: 'medic',
         slotIndex: 0,
         status: AssignmentStatus.confirmed,
@@ -96,7 +110,7 @@ void main() {
         customEndAt: end,
         createdAt: stamp,
         updatedAt: stamp,
-        teamMember: dana,
+        teamMember: member ?? dana,
       );
 
   late MockEventRepository eventRepository;
@@ -254,12 +268,12 @@ void main() {
   });
 
   testWidgets(
-      'times changed and a member has hours: the answer travels with '
-      'the event', (tester) async {
+      'times changed and the hours of a member began at the old assembly: '
+      'asked, and the answer travels with the event', (tester) async {
     await pumpForm(
       tester,
       assignments: Stream.value([
-        assignment('a1', start: '2026-10-27T14:00', end: '2026-10-27T23:00'),
+        assignment('a1', start: '2026-10-27T12:00', end: '2026-10-27T23:00'),
       ]),
     );
 
@@ -286,8 +300,73 @@ void main() {
     expect(call.resolutions, [
       const CustomHoursResolution(
         assignmentId: 'a1',
-        customStartAt: '2026-10-27T14:00',
+        customStartAt: '2026-10-27T12:00',
         customEndAt: '2026-10-27T23:00',
+      ),
+    ]);
+    expect(saved, 1);
+  });
+
+  testWidgets(
+      'times changed but no hours are touched: no question, every member '
+      'keeps their hours (msg 7795)', (tester) async {
+    await pumpForm(
+      tester,
+      assignments: Stream.value([
+        assignment('a1', start: '2026-10-27T14:00', end: '2026-10-27T22:00'),
+      ]),
+    );
+
+    await changeAssemblyTo(tester, '1100');
+    await tapSave(tester);
+
+    expect(find.byType(CustomHoursResolveDialog), findsNothing);
+    final call = updateCall();
+    expect(call.event.assemblyTime, '11:00');
+    expect(call.resolutions, [
+      const CustomHoursResolution(
+        assignmentId: 'a1',
+        customStartAt: '2026-10-27T14:00',
+        customEndAt: '2026-10-27T22:00',
+      ),
+    ]);
+    expect(saved, 1);
+  });
+
+  testWidgets(
+      'only the touched members are asked; the others keep their hours '
+      'in the same save', (tester) async {
+    await pumpForm(
+      tester,
+      assignments: Stream.value([
+        assignment('a1', start: '2026-10-27T12:00', end: '2026-10-27T18:00'),
+        assignment('a2',
+            start: '2026-10-27T14:00', end: '2026-10-27T22:00', member: yossi),
+      ]),
+    );
+
+    await changeAssemblyTo(tester, '1100');
+    await tapSave(tester);
+
+    expect(find.byType(CustomHoursResolveDialog), findsOneWidget);
+    expect(find.textContaining('דנה כהן'), findsOneWidget);
+    expect(find.textContaining('יוסי לוי'), findsNothing);
+
+    // Dana's follow is preselected: one tap saves.
+    await tester.tap(find.widgetWithText(ElevatedButton, 'שמור אירוע'));
+    await settle(tester);
+
+    final call = updateCall();
+    expect(call.resolutions, [
+      const CustomHoursResolution(
+        assignmentId: 'a1',
+        customStartAt: '2026-10-27T11:00',
+        customEndAt: '2026-10-27T18:00',
+      ),
+      const CustomHoursResolution(
+        assignmentId: 'a2',
+        customStartAt: '2026-10-27T14:00',
+        customEndAt: '2026-10-27T22:00',
       ),
     ]);
     expect(saved, 1);
@@ -299,7 +378,7 @@ void main() {
     await pumpForm(
       tester,
       assignments: Stream.value([
-        assignment('a1', start: '2026-10-27T14:00', end: '2026-10-27T23:00'),
+        assignment('a1', start: '2026-10-27T12:00', end: '2026-10-27T23:00'),
       ]),
     );
 
@@ -334,7 +413,7 @@ void main() {
     await pumpForm(
       tester,
       assignments: Stream.value([
-        assignment('a1', start: '2026-10-27T14:00', end: '2026-10-27T23:00'),
+        assignment('a1', start: '2026-10-27T12:00', end: '2026-10-27T23:00'),
       ]),
     );
 
