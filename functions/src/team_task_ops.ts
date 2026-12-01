@@ -31,6 +31,12 @@ export interface TeamTaskStore {
   pendingEventExists(id: string): Promise<boolean>;
   /** The ids among [ids] that are not an active, unarchived team member. */
   inactiveMemberIds(ids: string[]): Promise<string[]>;
+  /**
+   * The next task number ("מס\"ד"): reads `counters/teamTasks.last` and
+   * writes it back one higher, returning that. A read and a write, so it is
+   * called after every other read of the operation and before [writeTask].
+   */
+  takeTeamTaskSerial(): Promise<number>;
   writeTask(doc: TeamTaskDoc): Promise<void>;
   deleteTask(id: string): Promise<void>;
 }
@@ -151,8 +157,10 @@ export async function runTeamTaskOperation(
       }
       await requireLinkExists(store, next);
       await requireNewOwnersActive(store, null, next);
-      await store.writeTask(next);
-      return {entityId: next.id, before: null, after: next, details: {}};
+      // In the same transaction as the task: two creates never share a number.
+      const numbered: TeamTaskDoc = {...next, serial: await store.takeTeamTaskSerial()};
+      await store.writeTask(numbered);
+      return {entityId: numbered.id, before: null, after: numbered, details: {}};
     }
     case 'teamTask.update': {
       requireTaskManager(actor);

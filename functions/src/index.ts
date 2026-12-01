@@ -162,6 +162,8 @@ type Collections = {
   tasks: string;
   stages: string;
   teamTasks: string;
+  /** Running numbers kept by the backend (`teamTasks.last`); no client rule. */
+  counters: string;
   pushSubscriptions: string;
   calendarSync: string;
   eventCalendarSync: string;
@@ -272,6 +274,7 @@ function getCollections(environment: EnvironmentMode): Collections {
     tasks: `${prefix}tasks`,
     stages: `${prefix}stages`,
     teamTasks: `${prefix}teamTasks`,
+    counters: `${prefix}counters`,
     pushSubscriptions: `${prefix}pushSubscriptions`,
     calendarSync: `${prefix}calendar_sync`,
     eventCalendarSync: `${prefix}event_calendar_sync`,
@@ -6918,6 +6921,14 @@ function teamTaskStoreFor(
           return !snapshot.exists || data?.['isActive'] !== true || data?.['isArchived'] === true;
         })
         .map((snapshot) => snapshot.id);
+    },
+    async takeTeamTaskSerial() {
+      const counter = db.collection(collections.counters).doc('teamTasks');
+      const snapshot = await transaction.get(counter);
+      const last = snapshot.data()?.['last'];
+      const next = (typeof last === 'number' && Number.isInteger(last) && last > 0 ? last : 0) + 1;
+      transaction.set(counter, {last: next}, {merge: true});
+      return next;
     },
     async writeTask(doc: TeamTaskDoc) {
       transaction.set(tasks.doc(doc.id), doc);
