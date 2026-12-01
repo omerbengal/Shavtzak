@@ -721,8 +721,8 @@ List<TeamTask> applyTeamTaskFilter(
           (filter.created == null || filter.created!.contains(task.createdAt, today)) &&
           (filter.statusChanged == null ||
               filter.statusChanged!.contains(teamTaskLastActivity(task), today)) &&
-          (search.isEmpty ||
-              teamTaskSearchText(task, eventCategoryById, categoryNameById).contains(search)))
+          teamTaskMatchesSearch(
+              task, search, () => teamTaskSearchText(task, eventCategoryById, categoryNameById)))
         task,
   ];
 }
@@ -758,6 +758,22 @@ String teamTaskSearchText(
     for (final contact in task.contacts) ...[contact.name, contact.role, contact.phone],
   ];
   return normalizeTeamTaskSearch(parts.join('\n'));
+}
+
+final RegExp _serialQuery = RegExp(r'^(#)?\s*(\d+)$');
+
+/// Whether [task] matches [search] (already [normalizeTeamTaskSearch]ed;
+/// empty = every task). "#47" finds task number 47 alone; a bare "47" finds
+/// it too, beside the tasks whose text holds 47 (מס"ד, 01/12/2026). [text]
+/// is [teamTaskSearchText], built only when needed.
+bool teamTaskMatchesSearch(TeamTask task, String search, String Function() text) {
+  if (search.isEmpty) return true;
+  final serial = _serialQuery.firstMatch(search);
+  if (serial != null) {
+    if (task.serial != null && task.serial == int.tryParse(serial.group(2)!)) return true;
+    if (serial.group(1) != null) return false;
+  }
+  return text().contains(search);
 }
 
 /// Whether [member] gets the "משימות" tab: a manager and a permanent team

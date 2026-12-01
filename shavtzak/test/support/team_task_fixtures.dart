@@ -8,6 +8,7 @@ import 'task_fixtures.dart';
 /// Builders for team task tests. Every argument has a default.
 TeamTask buildTeamTask({
   String id = 't1',
+  int? serial,
   String title = 'להזמין אולם',
   TaskLink? link,
   List<String> eventIds = const [],
@@ -27,6 +28,7 @@ TeamTask buildTeamTask({
 }) {
   return TeamTask(
     id: id,
+    serial: serial,
     title: title,
     link: link,
     eventIds: eventIds,

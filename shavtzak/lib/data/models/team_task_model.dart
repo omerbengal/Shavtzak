@@ -12,6 +12,7 @@ class TeamTaskModel {
     final status = TeamTaskStatus.fromKey(data['status']);
     return TeamTask(
       id: id,
+      serial: _serial(data['serial']),
       title: _string(data['title']) ?? '',
       description: _string(data['description']) ?? '',
       link: TaskLink.fromJson(data['link']),
@@ -82,6 +83,13 @@ class TeamTaskModel {
   static final RegExp _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   static String? _string(Object? value) => value is String ? value : null;
+
+  /// A whole number from 1 up (Firestore may hand a whole double on the web).
+  static int? _serial(Object? value) {
+    if (value is int) return value > 0 ? value : null;
+    if (value is double && value == value.roundToDouble() && value >= 1) return value.toInt();
+    return null;
+  }
 
   static String? _deadline(Object? value) =>
       value is String && _datePattern.hasMatch(value) ? value : null;

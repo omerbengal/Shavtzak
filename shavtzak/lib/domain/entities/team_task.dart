@@ -161,6 +161,11 @@ class TeamTaskMention extends Equatable {
 /// Subtasks were removed from the app (Omer, 16/11/2026).
 class TeamTask extends Equatable {
   final String id;
+
+  /// The task's running number ("מס\"ד", 01/12/2026), given by the backend
+  /// when the task is created and never changed; null = not numbered yet
+  /// (a task the app has just sent, or an old one before the backfill).
+  final int? serial;
   final String title;
   final String description;
   final TaskLink? link;
@@ -214,6 +219,7 @@ class TeamTask extends Equatable {
 
   const TeamTask({
     required this.id,
+    this.serial,
     required this.title,
     this.description = '',
     this.link,
@@ -262,6 +268,9 @@ class TeamTask extends Equatable {
       ? null
       : updates.where((entry) => entry.id == mention.updateId).firstOrNull;
 
+  /// "#47", or null when the task has no number yet.
+  String? get serialLabel => serial == null ? null : '#$serial';
+
   /// Linked to more than one event.
   bool get hasSeveralEvents => linkedEventIds.length > 1;
 
@@ -304,6 +313,7 @@ class TeamTask extends Equatable {
   }) =>
       TeamTask(
         id: id,
+        serial: serial,
         title: title ?? this.title,
         description: description ?? this.description,
         link: link != null ? link() : this.link,
@@ -333,6 +343,7 @@ class TeamTask extends Equatable {
   @override
   List<Object?> get props => [
         id,
+        serial,
         title,
         description,
         link,

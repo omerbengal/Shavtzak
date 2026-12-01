@@ -45,8 +45,8 @@ class _DuplicatePickerDialogState extends State<DuplicatePickerDialog> {
       for (final t in state.all)
         if (t.id != widget.task.id &&
             t.status != TeamTaskStatus.duplicate &&
-            (search.isEmpty ||
-                teamTaskSearchText(t, eventCategoryById, categoryNameById).contains(search)))
+            teamTaskMatchesSearch(
+                t, search, () => teamTaskSearchText(t, eventCategoryById, categoryNameById)))
           t,
     ];
   }

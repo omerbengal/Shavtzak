@@ -71,7 +71,10 @@ class TeamTasksLoaded extends TeamTaskState {
     final id = task.duplicateOfId;
     if (id == null) return '';
     final original = taskById(id);
-    if (original != null) return original.title;
+    if (original != null) {
+      final number = original.serialLabel;
+      return number == null ? original.title : '$number ${original.title}';
+    }
     return canManage ? '(המקורית נמחקה)' : '(משימה אחרת)';
   }
 

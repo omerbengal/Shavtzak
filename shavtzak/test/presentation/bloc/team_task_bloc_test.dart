@@ -167,6 +167,16 @@ void main() {
     expect(state.duplicateOriginalLabel(dup2), 'שלי');
   });
 
+  test('a duplicate names its original with the number: "#12 <title>"', () async {
+    final original = buildTeamTask(id: 'a12', title: 'אולם', serial: 12);
+    final dup = buildTeamTask(id: 'd', status: TeamTaskStatus.duplicate, duplicateOfId: 'a12');
+    bloc.add(TeamTasksSubscribe(manager));
+    await pumpEventQueue();
+    repository.controller.add(TeamTaskBoard(tasks: [original, dup]));
+    final state = await loaded((s) => s.all.length == 2);
+    expect(state.duplicateOriginalLabel(dup), '#12 אולם');
+  });
+
   test('mutations go to the repository and report through the completer', () async {
     bloc.add(TeamTasksSubscribe(manager));
     await pumpEventQueue();

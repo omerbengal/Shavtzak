@@ -593,6 +593,22 @@ void main() {
       expect(search([base], 'לא קיים'), isEmpty);
     });
 
+    test('the serial: "47" or "#47" finds task 47 (מס"ד, 01/12/2026)', () {
+      final numbered = buildTeamTask(id: 'n', title: 'הזמנת אוטובוסים', serial: 47);
+      final other = buildTeamTask(id: 'o', title: 'משהו', serial: 4);
+      final titled = buildTeamTask(id: 't', title: 'קניית 47 כיסאות');
+      expect(search([numbered, other, titled], '#47'), ['n']);
+      expect(search([numbered, other, titled], '47'), ['n', 't']);
+      expect(search([numbered, other, titled], '# 47'), ['n']);
+      expect(search([numbered, other, titled], '#4'), ['o']);
+      expect(search([numbered, other], 'אוטובוסים'), ['n']);
+    });
+
+    test('the serial label', () {
+      expect(buildTeamTask(serial: 47).serialLabel, '#47');
+      expect(buildTeamTask().serialLabel, isNull);
+    });
+
     test('stays quick on many tasks', () {
       final many = [
         for (var i = 0; i < 2000; i++)
