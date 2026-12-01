@@ -274,6 +274,183 @@ void main() {
     });
   });
 
+  group('hours that began or ended with the event follow it by default', () {
+    const follow = 'לעדכן לפי שעות האירוע';
+
+    testWidgets(
+        'a start at the old assembly is preselected to the new one; other '
+        'hours still wait for a choice', (tester) async {
+      final dana = _member('m1', 'דנה כהן');
+      final yossi = _member('m2', 'יוסי לוי');
+      final opened = await open(
+        tester,
+        oldEvent: _oldEvent,
+        newEvent: _retimedEvent,
+        withHours: [
+          _assignment('a1', dana,
+              start: '2026-10-27T12:00', end: '2026-10-27T18:00'),
+          _assignment('a2', yossi),
+        ],
+      );
+
+      expect(inCard('m1', follow), findsOneWidget);
+      expect(inCard('m1', '27.10 11:00–18:00'), findsOneWidget);
+      expect(inCard('m2', follow), findsNothing);
+      expect(find.textContaining('סומן מראש'), findsOneWidget);
+      expect(find.text('נשאר 1 לבחירה'), findsOneWidget);
+
+      await choose(tester, 'm2', _keep);
+      await save(tester);
+      expect(await opened.result, [
+        _resolution('a1', '2026-10-27T11:00', '2026-10-27T18:00'),
+        _resolution('a2', '2026-10-27T14:00', '2026-10-27T23:00'),
+      ]);
+    });
+
+    testWidgets('one tap saves everyone, an end at the old team end follows',
+        (tester) async {
+      final dana = _member('m1', 'דנה כהן');
+      final yossi = _member('m2', 'יוסי לוי');
+      final opened = await open(
+        tester,
+        oldEvent: _oldEvent,
+        newEvent: _retimedEvent,
+        withHours: [
+          _assignment('a1', dana,
+              start: '2026-10-27T12:00', end: '2026-10-27T18:00'),
+          _assignment('a2', yossi,
+              start: '2026-10-28T15:00', end: '2026-10-28T23:30'),
+        ],
+      );
+
+      expect(saveEnabled(tester), isTrue);
+      await save(tester);
+      expect(await opened.result, [
+        _resolution('a1', '2026-10-27T11:00', '2026-10-27T18:00'),
+        _resolution('a2', '2026-10-28T15:00', '2026-10-28T23:45'),
+      ]);
+    });
+
+    testWidgets('the default can still be changed per member', (tester) async {
+      final dana = _member('m1', 'דנה כהן');
+      final opened = await open(
+        tester,
+        oldEvent: _oldEvent,
+        newEvent: _retimedEvent,
+        withHours: [
+          _assignment('a1', dana,
+              start: '2026-10-27T12:00', end: '2026-10-27T18:00'),
+        ],
+      );
+
+      await choose(tester, 'm1', _keep);
+      await save(tester);
+      expect(await opened.result, [
+        _resolution('a1', '2026-10-27T12:00', '2026-10-27T18:00'),
+      ]);
+    });
+
+    testWidgets(
+        'a follow that would end before it starts is not preselected and '
+        'says why', (tester) async {
+      final dana = _member('m1', 'דנה כהן');
+      await open(
+        tester,
+        oldEvent: _oldEvent,
+        newEvent: _event(
+          startDate: DateTime(2026, 10, 27),
+          endDate: DateTime(2026, 10, 28),
+          assemblyTime: '16:00',
+        ),
+        withHours: [
+          _assignment('a1', dana,
+              start: '2026-10-27T12:00', end: '2026-10-27T15:00'),
+        ],
+      );
+
+      expect(inCard('m1', follow), findsNothing);
+      expect(
+          find.descendant(
+              of: card('m1'),
+              matching: find.textContaining('לא עודכן אוטומטית')),
+          findsOneWidget);
+      expect(saveEnabled(tester), isFalse);
+      expect(find.textContaining('סומן מראש'), findsNothing);
+    });
+
+    testWidgets('a move of days with a new assembly follows on the new day',
+        (tester) async {
+      final dana = _member('m1', 'דנה כהן');
+      final opened = await open(
+        tester,
+        oldEvent: _oldEvent,
+        newEvent: _event(
+          startDate: DateTime(2026, 11, 3),
+          endDate: DateTime(2026, 11, 4),
+          assemblyTime: '11:00',
+        ),
+        withHours: [
+          _assignment('a1', dana,
+              start: '2026-10-27T12:00', end: '2026-10-27T18:00'),
+        ],
+      );
+
+      expect(inCard('m1', '3.11 11:00–18:00'), findsOneWidget);
+      await save(tester);
+      expect(await opened.result, [
+        _resolution('a1', '2026-11-03T11:00', '2026-11-03T18:00'),
+      ]);
+    });
+
+    testWidgets(
+        'when following equals moving with the event, move is preselected '
+        '(no extra tile)', (tester) async {
+      final dana = _member('m1', 'דנה כהן');
+      final opened = await open(
+        tester,
+        oldEvent: _oldEvent,
+        newEvent: _movedEvent,
+        withHours: [
+          _assignment('a1', dana,
+              start: '2026-10-27T12:00', end: '2026-10-27T18:00'),
+        ],
+      );
+
+      expect(inCard('m1', follow), findsNothing);
+      expect(saveEnabled(tester), isTrue);
+      await save(tester);
+      expect(await opened.result, [
+        _resolution('a1', '2026-11-03T12:00', '2026-11-03T18:00'),
+      ]);
+    });
+
+    testWidgets(
+        'when the matched end did not change, keep is preselected',
+        (tester) async {
+      final dana = _member('m1', 'דנה כהן');
+      final opened = await open(
+        tester,
+        oldEvent: _oldEvent,
+        newEvent: _event(
+          startDate: DateTime(2026, 10, 27),
+          endDate: DateTime(2026, 10, 28),
+          assemblyTime: '11:00',
+        ),
+        withHours: [
+          _assignment('a1', dana,
+              start: '2026-10-28T15:00', end: '2026-10-28T23:30'),
+        ],
+      );
+
+      expect(inCard('m1', follow), findsNothing);
+      expect(saveEnabled(tester), isTrue);
+      await save(tester);
+      expect(await opened.result, [
+        _resolution('a1', '2026-10-28T15:00', '2026-10-28T23:30'),
+      ]);
+    });
+  });
+
   group('the header', () {
     testWidgets(
         'names the problem and shows the old and the new dates and '
