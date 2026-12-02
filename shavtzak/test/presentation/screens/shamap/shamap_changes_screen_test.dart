@@ -52,7 +52,8 @@ class _FakeDb extends Fake implements DatabaseInterface {
   }
 }
 
-ShamapChange row(String id, String name, {bool handled = false}) => ShamapChange(
+ShamapChange row(String id, String name, {bool handled = false}) =>
+    ShamapChange(
       id: id,
       eventId: 'e1',
       eventName: 'ערב הוקרה',
@@ -99,11 +100,16 @@ void main() {
 
     expect(find.text('ערב הוקרה'), findsOneWidget);
     // The event's details sit in the header, under its name (msg 8487).
-    expect(find.text('תאריך: 10.12–12.12 · מיקום: היכל התרבות'), findsOneWidget);
+    expect(
+        find.text('תאריך: 10.12–12.12 · מיקום: היכל התרבות'), findsOneWidget);
     expect(find.text('התייצבות: 17:00 | התכנסות: 19:00'), findsOneWidget);
     expect(find.text('2 שינויים פתוחים'), findsOneWidget);
-    expect(find.text('ימים: 10/12/2026 - 12/12/2026 · מיקום: היכל התרבות'),
-        findsNWidgets(2));
+    // One line per change, no place on the row (msg 8497).
+    expect(
+        find.text(
+            '- לפני: לא משובץ/ת ----> אחרי: משובץ/ת ל-10/12/2026 - 12/12/2026'),
+        findsWidgets);
+    expect(find.textContaining('מיקום: היכל התרבות ·'), findsNothing);
 
     await tester.tap(find.text('אבי כהן'));
     await tester.pump();

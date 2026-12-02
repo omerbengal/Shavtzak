@@ -18,43 +18,32 @@ String formatShamapDays(ShamapDays days) => days.from == days.to
 
 String _place(String location) => location.isEmpty ? 'ללא מיקום' : location;
 
-/// The bottom line, in one line: what the home unit has to be told.
-String shamapChangeTitle(ShamapChange change) {
+String _line(String before, String after) =>
+    '- לפני: $before ----> אחרי: $after';
+
+String _assignedFor(ShamapDays? days) =>
+    days == null ? 'משובץ/ת' : 'משובץ/ת ל-${formatShamapDays(days)}';
+
+/// The bottom line as a list, one change per line (Omer, msg 8497):
+/// `- לפני: <old> ----> אחרי: <new>`. The event's place is in the header, so
+/// a place shows only when it changed for a member who stayed assigned.
+List<String> shamapChangeLines(ShamapChange change) {
   switch (change.kind) {
     case ShamapChangeKind.assigned:
-      return 'שובץ/ה לאירוע';
+      return [_line('לא משובץ/ת', _assignedFor(change.days))];
     case ShamapChangeKind.unassigned:
-      return 'הוסר/ה מהאירוע';
+      return [_line(_assignedFor(change.prevDays), 'לא משובץ/ת')];
     case ShamapChangeKind.eventDeleted:
-      return 'האירוע נמחק';
+      return [_line(_assignedFor(change.prevDays), 'האירוע נמחק')];
     case ShamapChangeKind.changed:
       final before = change.prevDays;
       final after = change.days;
-      final parts = [
-        if (before != null && after != null && before != after)
-          'הימים: ${formatShamapDays(before)} ← ${formatShamapDays(after)}',
-        if (change.prevLocation != change.location)
-          'המיקום: ${_place(change.prevLocation)} ← ${_place(change.location)}',
-      ];
-      return parts.isEmpty ? 'עודכן/ה' : parts.join(' · ');
-  }
-}
-
-/// The details under the title: the days and the place to enter now, or, for
-/// a removal, what was entered before.
-String shamapChangeDetails(ShamapChange change) {
-  switch (change.kind) {
-    case ShamapChangeKind.unassigned:
-    case ShamapChangeKind.eventDeleted:
-      final before = change.prevDays;
-      return before == null ? '' : 'היה/תה רשום/ה ל: ${formatShamapDays(before)}';
-    case ShamapChangeKind.assigned:
-    case ShamapChangeKind.changed:
-      final days = change.days;
       return [
-        if (days != null) 'ימים: ${formatShamapDays(days)}',
-        'מיקום: ${_place(change.location)}',
-      ].join(' · ');
+        if (before != null && after != null && before != after)
+          _line(formatShamapDays(before), formatShamapDays(after)),
+        if (change.prevLocation != change.location)
+          _line(_place(change.prevLocation), _place(change.location)),
+      ];
   }
 }
 

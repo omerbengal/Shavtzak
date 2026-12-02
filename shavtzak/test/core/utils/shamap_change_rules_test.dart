@@ -44,43 +44,43 @@ void main() {
       expect(formatShamapDays(oneDay), '11/12/2026');
     });
 
-    test('the bottom line: assigned, removed, event deleted', () {
-      expect(shamapChangeTitle(change('1')), 'שובץ/ה לאירוע');
+    test('assigned, removed, event deleted: one before/after line', () {
+      expect(shamapChangeLines(change('1')),
+          ['- לפני: לא משובץ/ת ----> אחרי: משובץ/ת ל-10/12/2026 - 12/12/2026']);
       final removed = change('1',
           prevAssigned: true, prevDays: full, assigned: false, days: null);
       expect(removed.kind, ShamapChangeKind.unassigned);
-      expect(shamapChangeTitle(removed), 'הוסר/ה מהאירוע');
-      expect(shamapChangeDetails(removed), 'היה/תה רשום/ה ל: 10/12/2026 - 12/12/2026');
+      expect(shamapChangeLines(removed),
+          ['- לפני: משובץ/ת ל-10/12/2026 - 12/12/2026 ----> אחרי: לא משובץ/ת']);
       expect(
-          shamapChangeTitle(change('1',
+          shamapChangeLines(change('1',
               prevAssigned: true,
               prevDays: full,
               assigned: false,
               days: null,
               eventDeleted: true)),
-          'האירוע נמחק');
+          [
+            '- לפני: משובץ/ת ל-10/12/2026 - 12/12/2026 ----> אחרי: האירוע נמחק'
+          ]);
     });
 
-    test('a changed member: only what differs between the start and now', () {
-      final days = change('1', prevAssigned: true, prevDays: full, days: oneDay);
-      expect(days.kind, ShamapChangeKind.changed);
-      expect(shamapChangeTitle(days),
-          'הימים: 10/12/2026 - 12/12/2026 ← 11/12/2026');
+    test('a changed member: a list, one line per change', () {
       final both = change('1',
           prevAssigned: true,
           prevDays: full,
           days: oneDay,
           prevLocation: '',
           location: 'ב');
-      expect(shamapChangeTitle(both),
-          'הימים: 10/12/2026 - 12/12/2026 ← 11/12/2026 · המיקום: ללא מיקום ← ב');
-      expect(shamapChangeDetails(both), 'ימים: 11/12/2026 · מיקום: ב');
+      expect(both.kind, ShamapChangeKind.changed);
+      expect(shamapChangeLines(both), [
+        '- לפני: 10/12/2026 - 12/12/2026 ----> אחרי: 11/12/2026',
+        '- לפני: ללא מיקום ----> אחרי: ב',
+      ]);
     });
 
-    test('assigned and moved while open still reads "assigned", with the current place', () {
-      final row = change('1', prevLocation: 'א', location: 'ב');
-      expect(shamapChangeTitle(row), 'שובץ/ה לאירוע');
-      expect(shamapChangeDetails(row), 'ימים: 10/12/2026 - 12/12/2026 · מיקום: ב');
+    test('assigned and moved while open: only the assignment, no place', () {
+      expect(shamapChangeLines(change('1', prevLocation: 'א', location: 'ב')),
+          ['- לפני: לא משובץ/ת ----> אחרי: משובץ/ת ל-10/12/2026 - 12/12/2026']);
     });
 
     test('a row from the first preview (one step in `kind`) still reads', () {
@@ -91,7 +91,7 @@ void main() {
         'location': 'ב',
         'prevLocation': 'א',
       });
-      expect(shamapChangeTitle(old), 'המיקום: א ← ב');
+      expect(shamapChangeLines(old), ['- לפני: א ----> אחרי: ב']);
       final added = ShamapChangeModel.fromMap('r2', {'kind': 'assigned'});
       expect(added.kind, ShamapChangeKind.assigned);
     });
@@ -143,8 +143,8 @@ void main() {
     });
 
     test('a row without a server time yet sorts first', () {
-      final groups = groupShamapChanges(
-          [change('a', at: t3), change('b')], showHandled: false);
+      final groups = groupShamapChanges([change('a', at: t3), change('b')],
+          showHandled: false);
       expect(groups.single.changes.map((c) => c.id), ['b', 'a']);
     });
   });

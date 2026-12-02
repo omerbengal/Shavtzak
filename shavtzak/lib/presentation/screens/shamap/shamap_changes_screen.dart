@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -84,7 +86,8 @@ class _ShamapChangesScreenState extends State<ShamapChangesScreen> {
         key: const Key('shamap-undo-snackbar'),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        margin: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        // A narrow pill, also on a wide desktop window (Omer, msg 8497).
+        width: math.min(360, MediaQuery.sizeOf(context).width - 32),
         duration: ShamapChangesScreen.undoDuration,
         content: Text('${change.memberName} סומן/ה כמטופל/ת'),
         action: SnackBarAction(
@@ -322,7 +325,7 @@ class _ChangeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final handled = change.handled;
     final muted = Colors.grey.shade600;
-    final details = shamapChangeDetails(change);
+    final lines = shamapChangeLines(change);
     final meta = shamapChangeMeta(change);
     return Opacity(
       opacity: handled ? 0.6 : 1,
@@ -352,17 +355,15 @@ class _ChangeRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      shamapChangeTitle(change),
-                      style: TextStyle(
-                        color: _kindColor(change.kind),
-                        fontWeight: FontWeight.w600,
+                    for (final line in lines)
+                      Text(
+                        line,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: _kindColor(change.kind),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    if (details.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(details, style: const TextStyle(fontSize: 13)),
-                    ],
                     if (meta.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(meta, style: TextStyle(fontSize: 12, color: muted)),
