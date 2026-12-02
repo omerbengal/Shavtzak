@@ -65,6 +65,12 @@ class EventAssignmentsShareDataBuilder {
     );
   }
 
+  /// A role's header in the picture with its head count, "נהג (3)": the
+  /// people listed under it. Every place shows it (Yuval via Omer, msgs 8259
+  /// and 8285).
+  static String roleTitle(Role role, int count) =>
+      '${role.hebrewName} ($count)';
+
   /// `תפקידים חסרים: 1 נהג | 3 צלם`: for each of [activeRoles], in their
   /// order, the event's quota minus the assignments in that role (every
   /// assignment holds a slot, populated or not), listed when above zero.
@@ -148,7 +154,7 @@ class EventAssignmentsShareDataBuilder {
 
       sections.add(
         EventAssignmentsShareSection(
-          title: role.hebrewName,
+          title: roleTitle(role, roleAssignments.length),
           rows: _sortAssignmentsWithinRoleGroup(roleAssignments)
               .map(buildRow)
               .toList(),
@@ -230,7 +236,7 @@ class EventAssignmentsShareDataBuilder {
 
       roleSections.add(
         EventAssignmentsShareSection(
-          title: role.hebrewName,
+          title: roleTitle(role, roleAssignments.length),
           rows: _sortAssignmentsAlphabetically(roleAssignments)
               .map(buildRow)
               .toList(),
