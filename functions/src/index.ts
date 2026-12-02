@@ -88,6 +88,15 @@ import {
 } from './tasks';
 import {parseHomeCardOrder} from './home_card_order';
 import {
+  ShamapDiffRow,
+  buildShamapState,
+  canHandleShamap,
+  deletedEventRows,
+  diffShamapState,
+  parseSetHandled,
+  stateFromTracking,
+} from './shamap_changes';
+import {
   applyAttendanceMark,
   attendanceDocId,
   canMarkAttendance,
@@ -172,6 +181,10 @@ type Collections = {
   teamTasks: string;
   /** Event attendance ("נוכחות באירועים"); written only by `attendance.set`. */
   eventAttendance: string;
+  /** The שמ"פ changes feed rows; written only by the backend. */
+  shamapChanges: string;
+  /** Per-event baseline of the שמ"פ feed; backend only, no client rule. */
+  shamapTracking: string;
   /** Running numbers kept by the backend (`teamTasks.last`); no client rule. */
   counters: string;
   pushSubscriptions: string;
@@ -285,6 +298,8 @@ function getCollections(environment: EnvironmentMode): Collections {
     stages: `${prefix}stages`,
     teamTasks: `${prefix}teamTasks`,
     eventAttendance: `${prefix}eventAttendance`,
+    shamapChanges: `${prefix}shamapChanges`,
+    shamapTracking: `${prefix}shamapTracking`,
     counters: `${prefix}counters`,
     pushSubscriptions: `${prefix}pushSubscriptions`,
     calendarSync: `${prefix}calendar_sync`,
@@ -2813,6 +2828,138 @@ function buildAuditDiff(
   };
 }
 
+// ---- שמ"פ changes feed ("שינויים לשמ\"פ", 02/12/2026) ----
+
+function shamapActor(actor: ActorContext): {byId: string; byName: string} {
+  return {
+    byId: actor.memberId,
+    byName: typeof actor.member['name'] === 'string' ? (actor.member['name'] as string) : '',
+  };
+}
+
+function shamapRowDoc(
+  row: ShamapDiffRow,
+  event: Record<string, unknown>,
+  eventId: string,
+  memberName: string,
+  actor: ActorContext,
+): Record<string, unknown> {
+  return {
+    eventId,
+    eventName: typeof event['name'] === 'string' ? event['name'] : '',
+    categoryId: typeof event['categoryId'] === 'string' ? event['categoryId'] : null,
+    memberId: row.memberId,
+    memberName,
+    kind: row.kind,
+    days: row.days,
+    prevDays: row.prevDays,
+    location: row.location,
+    prevLocation: row.prevLocation,
+    at: FieldValue.serverTimestamp(),
+    ...shamapActor(actor),
+    handled: false,
+    handledAt: null,
+    handledById: null,
+    handledByName: null,
+  };
+}
+
+/**
+ * Brings the שמ"פ feed of one event up to date, in a transaction: switch off
+ * = the baseline goes inactive; switch on with no active baseline = the live
+ * state becomes the baseline (no rows: only changes from now on); otherwise
+ * one row per change since the baseline for a non-permanent member, and the
+ * live state becomes the baseline. [deleting] = the event is about to be
+ * deleted: catch up, then an `eventDeleted` row per member, baseline closed.
+ */
+async function recordShamapChangesForEvent(
+  collections: Collections,
+  eventId: string,
+  actor: ActorContext,
+  deleting = false,
+): Promise<void> {
+  const eventRef = db.collection(collections.events).doc(eventId);
+  const trackingRef = db.collection(collections.shamapTracking).doc(eventId);
+  await db.runTransaction(async (transaction) => {
+    const [eventSnap, trackingSnap] = await transaction.getAll(eventRef, trackingRef);
+    const tracking = trackingSnap.exists ? (trackingSnap.data() ?? {}) : null;
+    const active = tracking?.['active'] === true;
+    const event = eventSnap.exists ? (eventSnap.data() ?? {}) : null;
+    const on = event?.['trackShamapChanges'] === true;
+    if (event == null || !on) {
+      if (active) {
+        transaction.set(trackingRef, {active: false, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+      }
+      return;
+    }
+    const assignments = await transaction.get(
+      db.collection(collections.assignments).where('eventId', '==', eventId));
+    const live = buildShamapState(event, assignments.docs.map((doc) => doc.data()));
+    if (!active) {
+      if (deleting) return;
+      transaction.set(trackingRef, {
+        active: true,
+        since: FieldValue.serverTimestamp(),
+        sinceById: actor.memberId,
+        location: live.location,
+        members: live.members,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+    const prev = stateFromTracking(tracking);
+    const memberIds = Array.from(new Set([...Object.keys(prev.members), ...Object.keys(live.members)]));
+    const memberSnaps = memberIds.length === 0
+      ? []
+      : await transaction.getAll(...memberIds.map((id) => db.collection(collections.teamMembers).doc(id)));
+    const members = new Map(memberSnaps.map((snap) => [snap.id, snap.exists ? (snap.data() ?? {}) : null]));
+    // A member who no longer exists has no permanence to check: their
+    // removal still has to reach the home unit.
+    const isNonPermanent = (id: string) => members.get(id)?.['isPermanent'] !== true;
+    const rows = [
+      ...diffShamapState(prev, live, isNonPermanent),
+      ...(deleting ? deletedEventRows(live, isNonPermanent) : []),
+    ];
+    for (const row of rows) {
+      const member = members.get(row.memberId);
+      const name = typeof member?.['name'] === 'string' ? (member['name'] as string) : '';
+      transaction.create(
+        db.collection(collections.shamapChanges).doc(),
+        shamapRowDoc(row, event, eventId, name, actor),
+      );
+    }
+    if (rows.length === 0 && !deleting && prev.location === live.location &&
+        JSON.stringify(prev.members) === JSON.stringify(live.members)) {
+      return;
+    }
+    transaction.set(trackingRef, {
+      active: !deleting,
+      location: live.location,
+      members: live.members,
+      updatedAt: FieldValue.serverTimestamp(),
+    }, {merge: true});
+  });
+}
+
+/**
+ * Runs [recordShamapChangesForEvent] for every event a write touched. Never
+ * fails the write: the next write to the event catches up from the baseline.
+ */
+async function recordShamapChanges(
+  collections: Collections,
+  eventIds: Iterable<string>,
+  actor: ActorContext,
+): Promise<void> {
+  for (const eventId of new Set(eventIds)) {
+    if (typeof eventId !== 'string' || eventId.length === 0) continue;
+    try {
+      await recordShamapChangesForEvent(collections, eventId, actor);
+    } catch (error) {
+      console.error(`[shamap-changes-error] eventId=${eventId}:`, error);
+    }
+  }
+}
+
 async function writeAuditLog(
   firestore: Firestore,
   collections: Collections,
@@ -3007,6 +3154,11 @@ function eventDocFromJson(event: Record<string, unknown>): Record<string, unknow
     // Absent key (an old build) -> undefined -> stripped, so the partial
     // update keeps the stored items; an explicit [] clears them.
     items: normalizeEventItemChoices(event['items']),
+    // "להתריע על שינויים בשיבוצים": an absent key (an older build) is
+    // stripped, so the partial update keeps the stored switch.
+    trackShamapChanges: typeof event['trackShamapChanges'] === 'boolean'
+      ? event['trackShamapChanges']
+      : undefined,
   });
 }
 
@@ -3962,6 +4114,28 @@ async function executeMutation(
       return {ok: true};
     }
 
+    case 'shamapChange.setHandled': {
+      // "שינויים לשמ\"פ": tick (or untick) a change as handled, for everyone.
+      // The same state again writes nothing.
+      if (!canHandleShamap(actor.isAdmin, actor.member)) {
+        throw new HttpError(403, 'אין לך גישה למסך השמ"פ');
+      }
+      const {changeId, handled} = parseSetHandled(payload);
+      const ref = db.collection(collections.shamapChanges).doc(changeId);
+      const changed = await db.runTransaction(async (transaction) => {
+        const snap = await transaction.get(ref);
+        if (!snap.exists) throw new HttpError(404, 'השינוי לא נמצא');
+        if ((snap.data()?.['handled'] === true) === handled) return false;
+        const by = shamapActor(actor);
+        transaction.update(ref, handled
+          ? {handled: true, handledAt: FieldValue.serverTimestamp(),
+            handledById: by.byId, handledByName: by.byName}
+          : {handled: false, handledAt: null, handledById: null, handledByName: null});
+        return true;
+      });
+      return {ok: true, changed};
+    }
+
     case 'attendance.set': {
       // "נוכחות באירועים" (02/12/2026): mark or unmark that an assigned
       // member arrived at an event running today. Setting the state the
@@ -4604,6 +4778,7 @@ async function executeMutation(
       await writeAuditLog(db, collections, actor, operation, 'event', eventId, {name}, {
         after: nextEvent,
       });
+      await recordShamapChanges(collections, [eventId], actor);
       return {ok: true};
     }
 
@@ -4711,6 +4886,7 @@ async function executeMutation(
           ? nextEvent
           : {...nextEvent, customHoursResolutionCount: resolvedHours.length},
       });
+      await recordShamapChanges(collections, [eventId], actor);
       return {ok: true};
     }
 
@@ -4813,6 +4989,12 @@ async function executeMutation(
         id: doc.id,
         title: doc.data()?.['title'] ?? null,
       }));
+      // The שמ"פ feed records the removal while the assignments still exist.
+      try {
+        await recordShamapChangesForEvent(collections, eventId, actor, true);
+      } catch (error) {
+        console.error(`[shamap-changes-error] delete eventId=${eventId}:`, error);
+      }
       const batch = db.batch();
       // Fence new assignment/checklist writes before the large relation
       // cascade. The Calendar job and deletion marker commit atomically, so a
@@ -4880,6 +5062,7 @@ async function executeMutation(
       await writeAuditLog(db, collections, actor, operation, 'eventBatch', actor.memberId, {
         count: events.length,
       });
+      await recordShamapChanges(collections, eventIds, actor);
       return {ok: true};
     }
 
@@ -4917,6 +5100,7 @@ async function executeMutation(
       await writeAuditLog(db, collections, actor, operation, 'assignment', assignmentId, {}, {
         after: nextAssignment,
       });
+      await recordShamapChanges(collections, [eventId], actor);
       return {ok: true};
     }
 
@@ -4995,6 +5179,12 @@ async function executeMutation(
         before: existing,
         after: nextAssignment,
       });
+      await recordShamapChanges(
+        collections,
+        [existing['eventId'], nextAssignment['eventId']].filter(
+          (id): id is string => typeof id === 'string'),
+        actor,
+      );
       return {ok: true};
     }
 
@@ -5044,6 +5234,9 @@ async function executeMutation(
       await writeAuditLog(db, collections, actor, operation, 'assignment', assignmentId, {}, {
         before: existing,
       });
+      if (typeof existing['eventId'] === 'string') {
+        await recordShamapChanges(collections, [existing['eventId']], actor);
+      }
       return {ok: true};
     }
 
@@ -5108,6 +5301,7 @@ async function executeMutation(
           },
         );
       }
+      await recordShamapChanges(collections, [eventId], actor);
       return {ok: true};
     }
 
@@ -5175,6 +5369,13 @@ async function executeMutation(
           },
         );
       }
+      await recordShamapChanges(
+        collections,
+        existingAssignments
+          .map((assignment) => assignment.data['eventId'])
+          .filter((id): id is string => typeof id === 'string'),
+        actor,
+      );
       return {ok: true};
     }
 
@@ -5256,6 +5457,13 @@ async function executeMutation(
           },
         );
       }
+      await recordShamapChanges(
+        collections,
+        existingAssignments
+          .map((assignment) => assignment.data['eventId'])
+          .filter((id): id is string => typeof id === 'string'),
+        actor,
+      );
       return {ok: true};
     }
 
@@ -5323,6 +5531,8 @@ async function executeMutation(
       await writeAuditLog(db, collections, actor, operation, 'assignmentBatch', actor.memberId, {
         count: assignments.length,
       });
+      await recordShamapChanges(
+        collections, preparedAssignments.map((assignment) => assignment.eventId), actor);
       return {ok: true};
     }
 
@@ -5643,6 +5853,7 @@ async function executeMutation(
           after: {[`roleRequirements.${w.roleType}`]: w.to},
         });
       }
+      await recordShamapChanges(collections, affectedEventIds, actor);
 
       return {
         ok: true,
@@ -8056,6 +8267,7 @@ export {
   applySelfEditableFields as __testApplySelfEditableFields,
   teamMemberDocFromJson as __testTeamMemberDocFromJson,
   assignmentDocFromJson as __testAssignmentDocFromJson,
+  eventDocFromJson as __testEventDocFromJson,
   requireValidCustomHours as __testRequireValidCustomHours,
   readHoursResolutions as __testReadHoursResolutions,
   hoursResolutionError as __testHoursResolutionError,

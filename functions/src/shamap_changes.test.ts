@@ -136,3 +136,14 @@ test('parseSetHandled checks the id and the flag', () => {
   assert.throws(() => parseSetHandled({changeId: 'a/b', handled: true}), is400);
   assert.throws(() => parseSetHandled({changeId: 'abc', handled: 'yes'}), is400);
 });
+
+test('eventDocFromJson: trackShamapChanges is written only when sent', async () => {
+  const {__testEventDocFromJson: eventDocFromJson} = await import('./index');
+  const sent = {
+    id: 'e1', name: 'x', startDate: '2026-12-10T00:00:00.000', endDate: '2026-12-10T00:00:00.000',
+    createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z',
+  };
+  assert.equal('trackShamapChanges' in eventDocFromJson(sent), false);
+  assert.equal(eventDocFromJson({...sent, trackShamapChanges: true})['trackShamapChanges'], true);
+  assert.equal(eventDocFromJson({...sent, trackShamapChanges: false})['trackShamapChanges'], false);
+});

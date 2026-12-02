@@ -85,6 +85,19 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // The שמ"פ changes feed ("שינויים לשמ\"פ", 02/12/2026): read like the
+    // assignments; written only by the backend (shamapChange.setHandled and
+    // the event/assignment writes). shamapTracking has no client rule.
+    match /shamapChanges/{document=**} {
+      allow read: if isAuthorizedProdUser();
+      allow write: if false;
+    }
+
+    match /test_shamapChanges/{document=**} {
+      allow read: if isAuthorizedTestUser();
+      allow write: if false;
+    }
+
     match /assignmentLabels/{document=**} {
       allow read: if isAuthorizedProdUser();
       allow write: if false;
