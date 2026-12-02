@@ -142,7 +142,7 @@ class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
               title: Text(event?.name ?? 'נוכחות'),
               centerTitle: true,
               leading: IconButton(
-                icon: const Icon(Icons.arrow_forward),
+                icon: const Icon(Icons.arrow_back),
                 tooltip: 'לרשימת האירועים',
                 onPressed: () => context.go('$prefix/attendance'),
               ),
