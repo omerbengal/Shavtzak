@@ -3008,12 +3008,27 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
               color: Colors.red.shade700,
             ),
           ],
+          loadSearchGroups: () => _pickerSearchGroups(slot),
           onSelected: (selectedValue) {
             Logger.action('select:assignmentMember', {
               'eventId': slot.event.id,
               'role': slot.role.key,
               'value': selectedValue,
             });
+            // A member found by the search outside the pickable list: their
+            // group's own window, for that member alone, is the confirm.
+            final searchPick = parseSearchGroupValue(
+                selectedValue, const [_searchAlreadyAssigned, _searchConstrained]);
+            if (searchPick != null) {
+              if (searchPick.group == _searchAlreadyAssigned) {
+                _showAlreadyAssignedDialog(slot,
+                    onlyMemberId: searchPick.memberId);
+              } else {
+                _showConstrainedMembersDialog(slot,
+                    onlyMemberId: searchPick.memberId);
+              }
+              return;
+            }
             if (selectedValue == '__show_already_assigned__') {
               // Show dialog for already-assigned members
               _showAlreadyAssignedDialog(slot);
@@ -3146,17 +3161,86 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
     }
   }
 
-  Future<void> _showAlreadyAssignedDialog(AssignmentSlot slot) async {
+  /// The "שובצו כבר" members of [slot]: assigned to its event, minus those
+  /// already holding this exact role there.
+  List<TeamMember> _alreadyAssignedCandidates(AssignmentSlot slot) =>
+      slot.alreadyAssignedMembers.where((member) {
+        final hasThisRole = _allSlots.any((s) =>
+            s.event.id == slot.event.id &&
+            s.role.key == slot.role.key && // Same role type
+            s.isFilled &&
+            s.currentAssignment!.teamMemberId == member.id);
+        return !hasThisRole;
+      }).toList();
+
+  /// "תפקידים: ..." — [member]'s OTHER roles in [slot]'s event.
+  String _otherRolesLine(AssignmentSlot slot, TeamMember member) {
+    final memberRoles = _allSlots
+        .where((s) =>
+            s.event.id == slot.event.id &&
+            s.isFilled &&
+            s.currentAssignment!.teamMemberId == member.id &&
+            s.role.key != slot.role.key) // Exclude current role
+        .map((s) => s.role.hebrewName)
+        .toList();
+    return 'תפקידים: ${memberRoles.join(", ")}';
+  }
+
+  /// The two groups the cell's picker adds while a name is searched (Yuval
+  /// via Omer, msg 8259): "שובצו כבר" and "בעלי מגבלות / לא זמינים", each
+  /// row with the line its own window shows under the name.
+  Future<List<MemberPickerSearchGroup>> _pickerSearchGroups(
+      AssignmentSlot slot) async {
+    final assigned = _alreadyAssignedCandidates(slot);
+    final constrained = await _constrainedCandidates(slot);
+    return [
+      MemberPickerSearchGroup(
+        value: _searchAlreadyAssigned,
+        label: 'שובצו כבר',
+        icon: Icons.people,
+        color: Colors.orange.shade700,
+        entries: [
+          for (final member in assigned)
+            MemberPickerSearchEntry(
+              member: member,
+              subtitle: Text(
+                _otherRolesLine(slot, member),
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+              ),
+            ),
+        ],
+      ),
+      MemberPickerSearchGroup(
+        value: _searchConstrained,
+        label: 'בעלי מגבלות / לא זמינים',
+        icon: Icons.block,
+        color: Colors.red.shade700,
+        entries: [
+          for (final member in constrained)
+            MemberPickerSearchEntry(
+              member: member,
+              subtitle: ConstrainedMemberReasons(
+                member: member,
+                event: slot.event,
+                sameDayEvents: slot.sameDayEventInfo[member.id] ?? const [],
+              ),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  static const _searchAlreadyAssigned = '__search_already_assigned__';
+  static const _searchConstrained = '__search_constrained__';
+
+  /// [onlyMemberId]: the window as the confirm for one member picked from
+  /// the picker's search — that member alone, no search field.
+  Future<void> _showAlreadyAssignedDialog(AssignmentSlot slot,
+      {String? onlyMemberId}) async {
     // FILTER: Exclude members who already have this exact role
-    final filteredSameEventMembers =
-        slot.alreadyAssignedMembers.where((member) {
-      final hasThisRole = _allSlots.any((s) =>
-          s.event.id == slot.event.id &&
-          s.role.key == slot.role.key && // Same role type
-          s.isFilled &&
-          s.currentAssignment!.teamMemberId == member.id);
-      return !hasThisRole;
-    }).toList();
+    final filteredSameEventMembers = _alreadyAssignedCandidates(slot)
+        .where((m) => onlyMemberId == null || m.id == onlyMemberId)
+        .toList();
 
     var searchQuery = '';
 
@@ -3215,11 +3299,13 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
-                  NameSearchField(
-                    onChanged: (value) =>
-                        setDialogState(() => searchQuery = value),
-                  ),
-                  const SizedBox(height: 8),
+                  if (onlyMemberId == null) ...[
+                    NameSearchField(
+                      onChanged: (value) =>
+                          setDialogState(() => searchQuery = value),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (shownMembers.isEmpty)
                     const NameSearchNoResults()
                   else
@@ -3234,18 +3320,8 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                       itemCount: shownMembers.length,
                       itemBuilder: (context, index) {
                         final member = shownMembers[index];
-                        // Find what OTHER roles this person has in this event (excluding current role)
-                        final memberRoles = _allSlots
-                            .where((s) =>
-                                s.event.id == slot.event.id &&
-                                s.isFilled &&
-                                s.currentAssignment!.teamMemberId ==
-                                    member.id &&
-                                s.role.key !=
-                                    slot.role.key) // Exclude current role
-                            .map((s) => s.role.hebrewName)
-                            .toList();
-                        final subtitle = 'תפקידים: ${memberRoles.join(", ")}';
+                        // What OTHER roles this person has in this event
+                        final subtitle = _otherRolesLine(slot, member);
 
                         return ListTile(
                           title: Align(
@@ -3294,19 +3370,10 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
     }
   }
 
-  /// Show dialog with constrained/unavailable team members for the event
-  /// Allows admin to force-assign them despite constraints
-  Future<void> _showConstrainedMembersDialog(AssignmentSlot slot) async {
-    // The list judges the event's hours. When the slot's occupant has hours of
-    // their own, a member whose constraint blocks the event but not those
-    // hours gets a green note.
-    final previousHours =
-        context.read<AssignmentBloc>().effectiveCustomWindow(slot);
-    final previousFirstName =
-        memberFirstName(_currentMemberOf(slot)?.name ?? '');
-    final previousName =
-        previousFirstName.isEmpty ? unnamedMemberName : previousFirstName;
-
+  /// The "בעלי מגבלות / לא זמינים" members of [slot], by name: active
+  /// members who can fill its role but are blocked for the event (or booked
+  /// on an overlapping one), minus those already in its other two lists.
+  Future<List<TeamMember>> _constrainedCandidates(AssignmentSlot slot) async {
     // Get all active team members
     final teamRepo = context.read<TeamRepository>();
     final allMembers = await teamRepo.getActiveTeamMembers();
@@ -3356,6 +3423,29 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
 
     // Sort alphabetically
     constrainedMembers.sort((a, b) => a.name.compareTo(b.name));
+    return constrainedMembers;
+  }
+
+  /// Show dialog with constrained/unavailable team members for the event
+  /// Allows admin to force-assign them despite constraints
+  ///
+  /// [onlyMemberId]: the window as the confirm for one member picked from
+  /// the picker's search — that member alone, no search field.
+  Future<void> _showConstrainedMembersDialog(AssignmentSlot slot,
+      {String? onlyMemberId}) async {
+    // The list judges the event's hours. When the slot's occupant has hours of
+    // their own, a member whose constraint blocks the event but not those
+    // hours gets a green note.
+    final previousHours =
+        context.read<AssignmentBloc>().effectiveCustomWindow(slot);
+    final previousFirstName =
+        memberFirstName(_currentMemberOf(slot)?.name ?? '');
+    final previousName =
+        previousFirstName.isEmpty ? unnamedMemberName : previousFirstName;
+
+    final constrainedMembers = (await _constrainedCandidates(slot))
+        .where((m) => onlyMemberId == null || m.id == onlyMemberId)
+        .toList();
 
     if (!mounted) return;
 
@@ -3413,11 +3503,13 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
-                  NameSearchField(
-                    onChanged: (value) =>
-                        setDialogState(() => searchQuery = value),
-                  ),
-                  const SizedBox(height: 8),
+                  if (onlyMemberId == null) ...[
+                    NameSearchField(
+                      onChanged: (value) =>
+                          setDialogState(() => searchQuery = value),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (shownMembers.isEmpty)
                     const NameSearchNoResults()
                   else

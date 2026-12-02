@@ -185,6 +185,7 @@ class EventSummaryTile extends StatelessWidget {
         eventItems: context.read<EventItemBloc>().state.catalogue,
         title: 'שיבוצים ל${data.event.name}',
         canShare: true,
+        showRoleCounts: true,
         emptyText: 'אין עדיין שיבוצים לאירוע',
         assignmentBloc: assignmentsWindowBloc,
       ),

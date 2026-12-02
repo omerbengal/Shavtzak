@@ -23,6 +23,83 @@ class MemberPickerAction {
   });
 }
 
+/// A member listed under a [MemberPickerSearchGroup], with an optional line
+/// under the name (the reason they are not in the main list).
+class MemberPickerSearchEntry {
+  final TeamMember member;
+  final Widget? subtitle;
+
+  const MemberPickerSearchEntry({required this.member, this.subtitle});
+}
+
+/// Members outside the pickable list ("שובצו כבר", "בעלי מגבלות / לא
+/// זמינים") that the menu shows ONLY while a search is typed, under a header
+/// in the group's [icon] and [color]. Picking one reports
+/// [searchGroupValue] of [value] and the member's id.
+class MemberPickerSearchGroup {
+  final String value;
+  final String label;
+  final IconData icon;
+  final Color color;
+  final List<MemberPickerSearchEntry> entries;
+
+  const MemberPickerSearchGroup({
+    required this.value,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.entries,
+  });
+}
+
+/// The value a picked search-group member reports: `<group>:<member id>`.
+String searchGroupValue(String groupValue, String memberId) =>
+    '$groupValue:$memberId';
+
+/// Splits a picked value back into its group and member id, or null when
+/// [value] is not one of [groupValues]' search picks.
+({String group, String memberId})? parseSearchGroupValue(
+    String value, Iterable<String> groupValues) {
+  for (final group in groupValues) {
+    final prefix = '$group:';
+    if (value.startsWith(prefix) && value.length > prefix.length) {
+      return (group: group, memberId: value.substring(prefix.length));
+    }
+  }
+  return null;
+}
+
+/// The entries of [groups] whose member's name matches [query], each group
+/// with its matches only; groups with none, and members already in
+/// [excludeIds] (or in an earlier group), are dropped. An empty query
+/// matches nothing: these groups show only while searching.
+List<MemberPickerSearchGroup> matchSearchGroups(
+  List<MemberPickerSearchGroup> groups,
+  String query, {
+  Set<String> excludeIds = const {},
+}) {
+  if (normalizeForSearch(query.trim()).isEmpty) return const [];
+  final seen = {...excludeIds};
+  final result = <MemberPickerSearchGroup>[];
+  for (final group in groups) {
+    final matches = [
+      for (final entry in group.entries)
+        if (nameMatchesSearch(entry.member.name, query) &&
+            seen.add(entry.member.id))
+          entry,
+    ];
+    if (matches.isEmpty) continue;
+    result.add(MemberPickerSearchGroup(
+      value: group.value,
+      label: group.label,
+      icon: group.icon,
+      color: group.color,
+      entries: matches,
+    ));
+  }
+  return result;
+}
+
 /// The assignment cell's member picker on /admin/assignments.
 ///
 /// Replaces a `DropdownButton`, which cannot hold a search field. Tapping
@@ -46,6 +123,10 @@ class MemberPickerField extends StatelessWidget {
   /// the constraints. Their names carry an orange "!" whose tooltip is it.
   final Map<String, String> pendingNotes;
 
+  /// Loads the groups whose members show while a search is typed (Yuval via
+  /// Omer, msg 8259). Called once each time the menu opens.
+  final Future<List<MemberPickerSearchGroup>> Function()? loadSearchGroups;
+
   const MemberPickerField({
     super.key,
     required this.selected,
@@ -56,6 +137,7 @@ class MemberPickerField extends StatelessWidget {
     required this.onSelected,
     this.dense = false,
     this.pendingNotes = const {},
+    this.loadSearchGroups,
   });
 
   Future<void> _open(BuildContext context) async {
@@ -73,6 +155,7 @@ class MemberPickerField extends StatelessWidget {
       selectedId: selected?.id,
       actions: actions,
       pendingNotes: pendingNotes,
+      searchGroups: loadSearchGroups?.call(),
     ));
     if (value != null) onSelected(value);
   }
@@ -183,6 +266,7 @@ class _MemberPickerRoute extends PopupRoute<String> {
   final String? selectedId;
   final List<MemberPickerAction> actions;
   final Map<String, String> pendingNotes;
+  final Future<List<MemberPickerSearchGroup>>? searchGroups;
 
   _MemberPickerRoute({
     required this.anchor,
@@ -190,6 +274,7 @@ class _MemberPickerRoute extends PopupRoute<String> {
     required this.selectedId,
     required this.actions,
     required this.pendingNotes,
+    this.searchGroups,
   });
 
   @override
@@ -223,6 +308,7 @@ class _MemberPickerRoute extends PopupRoute<String> {
           selectedId: selectedId,
           actions: actions,
           pendingNotes: pendingNotes,
+          searchGroups: searchGroups,
         ),
       ),
     );
@@ -283,12 +369,14 @@ class _MemberPickerMenu extends StatefulWidget {
   final String? selectedId;
   final List<MemberPickerAction> actions;
   final Map<String, String> pendingNotes;
+  final Future<List<MemberPickerSearchGroup>>? searchGroups;
 
   const _MemberPickerMenu({
     required this.members,
     required this.selectedId,
     required this.actions,
     required this.pendingNotes,
+    this.searchGroups,
   });
 
   @override
@@ -298,12 +386,67 @@ class _MemberPickerMenu extends StatefulWidget {
 class _MemberPickerMenuState extends State<_MemberPickerMenu> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  List<MemberPickerSearchGroup> _searchGroups = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    widget.searchGroups?.then((groups) {
+      if (mounted) setState(() => _searchGroups = groups);
+    }).catchError((Object error) {
+      Logger.warning('memberPicker:searchGroupsFailed',
+          {'error': error.runtimeType.toString()});
+    });
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
+
+  Widget _searchGroupHeader(MemberPickerSearchGroup group) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: Colors.grey.shade300)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(group.icon, size: 16, color: group.color),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                group.label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: group.color,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _searchGroupEntry(
+          MemberPickerSearchGroup group, MemberPickerSearchEntry entry) =>
+      InkWell(
+        onTap: () => Navigator.of(context)
+            .pop(searchGroupValue(group.value, entry.member.id)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _MemberName(member: entry.member, fontSize: 13),
+              if (entry.subtitle != null)
+                Align(alignment: Alignment.center, child: entry.subtitle!),
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -314,6 +457,16 @@ class _MemberPickerMenuState extends State<_MemberPickerMenu> {
             .where((m) =>
                 normalizeForSearch(m.name).contains(normalizedQuery))
             .toList();
+    final extraGroups = matchSearchGroups(_searchGroups, _query,
+        excludeIds: {for (final m in widget.members) m.id});
+    // Rows after the members: a header per group, then its matches.
+    final extraRows = <Widget Function()>[
+      for (final group in extraGroups) ...[
+        () => _searchGroupHeader(group),
+        for (final entry in group.entries)
+          () => _searchGroupEntry(group, entry),
+      ],
+    ];
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -352,7 +505,7 @@ class _MemberPickerMenuState extends State<_MemberPickerMenu> {
               ),
             ),
             Flexible(
-              child: visible.isEmpty
+              child: visible.isEmpty && extraRows.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
@@ -366,8 +519,11 @@ class _MemberPickerMenuState extends State<_MemberPickerMenu> {
                   : ListView.builder(
                       shrinkWrap: true,
                       padding: EdgeInsets.zero,
-                      itemCount: visible.length,
+                      itemCount: visible.length + extraRows.length,
                       itemBuilder: (context, index) {
+                        if (index >= visible.length) {
+                          return extraRows[index - visible.length]();
+                        }
                         final member = visible[index];
                         final isSelected = member.id == widget.selectedId;
                         return InkWell(

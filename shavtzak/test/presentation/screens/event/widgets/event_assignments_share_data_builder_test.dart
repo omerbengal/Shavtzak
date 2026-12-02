@@ -77,6 +77,43 @@ void main() {
         expect(data.missingRolesLine, 'תפקידים חסרים: 2 חובשים | 1 נהג');
       });
 
+      test('role counts: "נהג (2)" only when asked (מסך מנהלים)', () {
+        final event = _event(DateTime(2026, 5, 4, 10))
+            .copyWith(roleRequirements: const {'commander': 1, 'medic': 4});
+        final list = [
+          _assignment(
+              id: 'a1',
+              roleType: 'commander',
+              slotIndex: 0,
+              member: _member('m1', 'נועה כהן')),
+          _assignment(
+              id: 'a2',
+              roleType: 'medic',
+              slotIndex: 0,
+              member: _member('m2', 'אורי ברק')),
+          _assignment(
+              id: 'a3',
+              roleType: 'medic',
+              slotIndex: 1,
+              member: _member('m3', 'דנה לוי')),
+        ];
+
+        final counted = EventAssignmentsShareDataBuilder.build(
+          event: event,
+          assignments: list,
+          activeRoles: roles,
+          labels: const [],
+          groupingMode: EventAssignmentsGroupingMode.role,
+          showRoleCounts: true,
+        );
+        expect(counted.sections.map((s) => s.title),
+            ['מפקד אירוע (1)', 'חובשים (2)']);
+
+        // Every other place keeps the bare role name.
+        expect(build(event, list).sections.map((s) => s.title),
+            ['מפקד אירוע', 'חובשים']);
+      });
+
       test('no lines when nothing is missing and the event has no items', () {
         final event = _event(DateTime(2026, 5, 4, 10))
             .copyWith(roleRequirements: const {'commander': 1});

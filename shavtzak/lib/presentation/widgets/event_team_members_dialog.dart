@@ -42,6 +42,11 @@ class EventTeamMembersDialog extends StatefulWidget {
   /// What an event with nobody else shows.
   final String emptyText;
 
+  /// "נהג (3)": each role's header carries its head count, in the window and
+  /// in the shared PNG. Only מסך מנהלים turns it on (Yuval via Omer, msg
+  /// 8259: "מהמסך מנהלים בלבד").
+  final bool showRoleCounts;
+
   static const double _inset = 6;
   static const double _maxWidth = 620;
 
@@ -59,6 +64,7 @@ class EventTeamMembersDialog extends StatefulWidget {
     this.title = 'מי איתי באירוע?',
     this.canShare = false,
     this.emptyText = 'אין חברי צוות נוספים באירוע',
+    this.showRoleCounts = false,
   });
 
   String get eventId => event.id;
@@ -242,6 +248,7 @@ class _EventTeamMembersDialogState extends State<EventTeamMembersDialog> {
               labels: labelSnap.data ?? const [],
               groupingMode: EventAssignmentsGroupingMode.role,
               eventItems: widget.eventItems,
+              showRoleCounts: widget.showRoleCounts,
             );
             if (data.sections.isEmpty) return _buildEmptyState();
             _shown = data;
