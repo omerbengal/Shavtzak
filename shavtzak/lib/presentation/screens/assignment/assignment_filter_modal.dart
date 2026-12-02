@@ -9,7 +9,7 @@ import '../../../core/debug/logger.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_state.dart';
 import '../../../core/utils/search_utils.dart';
-import '../../widgets/name_search_field.dart';
+import '../../widgets/app_text_field.dart';
 
 /// Bottom sheet modal for filtering assignments by events and categories.
 /// Applies filters immediately via callback when selections change.
@@ -41,6 +41,13 @@ class _AssignmentFilterModalState extends State<AssignmentFilterModal> {
   /// Narrows the three lists by name (Yuval via Omer, msg 8259). Ticks stay
   /// as they are: a hidden ticked item still filters.
   String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Widget _noSearchMatch() => const Padding(
         padding: EdgeInsets.all(16.0),
@@ -124,7 +131,28 @@ class _AssignmentFilterModalState extends State<AssignmentFilterModal> {
             // Search over the categories, labels and events
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: NameSearchField(
+              // The screen's own search bar, with its clear X (Omer, msg 8300).
+              child: AppTextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'חיפוש לפי שם',
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                  border: const OutlineInputBorder(),
+                  suffixIcon: _searchQuery.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.clear),
+                          tooltip: 'נקה חיפוש',
+                          onPressed: () {
+                            Logger.action('tap:clearAssignmentFilterSearch');
+                            setState(() {
+                              _searchController.clear();
+                              _searchQuery = '';
+                            });
+                          },
+                        ),
+                ),
                 onChanged: (value) => setState(() => _searchQuery = value),
               ),
             ),
