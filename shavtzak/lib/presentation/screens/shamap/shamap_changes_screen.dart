@@ -409,8 +409,8 @@ class _EventHeader extends StatelessWidget {
 }
 
 /// One change of a row (Omer, msg 8502): "label: before ← after", each value
-/// kept whole (never broken inside a date range), the old value grey and
-/// struck through, and under it, grey, who made it and when.
+/// kept whole (never broken inside a date range), the old value red and the
+/// new one green and bold, and under it, grey, who made it and when.
 class _LineView extends StatelessWidget {
   const _LineView({required this.line});
 
@@ -434,15 +434,19 @@ class _LineView extends StatelessWidget {
                       fontSize: 14, fontWeight: FontWeight.w600)),
               Text(
                 line.before,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: muted,
-                  decoration: TextDecoration.lineThrough,
-                ),
+                // The app's usual red / green (Omer, msg 8509).
+                style: TextStyle(fontSize: 14, color: Colors.red.shade700),
               ),
               // Points from the old value to the new one: left in RTL.
               Icon(Icons.arrow_forward, size: 16, color: muted),
-              Text(line.after, style: const TextStyle(fontSize: 14)),
+              Text(
+                line.after,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.green.shade700,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
           if (mark.isNotEmpty)
