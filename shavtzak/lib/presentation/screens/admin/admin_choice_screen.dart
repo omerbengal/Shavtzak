@@ -27,7 +27,6 @@ import '../../../domain/entities/team_member.dart';
 import '../../widgets/passcode_requirement_dialog.dart';
 import '../../widgets/push_prompt_dialog.dart';
 import '../../widgets/assignment_export_dialog.dart';
-import '../../widgets/shamap_export_dialog.dart';
 import '../team_task/team_tasks_place.dart';
 import '../../widgets/settings_dialog.dart';
 import 'widgets/reorderable_home_cards.dart';
@@ -452,20 +451,15 @@ class _AdminChoiceScreenState extends State<AdminChoiceScreen> {
       case HomeCardIds.shamapExport:
         return _buildChoiceCard(
           width: width,
+          key: const Key('admin-card-shamap'),
           icon: Icons.content_paste,
           iconColor: Colors.teal,
-          title: 'ייצוא שמפים',
-          subtitle: 'העתקת פרטי שמ"פ ללוח',
+          title: 'שינויים לשמ"פ',
+          subtitle: 'שינויים בשיבוצים של חברי צוות לא קבועים',
           isCompact: isCompact,
           onTap: () {
-            Logger.action('open:shamapExportDialog');
-            showDialog(
-              context: context,
-              builder: (context) => const Directionality(
-                textDirection: TextDirection.rtl,
-                child: ShamapExportDialog(),
-              ),
-            );
+            Logger.action('tap:shamapChanges');
+            context.go('$envPrefix/shamap');
           },
         );
       case HomeCardIds.constraintsExamining:

@@ -31,6 +31,7 @@ import '../../../data/repositories/user_selection_repository.dart';
 import '../../domain/entities/team_member.dart';
 import '../../presentation/screens/attendance/attendance_event_screen.dart';
 import '../../presentation/screens/attendance/attendance_events_screen.dart';
+import '../../presentation/screens/shamap/shamap_changes_screen.dart';
 
 /// Global navigator key for showing snackbars from outside widget tree
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -512,6 +513,10 @@ class AppRouter {
                 !currentState.user.canAccessAttendance) {
               return '$envPrefix/user/assignments';
             }
+            if (strippedRoute.startsWith('/shamap') &&
+                !currentState.user.canAccessShamapExport) {
+              return '$envPrefix/user/assignments';
+            }
             if (strippedRoute.startsWith('/summary')) {
               if (!currentState.user.canAccessSummaryScreen) {
                 return '$envPrefix/user/assignments';
@@ -585,6 +590,13 @@ class AppRouter {
 
         // Event attendance ("נוכחות באירועים"): admins and "גישה למסך נוכחות".
         ..._attendanceRoutes('', 'prod'),
+
+        // "שינויים לשמ\"פ": members with the שמ"פ access switch.
+        GoRoute(
+          path: '/shamap',
+          pageBuilder: (context, state) => const NoTransitionPage(
+              child: ShamapChangesScreen(key: ValueKey('shamap_prod'))),
+        ),
 
         // Choice route for non-admin users with extra access flags
         GoRoute(
@@ -720,6 +732,10 @@ class AppRouter {
             pageBuilder: (context, state) => const NoTransitionPage(
                 child: SummaryScreen(key: ValueKey('summary_test')))),
         ..._attendanceRoutes('/test', 'test'),
+        GoRoute(
+            path: '/test/shamap',
+            pageBuilder: (context, state) => const NoTransitionPage(
+                child: ShamapChangesScreen(key: ValueKey('shamap_test')))),
         GoRoute(
             path: '/test/choice',
             pageBuilder: (context, state) => const NoTransitionPage(
