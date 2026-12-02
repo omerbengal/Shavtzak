@@ -88,12 +88,13 @@ import {
 } from './tasks';
 import {parseHomeCardOrder} from './home_card_order';
 import {
-  ShamapDiffRow,
+  ShamapOpenRow,
+  ShamapSide,
   buildShamapState,
   canHandleShamap,
-  deletedEventRows,
-  diffShamapState,
+  openRowFromDoc,
   parseSetHandled,
+  planShamapRows,
   stateFromTracking,
 } from './shamap_changes';
 import {
@@ -2837,30 +2838,12 @@ function shamapActor(actor: ActorContext): {byId: string; byName: string} {
   };
 }
 
-function shamapRowDoc(
-  row: ShamapDiffRow,
-  event: Record<string, unknown>,
-  eventId: string,
-  memberName: string,
-  actor: ActorContext,
-): Record<string, unknown> {
+function shamapSideFields(side: ShamapSide, prefix: 'prev' | ''): Record<string, unknown> {
+  const key = (name: string) => prefix === '' ? name : `prev${name[0].toUpperCase()}${name.slice(1)}`;
   return {
-    eventId,
-    eventName: typeof event['name'] === 'string' ? event['name'] : '',
-    categoryId: typeof event['categoryId'] === 'string' ? event['categoryId'] : null,
-    memberId: row.memberId,
-    memberName,
-    kind: row.kind,
-    days: row.days,
-    prevDays: row.prevDays,
-    location: row.location,
-    prevLocation: row.prevLocation,
-    at: FieldValue.serverTimestamp(),
-    ...shamapActor(actor),
-    handled: false,
-    handledAt: null,
-    handledById: null,
-    handledByName: null,
+    [key('assigned')]: side.assigned,
+    [key('days')]: side.days,
+    [key('location')]: side.location,
   };
 }
 
@@ -2868,9 +2851,12 @@ function shamapRowDoc(
  * Brings the שמ"פ feed of one event up to date, in a transaction: switch off
  * = the baseline goes inactive; switch on with no active baseline = the live
  * state becomes the baseline (no rows: only changes from now on); otherwise
- * one row per change since the baseline for a non-permanent member, and the
- * live state becomes the baseline. [deleting] = the event is about to be
- * deleted: catch up, then an `eventDeleted` row per member, baseline closed.
+ * every tracked member the change touched gets their ONE open row moved to
+ * where they stand now (opened if none, deleted when the net change is
+ * nothing; see planShamapRows), and the live state becomes the baseline.
+ * Tracked = not permanent and not "שיבוץ מרובה" (Omer, msg 8487).
+ * [deleting] = the event is about to be deleted: catch up, rows say
+ * "האירוע נמחק", baseline closed.
  */
 async function recordShamapChangesForEvent(
   collections: Collections,
@@ -2895,49 +2881,91 @@ async function recordShamapChangesForEvent(
     const assignments = await transaction.get(
       db.collection(collections.assignments).where('eventId', '==', eventId));
     const live = buildShamapState(event, assignments.docs.map((doc) => doc.data()));
+    // The whole baseline is rewritten (never merged): a merge would keep a
+    // removed member inside the stored members map.
+    const baseline = (isActive: boolean, since: unknown, sinceById: unknown) => ({
+      active: isActive,
+      since: since ?? FieldValue.serverTimestamp(),
+      sinceById: sinceById ?? actor.memberId,
+      location: live.location,
+      members: live.members,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
     if (!active) {
       if (deleting) return;
-      transaction.set(trackingRef, {
-        active: true,
-        since: FieldValue.serverTimestamp(),
-        sinceById: actor.memberId,
-        location: live.location,
-        members: live.members,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      transaction.set(trackingRef, baseline(true, null, null));
       return;
     }
     const prev = stateFromTracking(tracking);
     const memberIds = Array.from(new Set([...Object.keys(prev.members), ...Object.keys(live.members)]));
-    const memberSnaps = memberIds.length === 0
-      ? []
-      : await transaction.getAll(...memberIds.map((id) => db.collection(collections.teamMembers).doc(id)));
+    const [memberSnaps, openSnap] = await Promise.all([
+      memberIds.length === 0
+        ? Promise.resolve([])
+        : transaction.getAll(...memberIds.map((id) => db.collection(collections.teamMembers).doc(id))),
+      transaction.get(db.collection(collections.shamapChanges)
+        .where('eventId', '==', eventId)
+        .where('handled', '==', false)),
+    ]);
     const members = new Map(memberSnaps.map((snap) => [snap.id, snap.exists ? (snap.data() ?? {}) : null]));
     // A member who no longer exists has no permanence to check: their
     // removal still has to reach the home unit.
-    const isNonPermanent = (id: string) => members.get(id)?.['isPermanent'] !== true;
-    const rows = [
-      ...diffShamapState(prev, live, isNonPermanent),
-      ...(deleting ? deletedEventRows(live, isNonPermanent) : []),
-    ];
-    for (const row of rows) {
-      const member = members.get(row.memberId);
-      const name = typeof member?.['name'] === 'string' ? (member['name'] as string) : '';
-      transaction.create(
-        db.collection(collections.shamapChanges).doc(),
-        shamapRowDoc(row, event, eventId, name, actor),
-      );
+    const isTracked = (id: string) => members.get(id)?.['isPermanent'] !== true &&
+      members.get(id)?.['allowMultipleAssignments'] !== true;
+    // The newest open row per member (two can exist only after an undone tick).
+    const openRows = new Map<string, ShamapOpenRow>();
+    const openAt = new Map<string, number>();
+    for (const doc of openSnap.docs) {
+      const data = doc.data();
+      const memberId = typeof data['memberId'] === 'string' ? data['memberId'] : '';
+      const at = data['at'] instanceof Timestamp ? data['at'].toMillis() : 0;
+      if (memberId.length === 0 || (openAt.get(memberId) ?? -1) > at) continue;
+      openRows.set(memberId, openRowFromDoc(doc.id, data));
+      openAt.set(memberId, at);
     }
-    if (rows.length === 0 && !deleting && prev.location === live.location &&
+    const plans = planShamapRows({prev, live, deleting, isTracked, openRows});
+    const by = shamapActor(actor);
+    const eventFields = {
+      eventName: typeof event['name'] === 'string' ? event['name'] : '',
+      categoryId: typeof event['categoryId'] === 'string' ? event['categoryId'] : null,
+    };
+    for (const p of plans) {
+      const ref = p.op === 'create'
+        ? db.collection(collections.shamapChanges).doc()
+        : db.collection(collections.shamapChanges).doc(p.id);
+      if (p.op === 'delete') {
+        transaction.delete(ref);
+        continue;
+      }
+      const member = members.get(p.memberId);
+      const common = {
+        ...eventFields,
+        memberName: typeof member?.['name'] === 'string' ? (member['name'] as string) : '',
+        ...shamapSideFields(p.now, ''),
+        eventDeleted: p.eventDeleted,
+        at: FieldValue.serverTimestamp(),
+        ...by,
+      };
+      if (p.op === 'update') {
+        transaction.update(ref, common);
+      } else {
+        transaction.create(ref, {
+          eventId,
+          memberId: p.memberId,
+          ...shamapSideFields(p.prev, 'prev'),
+          ...common,
+          openedAt: FieldValue.serverTimestamp(),
+          handled: false,
+          handledAt: null,
+          handledById: null,
+          handledByName: null,
+        });
+      }
+    }
+    if (plans.length === 0 && !deleting && prev.location === live.location &&
         JSON.stringify(prev.members) === JSON.stringify(live.members)) {
       return;
     }
-    transaction.set(trackingRef, {
-      active: !deleting,
-      location: live.location,
-      members: live.members,
-      updatedAt: FieldValue.serverTimestamp(),
-    }, {merge: true});
+    transaction.set(trackingRef, baseline(!deleting, tracking?.['since'], tracking?.['sinceById']));
   });
 }
 

@@ -169,3 +169,93 @@ export function parseSetHandled(payload: Record<string, unknown>): {changeId: st
   if (typeof handled !== 'boolean') throw new TaskError(400, 'Missing or invalid handled');
   return {changeId, handled};
 }
+
+// ---- one row per member, the net change only (Omer, msgs 8487 / 8491) ----
+//
+// A member has at most one OPEN (unhandled) row per event. It holds where the
+// member stood when it opened (`prev*`: the state at the last tick, or before
+// the first change) and where they stand now; a further change only moves
+// "now". The handler needs the bottom line, not the steps: a row whose net
+// change is nothing (hours added and removed, assigned and removed again) is
+// deleted. A handled row is never touched: the next change opens a new row
+// from the state at that moment.
+
+/** Where a member stands in an event. */
+export type ShamapSide = {assigned: boolean; days: ShamapMemberDays | null; location: string};
+
+/** The open row of a member, as read from `shamapChanges`. */
+export type ShamapOpenRow = {id: string; prev: ShamapSide};
+
+export type ShamapRowPlan =
+  | {op: 'create'; memberId: string; prev: ShamapSide; now: ShamapSide; eventDeleted: boolean}
+  | {op: 'update'; id: string; memberId: string; now: ShamapSide; eventDeleted: boolean}
+  | {op: 'delete'; id: string; memberId: string};
+
+export function memberSide(state: ShamapState, memberId: string): ShamapSide {
+  const days = state.members[memberId] ?? null;
+  return {assigned: days != null, days, location: state.location};
+}
+
+/** Whether a row from [prev] to [now] leaves nothing to pass on. */
+export function isNetZero(prev: ShamapSide, now: ShamapSide, eventDeleted: boolean): boolean {
+  if (eventDeleted) return !prev.assigned;
+  if (prev.assigned !== now.assigned) return false;
+  if (!now.assigned) return true;
+  return prev.days != null && now.days != null && sameDays(prev.days, now.days) &&
+    prev.location === now.location;
+}
+
+/**
+ * What to write for an event after a change from [prev] to [live]
+ * ([deleting]: the event is about to be deleted): for every tracked member
+ * the change touched, move their open row to the new state (or open one),
+ * and delete a row that nets to nothing. [openRows] by member id.
+ */
+export function planShamapRows(args: {
+  prev: ShamapState;
+  live: ShamapState;
+  deleting: boolean;
+  isTracked: (memberId: string) => boolean;
+  openRows: Map<string, ShamapOpenRow>;
+}): ShamapRowPlan[] {
+  const {prev, live, deleting, isTracked, openRows} = args;
+  const touched = new Set([
+    ...diffShamapState(prev, live, isTracked).map((row) => row.memberId),
+    ...(deleting ? deletedEventRows(live, isTracked).map((row) => row.memberId) : []),
+  ]);
+  const plans: ShamapRowPlan[] = [];
+  for (const memberId of Array.from(touched).sort()) {
+    const open = openRows.get(memberId);
+    const now: ShamapSide = deleting
+      ? {assigned: false, days: null, location: live.location}
+      : memberSide(live, memberId);
+    const from = open?.prev ?? memberSide(prev, memberId);
+    if (isNetZero(from, now, deleting)) {
+      if (open != null) plans.push({op: 'delete', id: open.id, memberId});
+    } else if (open != null) {
+      plans.push({op: 'update', id: open.id, memberId, now, eventDeleted: deleting});
+    } else {
+      plans.push({op: 'create', memberId, prev: from, now, eventDeleted: deleting});
+    }
+  }
+  return plans;
+}
+
+function daysFrom(raw: unknown): ShamapMemberDays | null {
+  const entry = raw as Record<string, unknown> | null;
+  return entry != null && typeof entry['from'] === 'string' && typeof entry['to'] === 'string'
+    ? {from: entry['from'] as string, to: entry['to'] as string}
+    : null;
+}
+
+/** A stored row's starting point, read defensively. */
+export function openRowFromDoc(id: string, data: Record<string, unknown>): ShamapOpenRow {
+  return {
+    id,
+    prev: {
+      assigned: data['prevAssigned'] === true,
+      days: daysFrom(data['prevDays']),
+      location: typeof data['prevLocation'] === 'string' ? (data['prevLocation'] as string) : '',
+    },
+  };
+}
