@@ -396,7 +396,7 @@ class _EventHeader extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             [
-              'תאריך: ${attendanceEventDays(current)}',
+              'תאריך: ${shamapLtr(attendanceEventDays(current))}',
               if (location.isNotEmpty) 'מיקום: $location',
             ].join(' · '),
             style: detail,

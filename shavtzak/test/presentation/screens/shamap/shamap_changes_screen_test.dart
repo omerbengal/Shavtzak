@@ -101,11 +101,11 @@ void main() {
     expect(find.text('ערב הוקרה'), findsOneWidget);
     // The event's details sit in the header, under its name (msg 8487).
     expect(
-        find.text('תאריך: 10.12–12.12 · מיקום: היכל התרבות'), findsOneWidget);
+        find.text('תאריך: ⁦10.12–12.12⁩ · מיקום: היכל התרבות'), findsOneWidget);
     expect(find.text('התייצבות: 17:00 | התכנסות: 19:00'), findsOneWidget);
     expect(find.text('2 שינויים פתוחים'), findsOneWidget);
     // label: before ← after, each value whole (msgs 8497 / 8502).
-    expect(find.text('משובץ/ת 10.12–12.12'), findsWidgets);
+    expect(find.text('משובץ/ת ⁦10.12–12.12⁩'), findsWidgets);
     expect(find.text('לא משובץ/ת'), findsWidgets);
 
     await tester.tap(find.text('אבי כהן'));

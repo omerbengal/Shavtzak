@@ -23,10 +23,15 @@ String _shortDay(String day) {
   return '${int.parse(match[3]!)}.${int.parse(match[2]!)}';
 }
 
-/// One day, or `from–to`, as the event header writes them.
+/// [text] as a left-to-right island inside Hebrew text (U+2066 … U+2069),
+/// so a range reads "1.12–2.12", earlier day on the left (Omer, msg 8515);
+/// without it the RTL layout shows "2.12–1.12".
+String shamapLtr(String text) => '⁦$text⁩';
+
+/// One day, or `from–to` kept left to right, as the event header writes them.
 String shortShamapDays(ShamapDays days) => days.from == days.to
     ? _shortDay(days.from)
-    : '${_shortDay(days.from)}–${_shortDay(days.to)}';
+    : shamapLtr('${_shortDay(days.from)}–${_shortDay(days.to)}');
 
 String _assignedFor(ShamapDays? days) =>
     days == null ? 'משובץ/ת' : 'משובץ/ת ${shortShamapDays(days)}';
