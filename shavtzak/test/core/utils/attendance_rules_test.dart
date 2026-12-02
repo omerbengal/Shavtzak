@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/core/constants/role_types.dart';
 import 'package:shavtzak/core/utils/attendance_rules.dart';
 import 'package:shavtzak/domain/entities/assignment.dart';
+import 'package:shavtzak/domain/entities/category.dart';
 import 'package:shavtzak/domain/entities/event_attendance.dart';
 
 import '../../support/task_fixtures.dart';
@@ -120,5 +121,43 @@ void main() {
     expect(counts['e1'], const AttendanceCount(arrived: 1, total: 2));
     expect(counts['e2'], const AttendanceCount(arrived: 0, total: 1));
     expect(counts['e3'], isNull);
+  });
+
+  group('the events list: categories and search', () {
+    Category cat(String id, String name, int order) => Category(
+          id: id,
+          name: name,
+          sortOrder: order,
+          createdAt: DateTime(2026, 1, 1),
+          updatedAt: DateTime(2026, 1, 1),
+        );
+    final shows = cat('c1', 'מופעים', 2);
+    final tours = cat('c2', 'סיורים', 1);
+
+    test('events sit under their category, in the categories order, the rest last', () {
+      final a = buildEvent(id: 'a', categoryId: 'c1');
+      final b = buildEvent(id: 'b', categoryId: 'c2');
+      final c = buildEvent(id: 'c', categoryId: null);
+      final d = buildEvent(id: 'd', categoryId: 'gone');
+      final groups = groupAttendanceEvents([a, b, c, d], [shows, tours]);
+      expect(groups.map((g) => g.title), ['סיורים', 'מופעים', 'אירועים ללא קטגוריה']);
+      expect(groups.last.events.map((e) => e.id), ['c', 'd']);
+    });
+
+    test('a category with no event today has no section', () {
+      final groups = groupAttendanceEvents([buildEvent(id: 'a', categoryId: 'c1')], [shows, tours]);
+      expect(groups.map((g) => g.title), ['מופעים']);
+    });
+
+    test('search matches the name, the category or the location', () {
+      final event = buildEvent(name: 'ערב הוקרה');
+      bool hit(String q) => attendanceEventMatches(event,
+          query: q, categoryName: 'מופעים', location: 'היכל התרבות, חיפה');
+      expect(hit(''), isTrue);
+      expect(hit('הוקרה'), isTrue);
+      expect(hit('מופע'), isTrue);
+      expect(hit('חיפה'), isTrue);
+      expect(hit('אילת'), isFalse);
+    });
   });
 }

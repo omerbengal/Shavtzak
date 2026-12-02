@@ -4,6 +4,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../domain/entities/assignment.dart';
+import '../../domain/entities/category.dart';
 import '../../domain/entities/event.dart';
 import '../../domain/entities/event_attendance.dart';
 import '../../domain/entities/team_member.dart';
@@ -158,3 +159,50 @@ List<AttendanceRow> filterAttendanceRows(
         .where((row) => !onlyMissing || !row.arrived)
         .where((row) => nameMatchesSearch(row.name, query))
         .toList();
+
+/// Today's events under one category on the list (null = "אירועים ללא
+/// קטגוריה": no category, or one that is archived or gone).
+class AttendanceEventGroup extends Equatable {
+  final Category? category;
+  final List<Event> events;
+
+  const AttendanceEventGroup({required this.category, required this.events});
+
+  String get title => category?.name ?? 'אירועים ללא קטגוריה';
+
+  @override
+  List<Object?> get props => [category, events];
+}
+
+/// [events] (already in list order) under their [categories], in the
+/// categories' order; events without a known active category last.
+List<AttendanceEventGroup> groupAttendanceEvents(
+  List<Event> events,
+  List<Category> categories,
+) {
+  final sorted = List<Category>.from(categories)
+    ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+  final known = {for (final c in sorted) c.id};
+  final groups = <AttendanceEventGroup>[
+    for (final category in sorted)
+      AttendanceEventGroup(
+        category: category,
+        events: events.where((e) => e.categoryId == category.id).toList(),
+      ),
+  ]..removeWhere((group) => group.events.isEmpty);
+  final rest = events.where((e) => !known.contains(e.categoryId)).toList();
+  if (rest.isNotEmpty) groups.add(AttendanceEventGroup(category: null, events: rest));
+  return groups;
+}
+
+/// Whether [query] matches [event]'s name, its [categoryName] or its
+/// [location] (as shown, without coordinates). Empty matches everything.
+bool attendanceEventMatches(
+  Event event, {
+  required String query,
+  String? categoryName,
+  required String location,
+}) =>
+    nameMatchesSearch(event.name, query) ||
+    (categoryName != null && nameMatchesSearch(categoryName, query)) ||
+    (location.isNotEmpty && nameMatchesSearch(location, query));
