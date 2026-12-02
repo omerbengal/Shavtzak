@@ -17,6 +17,7 @@ import '../../core/constants/constraint_status.dart';
 import '../../core/constants/calendar_constants.dart';
 import '../../domain/entities/imported_stage.dart';
 import '../../domain/entities/stage_sync_plan.dart';
+import '../../domain/entities/event_attendance.dart';
 
 /// A request to raise an event's role quota to AT LEAST [count], applied
 /// atomically inside [DatabaseInterface.saveAssignmentsBatch]. Used to
@@ -599,6 +600,22 @@ abstract class DatabaseInterface {
   /// every write of [plan] in one go, all or nothing. Updated tasks keep
   /// their progress.
   Future<void> syncStages(String eventId, StageSyncPlan plan);
+
+  // ========== Event attendance ("נוכחות באירועים") ==========
+
+  /// The attendance documents of one event, live.
+  Stream<List<EventAttendance>> watchEventAttendance(String eventId);
+
+  /// Every attendance document, live (the managers screen's meters).
+  Stream<List<EventAttendance>> watchAllAttendance();
+
+  /// Mark ([arrived] true) or unmark that [memberId] arrived at [eventId]
+  /// (backend `attendance.set`).
+  Future<void> setAttendance({
+    required String eventId,
+    required String memberId,
+    required bool arrived,
+  });
 
   // ========== Team tasks ("משימות") ==========
 

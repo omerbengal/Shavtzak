@@ -585,7 +585,9 @@ class MyApp extends StatelessWidget {
                             curr.user.canAccessShamapExport !=
                                 prev.user.canAccessShamapExport ||
                             curr.user.canAccessConstraintsExamining !=
-                                prev.user.canAccessConstraintsExamining;
+                                prev.user.canAccessConstraintsExamining ||
+                            curr.user.canAccessAttendance !=
+                                prev.user.canAccessAttendance;
                       },
                       listener: (context, state) {
                         if (state is UserAuthenticated) {

@@ -1093,6 +1093,7 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
   bool _canAccessSummaryScreen = false;
   bool _canAccessShamapExport = false;
   bool _canAccessConstraintsExamining = false;
+  bool _canAccessAttendance = false;
   bool _canManageTasks = false;
   Map<String, bool> _roleCapabilities = {};
 
@@ -1131,6 +1132,7 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
       _canAccessShamapExport = widget.member!.canAccessShamapExport;
       _canAccessConstraintsExamining =
           widget.member!.canAccessConstraintsExamining;
+      _canAccessAttendance = widget.member!.canAccessAttendance;
       _canManageTasks = widget.member!.canManageTasks;
       _roleCapabilities = Map.from(widget.member!.roleCapabilities);
       _constraints = List.from(widget.member!.constraints);
@@ -1257,6 +1259,7 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
       canAccessSummaryScreen: _canAccessSummaryScreen,
       canAccessShamapExport: _canAccessShamapExport,
       canAccessConstraintsExamining: _canAccessConstraintsExamining,
+      canAccessAttendance: _canAccessAttendance,
       canManageTasks: _canManageTasks,
       constraints: finalConstraints,
       roleCapabilities: _roleCapabilities,
@@ -2228,6 +2231,24 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
                                           setState(() {
                                             _canAccessConstraintsExamining =
                                                 value;
+                                            _isDirty = true;
+                                          });
+                                        },
+                                      ),
+
+                                      // Event attendance access switch
+                                      SwitchListTile(
+                                        title: const Text('גישה למסך נוכחות'),
+                                        subtitle: const Text(
+                                          'מאפשר לחבר צוות לסמן מי הגיע לאירועים של היום',
+                                        ),
+                                        value: _canAccessAttendance,
+                                        onChanged: (value) {
+                                          Logger.action(
+                                              'toggle:canAccessAttendance',
+                                              {'on': value});
+                                          setState(() {
+                                            _canAccessAttendance = value;
                                             _isDirty = true;
                                           });
                                         },

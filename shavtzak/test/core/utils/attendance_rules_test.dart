@@ -1,0 +1,124 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shavtzak/core/constants/role_types.dart';
+import 'package:shavtzak/core/utils/attendance_rules.dart';
+import 'package:shavtzak/domain/entities/assignment.dart';
+import 'package:shavtzak/domain/entities/event_attendance.dart';
+
+import '../../support/task_fixtures.dart';
+
+Assignment _assign(
+  String memberId, {
+  String eventId = 'e1',
+  String role = 'medic',
+  String name = '',
+  String? start,
+  String? end,
+}) =>
+    Assignment(
+      id: '$eventId-$memberId-$role',
+      eventId: eventId,
+      teamMemberId: memberId,
+      roleType: role,
+      slotIndex: 0,
+      status: AssignmentStatus.confirmed,
+      notes: '',
+      customStartAt: start,
+      customEndAt: end,
+      createdAt: DateTime(2026, 12, 1),
+      updatedAt: DateTime(2026, 12, 1),
+      teamMember: buildMember(id: memberId, name: name.isEmpty ? memberId : name),
+    );
+
+EventAttendance _mark(String memberId, {bool arrived = true, String eventId = 'e1'}) =>
+    EventAttendance(eventId: eventId, memberId: memberId, arrived: arrived);
+
+void main() {
+  group('which events are open for marking', () {
+    final oneDay = buildEvent(id: 'a', name: 'א', startDate: DateTime(2026, 12, 2));
+    final twoDays = buildEvent(
+        id: 'b', name: 'ב', startDate: DateTime(2026, 12, 1), endDate: DateTime(2026, 12, 2));
+    final tomorrow = buildEvent(id: 'c', name: 'ג', startDate: DateTime(2026, 12, 3));
+    final yesterday = buildEvent(id: 'd', name: 'ד', startDate: DateTime(2026, 12, 1));
+    final onHold =
+        buildEvent(id: 'e', name: 'ה', startDate: DateTime(2026, 12, 2), isDeactivated: true);
+
+    test('from the very start of the day, not from the report time', () {
+      expect(isEventOnDay(oneDay, DateTime(2026, 12, 2, 0, 1)), isTrue);
+      expect(isEventOnDay(oneDay, DateTime(2026, 12, 2, 23, 59)), isTrue);
+      expect(isEventOnDay(oneDay, DateTime(2026, 12, 3, 0, 0)), isFalse);
+    });
+
+    test('a multi-day event on every one of its days', () {
+      expect(isEventOnDay(twoDays, DateTime(2026, 12, 1, 9)), isTrue);
+      expect(isEventOnDay(twoDays, DateTime(2026, 12, 2, 9)), isTrue);
+      expect(isEventOnDay(twoDays, DateTime(2026, 11, 30, 23)), isFalse);
+    });
+
+    test('today only: no past, no future, nothing on hold', () {
+      final shown = attendanceEvents(
+          [tomorrow, oneDay, yesterday, onHold, twoDays], DateTime(2026, 12, 2, 8));
+      expect(shown.map((e) => e.id), ['b', 'a']);
+    });
+
+    test('the meter shows once the first day has come', () {
+      expect(hasEventDayCome(tomorrow, DateTime(2026, 12, 2, 23)), isFalse);
+      expect(hasEventDayCome(tomorrow, DateTime(2026, 12, 3)), isTrue);
+      expect(hasEventDayCome(yesterday, DateTime(2026, 12, 2)), isTrue);
+    });
+  });
+
+  group('rows', () {
+    test('a member assigned twice is one row with both roles, counted once', () {
+      final rows = attendanceRows([
+        _assign('p1', role: 'medic', name: 'רון'),
+        _assign('p1', role: 'driver', name: 'רון'),
+        _assign('p2', name: 'אבי'),
+      ], [_mark('p1')]);
+      expect(rows.map((r) => r.memberId), ['p2', 'p1']); // by name
+      expect(rows.last.roleKeys, ['medic', 'driver']);
+      expect(rows.last.arrived, isTrue);
+      expect(countRows(rows), const AttendanceCount(arrived: 1, total: 2));
+    });
+
+    test('custom hours come from the assignment that has them', () {
+      final rows = attendanceRows([
+        _assign('p1', role: 'medic'),
+        _assign('p1', role: 'driver', start: '2026-12-02T14:00', end: '2026-12-02T20:00'),
+      ], const []);
+      expect(rows.single.customWindow, isNotNull);
+      expect(rows.single.customWindow!.start.hour, 14);
+    });
+
+    test('a member marked then removed from the event is neither row nor count', () {
+      final rows = attendanceRows([_assign('p2')], [_mark('p1'), _mark('p2', arrived: false)]);
+      expect(rows.map((r) => r.memberId), ['p2']);
+      expect(countRows(rows), const AttendanceCount(arrived: 0, total: 1));
+    });
+
+    test('search by name and "only who has not arrived"', () {
+      final rows = attendanceRows([
+        _assign('p1', name: 'רון לוי'),
+        _assign('p2', name: 'אבי כהן'),
+      ], [_mark('p1')]);
+      expect(filterAttendanceRows(rows, query: 'לוי').map((r) => r.memberId), ['p1']);
+      expect(filterAttendanceRows(rows, onlyMissing: true).map((r) => r.memberId), ['p2']);
+      expect(filterAttendanceRows(rows, query: 'לוי', onlyMissing: true), isEmpty);
+    });
+  });
+
+  test('per-event counts for the managers screen', () {
+    final counts = attendanceByEvent([
+      _assign('p1'),
+      _assign('p1', role: 'driver'),
+      _assign('p2'),
+      _assign('p3', eventId: 'e2'),
+    ], [
+      _mark('p1'),
+      _mark('p9'), // no longer assigned
+      _mark('p3', eventId: 'e2', arrived: false),
+    ]);
+    expect(counts['e1'], const AttendanceCount(arrived: 1, total: 2));
+    expect(counts['e2'], const AttendanceCount(arrived: 0, total: 1));
+    expect(counts['e3'], isNull);
+  });
+}

@@ -1,0 +1,160 @@
+// Pure rules of the event attendance screen ("נוכחות באירועים", 02/12/2026):
+// which events are open for marking today, one row per assigned member, the
+// "X מתוך Y" counts and the screen's filter.
+import 'package:equatable/equatable.dart';
+
+import '../../domain/entities/assignment.dart';
+import '../../domain/entities/event.dart';
+import '../../domain/entities/event_attendance.dart';
+import '../../domain/entities/team_member.dart';
+import 'event_stretch.dart';
+import 'search_utils.dart';
+
+DateTime _day(DateTime moment) => DateTime(moment.year, moment.month, moment.day);
+
+/// Whether [now]'s calendar day is one of [event]'s days, from the start of
+/// the day (not from the report time). An end before the start = one day.
+bool isEventOnDay(Event event, DateTime now) {
+  final today = _day(now);
+  final first = _day(event.startDate);
+  var last = _day(event.endDate);
+  if (last.isBefore(first)) last = first;
+  return !today.isBefore(first) && !today.isAfter(last);
+}
+
+/// Whether [event]'s first day has come (the managers screen's meter).
+bool hasEventDayCome(Event event, DateTime now) =>
+    !_day(now).isBefore(_day(event.startDate));
+
+/// The events open for marking at [now]: today is one of their days and they
+/// are not on hold. Earliest start first, then by name.
+List<Event> attendanceEvents(List<Event> events, DateTime now) => events
+    .where((event) => !event.isDeactivated && isEventOnDay(event, now))
+    .toList()
+  ..sort((a, b) {
+    final byStart = a.startDate.compareTo(b.startDate);
+    if (byStart != 0) return byStart;
+    final byTime = a.startTime.compareTo(b.startTime);
+    return byTime != 0 ? byTime : a.name.compareTo(b.name);
+  });
+
+/// "X מתוך Y": [arrived] of the [total] distinct assigned members.
+class AttendanceCount extends Equatable {
+  final int arrived;
+  final int total;
+
+  const AttendanceCount({required this.arrived, required this.total});
+
+  static const zero = AttendanceCount(arrived: 0, total: 0);
+
+  /// 0..1; an event with nobody assigned reads 0.
+  double get fraction => total == 0 ? 0 : arrived / total;
+
+  @override
+  List<Object?> get props => [arrived, total];
+}
+
+/// One assigned member on the attendance screen: a member assigned twice
+/// (שיבוץ מרובה) is one row, with every role they hold.
+class AttendanceRow extends Equatable {
+  final String memberId;
+  final TeamMember? member;
+  final List<String> roleKeys;
+
+  /// The member's own hours in the event, when set on any of their
+  /// assignments (one set per member per event, see `assignment_hours.ts`).
+  final WallInterval? customWindow;
+
+  final EventAttendance? attendance;
+
+  const AttendanceRow({
+    required this.memberId,
+    required this.member,
+    required this.roleKeys,
+    this.customWindow,
+    this.attendance,
+  });
+
+  String get name => member?.name ?? '';
+  bool get arrived => attendance?.arrived == true;
+
+  @override
+  List<Object?> get props => [memberId, member, roleKeys, customWindow, attendance];
+}
+
+/// One row per member assigned in [assignments] (one event's), joined with
+/// that event's [attendance], by name. Attendance of a member no longer
+/// assigned is left out.
+List<AttendanceRow> attendanceRows(
+  List<Assignment> assignments,
+  List<EventAttendance> attendance,
+) {
+  final byMember = {for (final a in attendance) a.memberId: a};
+  final order = <String>[];
+  final roles = <String, List<String>>{};
+  final members = <String, TeamMember?>{};
+  final windows = <String, WallInterval?>{};
+  for (final assignment in assignments) {
+    final id = assignment.teamMemberId;
+    if (!roles.containsKey(id)) {
+      order.add(id);
+      roles[id] = [];
+    }
+    if (!roles[id]!.contains(assignment.roleType)) roles[id]!.add(assignment.roleType);
+    members[id] ??= assignment.teamMember;
+    windows[id] ??= assignment.customWindow;
+  }
+  final rows = [
+    for (final id in order)
+      AttendanceRow(
+        memberId: id,
+        member: members[id],
+        roleKeys: List.unmodifiable(roles[id]!),
+        customWindow: windows[id],
+        attendance: byMember[id],
+      ),
+  ];
+  rows.sort((a, b) => a.name.compareTo(b.name));
+  return rows;
+}
+
+/// The counts of [rows].
+AttendanceCount countRows(List<AttendanceRow> rows) => AttendanceCount(
+      arrived: rows.where((row) => row.arrived).length,
+      total: rows.length,
+    );
+
+/// "X מתוך Y" per event id, from every assignment and every attendance
+/// document: Y = distinct members assigned, X = those of them marked arrived.
+Map<String, AttendanceCount> attendanceByEvent(
+  List<Assignment> assignments,
+  List<EventAttendance> attendance,
+) {
+  final assigned = <String, Set<String>>{};
+  for (final assignment in assignments) {
+    assigned.putIfAbsent(assignment.eventId, () => {}).add(assignment.teamMemberId);
+  }
+  final arrived = <String, Set<String>>{};
+  for (final mark in attendance) {
+    if (mark.arrived) arrived.putIfAbsent(mark.eventId, () => {}).add(mark.memberId);
+  }
+  return {
+    for (final entry in assigned.entries)
+      entry.key: AttendanceCount(
+        arrived: entry.value.intersection(arrived[entry.key] ?? const {}).length,
+        total: entry.value.length,
+      ),
+  };
+}
+
+/// The rows the screen shows: matching [query] by name, and only those not
+/// yet arrived when [onlyMissing].
+List<AttendanceRow> filterAttendanceRows(
+  List<AttendanceRow> rows, {
+  String query = '',
+  bool onlyMissing = false,
+}) =>
+    rows
+        .where((row) => !onlyMissing || !row.arrived)
+        .where((row) => nameMatchesSearch(row.name, query))
+        .toList();

@@ -168,6 +168,7 @@ class UserSelectionBloc extends Bloc<UserSelectionEvent, UserSelectionState> {
         next.canAccessShamapExport != current.canAccessShamapExport ||
         next.canAccessConstraintsExamining !=
             current.canAccessConstraintsExamining ||
+        next.canAccessAttendance != current.canAccessAttendance ||
         next.canManageTasks != current.canManageTasks ||
         next.isPermanent != current.isPermanent ||
         next.isActive != current.isActive ||

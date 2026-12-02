@@ -45,6 +45,8 @@ import '../models/stage_sync_model.dart';
 import '../models/team_task_model.dart';
 import '../../domain/entities/task_topic.dart';
 import '../../domain/entities/team_task.dart';
+import '../../domain/entities/event_attendance.dart';
+import '../models/event_attendance_model.dart';
 
 /// Firestore implementation of DatabaseInterface
 class FirestoreDatabase implements DatabaseInterface {
@@ -82,6 +84,9 @@ class FirestoreDatabase implements DatabaseInterface {
   String get _stagesCollection {
     return '${EnvironmentService.instance.collectionPrefix}stages';
   }
+
+  String get _eventAttendanceCollection =>
+      '${EnvironmentService.instance.collectionPrefix}eventAttendance';
 
   String get _teamTasksCollection {
     return '${EnvironmentService.instance.collectionPrefix}teamTasks';
@@ -2649,6 +2654,32 @@ class FirestoreDatabase implements DatabaseInterface {
 
   List<TeamTask> _teamTasksFrom(QuerySnapshot<Map<String, dynamic>> snapshot) =>
       snapshot.docs.map((doc) => TeamTaskModel.fromMap(doc.id, doc.data())).toList();
+
+  @override
+  Stream<List<EventAttendance>> watchEventAttendance(String eventId) => _firestore
+      .collection(_eventAttendanceCollection)
+      .where('eventId', isEqualTo: eventId)
+      .snapshots()
+      .map(EventAttendanceModel.fromSnapshot);
+
+  @override
+  Stream<List<EventAttendance>> watchAllAttendance() => _firestore
+      .collection(_eventAttendanceCollection)
+      .snapshots()
+      .map(EventAttendanceModel.fromSnapshot);
+
+  @override
+  Future<void> setAttendance({
+    required String eventId,
+    required String memberId,
+    required bool arrived,
+  }) async {
+    await _invokeMutation('attendance.set', payload: {
+      'eventId': eventId,
+      'memberId': memberId,
+      'arrived': arrived,
+    });
+  }
 
   @override
   Stream<List<TeamTask>> watchAllTeamTasks() =>

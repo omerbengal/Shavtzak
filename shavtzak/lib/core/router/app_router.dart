@@ -168,7 +168,8 @@ class AppRouter {
     if (user.isAdmin) return '/admin';
     if (user.canAccessSummaryScreen ||
         user.canAccessShamapExport ||
-        user.canAccessConstraintsExamining) {
+        user.canAccessConstraintsExamining ||
+        user.canAccessAttendance) {
       return '/choice';
     }
     return '/user/assignments';
@@ -320,7 +321,7 @@ class AppRouter {
           String currentSignature;
           if (state is UserAuthenticated) {
             currentSignature =
-                'auth:${state.user.id}:${state.isAdmin}:${state.user.canAccessSummaryScreen}:${state.user.canAccessShamapExport}:${state.user.canAccessConstraintsExamining}';
+                'auth:${state.user.id}:${state.isAdmin}:${state.user.canAccessSummaryScreen}:${state.user.canAccessShamapExport}:${state.user.canAccessConstraintsExamining}:${state.user.canAccessAttendance}';
           } else if (state is UserSignedOut) {
             currentSignature = 'signed_out';
           } else {
@@ -359,7 +360,8 @@ class AppRouter {
                 home = '$envPrefix/admin';
               } else if (state.user.canAccessSummaryScreen ||
                   state.user.canAccessShamapExport ||
-                  state.user.canAccessConstraintsExamining) {
+                  state.user.canAccessConstraintsExamining ||
+                  state.user.canAccessAttendance) {
                 home = '$envPrefix/choice';
               } else {
                 home = '$envPrefix/user/assignments';
@@ -441,7 +443,8 @@ class AppRouter {
                 return postAuthDestination('$envPrefix/admin');
               } else if (currentState.user.canAccessSummaryScreen ||
                   currentState.user.canAccessShamapExport ||
-                  currentState.user.canAccessConstraintsExamining) {
+                  currentState.user.canAccessConstraintsExamining ||
+                  currentState.user.canAccessAttendance) {
                 return postAuthDestination('$envPrefix/choice');
               } else {
                 return postAuthDestination('$envPrefix/user/assignments');
@@ -490,7 +493,8 @@ class AppRouter {
             if (strippedRoute.startsWith('/whoami')) {
               if (currentState.user.canAccessSummaryScreen ||
                   currentState.user.canAccessShamapExport ||
-                  currentState.user.canAccessConstraintsExamining) {
+                  currentState.user.canAccessConstraintsExamining ||
+                  currentState.user.canAccessAttendance) {
                 return postAuthDestination('$envPrefix/choice');
               }
               return postAuthDestination('$envPrefix/user/assignments');
@@ -511,7 +515,8 @@ class AppRouter {
               final canAccessChoice =
                   currentState.user.canAccessSummaryScreen ||
                       currentState.user.canAccessShamapExport ||
-                      currentState.user.canAccessConstraintsExamining;
+                      currentState.user.canAccessConstraintsExamining ||
+                      currentState.user.canAccessAttendance;
               if (!canAccessChoice) {
                 return '$envPrefix/user/assignments';
               }
