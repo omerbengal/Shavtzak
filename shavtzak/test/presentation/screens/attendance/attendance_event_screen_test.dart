@@ -1,0 +1,155 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shavtzak/core/constants/role_types.dart';
+import 'package:shavtzak/data/data_sources/database_interface.dart';
+import 'package:shavtzak/data/repositories/assignment_repository.dart';
+import 'package:shavtzak/data/repositories/event_repository.dart';
+import 'package:shavtzak/domain/entities/assignment.dart';
+import 'package:shavtzak/domain/entities/event.dart';
+import 'package:shavtzak/domain/entities/event_attendance.dart';
+import 'package:shavtzak/presentation/bloc/role/role_bloc.dart';
+import 'package:shavtzak/presentation/bloc/role/role_event.dart';
+import 'package:shavtzak/presentation/bloc/role/role_state.dart';
+import 'package:shavtzak/presentation/screens/attendance/attendance_event_screen.dart';
+
+import '../../../support/task_fixtures.dart';
+
+class _MockRoleBloc extends MockBloc<RoleEvent, RoleState> implements RoleBloc {}
+
+class _FakeDb extends Fake implements DatabaseInterface {
+  final event = buildEvent(id: 'e1', name: 'ערב הוקרה', startDate: DateTime(2026, 12, 2));
+  final attendance = StreamController<List<EventAttendance>>.broadcast();
+  final sets = <(String, bool)>[];
+  List<EventAttendance> current = const [];
+
+  Assignment _assign(String memberId, String name, {String role = 'medic', bool permanent = false}) =>
+      Assignment(
+        id: 'a-$memberId-$role',
+        eventId: 'e1',
+        teamMemberId: memberId,
+        roleType: role,
+        slotIndex: 0,
+        status: AssignmentStatus.confirmed,
+        notes: '',
+        createdAt: DateTime(2026, 12, 1),
+        updatedAt: DateTime(2026, 12, 1),
+        teamMember: buildMember(id: memberId, name: name, isPermanent: permanent),
+      );
+
+  @override
+  Stream<List<Event>> watchEvents() => Stream.value([event]);
+
+  @override
+  Stream<List<Assignment>> watchAssignmentsByEvent(String eventId) => Stream.value([
+        _assign('p1', 'רון לוי', permanent: true),
+        _assign('p1', 'רון לוי', role: 'driver', permanent: true),
+        _assign('p2', 'אבי כהן'),
+      ]);
+
+  @override
+  Stream<List<EventAttendance>> watchEventAttendance(String eventId) async* {
+    yield current;
+    yield* attendance.stream;
+  }
+
+  @override
+  Future<void> setAttendance({
+    required String eventId,
+    required String memberId,
+    required bool arrived,
+  }) async {
+    sets.add((memberId, arrived));
+  }
+}
+
+void main() {
+  late _FakeDb db;
+  late _MockRoleBloc roles;
+
+  setUp(() {
+    db = _FakeDb();
+    roles = _MockRoleBloc();
+    whenListen(roles, const Stream<RoleState>.empty(), initialState: const RolesLoaded([]));
+  });
+
+  Widget app() => MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider(create: (_) => AssignmentRepository(db)),
+          RepositoryProvider(create: (_) => EventRepository(db)),
+        ],
+        child: BlocProvider<RoleBloc>.value(
+          value: roles,
+          child: const MaterialApp(home: AttendanceEventScreen(eventId: 'e1')),
+        ),
+      );
+
+  testWidgets('one row per member, the counter, and a mark goes out at once',
+      (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('ערב הוקרה'), findsOneWidget);
+    expect(find.text('0 מתוך 2 הגיעו'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNWidgets(2)); // רון is assigned twice
+    expect(find.byIcon(Icons.verified_user), findsOneWidget); // permanent shield
+
+    await tester.tap(find.text('אבי כהן'));
+    await tester.pump();
+    expect(db.sets, [('p2', true)]);
+    expect(find.text('1 מתוך 2 הגיעו'), findsOneWidget); // optimistic
+
+    db.attendance.add([
+      EventAttendance(
+        eventId: 'e1',
+        memberId: 'p2',
+        arrived: true,
+        markedAt: DateTime(2026, 12, 2, 15, 42),
+        markedByName: 'דנה',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('הגיע ב-15:42 · דנה'), findsOneWidget);
+  });
+
+  testWidgets('unmarking asks first; "לא" sends nothing', (tester) async {
+    db.current = [
+      EventAttendance(
+        eventId: 'e1',
+        memberId: 'p2',
+        arrived: true,
+        markedAt: DateTime(2026, 12, 2, 9, 5),
+        markedByName: 'דנה',
+      ),
+    ];
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('1 מתוך 2 הגיעו'), findsOneWidget);
+
+    await tester.tap(find.text('אבי כהן'));
+    await tester.pumpAndSettle();
+    expect(find.text('לבטל את סימון ההגעה של אבי כהן?'), findsOneWidget);
+    await tester.tap(find.text('לא'));
+    await tester.pumpAndSettle();
+    expect(db.sets, isEmpty);
+
+    await tester.tap(find.text('אבי כהן'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('בטל סימון'));
+    await tester.pump();
+    expect(db.sets, [('p2', false)]);
+  });
+
+  testWidgets('"רק מי שעוד לא הגיע" hides who arrived', (tester) async {
+    db.current = [EventAttendance(eventId: 'e1', memberId: 'p2', arrived: true)];
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('רק מי שעוד לא הגיע (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('אבי כהן'), findsNothing);
+    expect(find.text('רון לוי'), findsOneWidget);
+  });
+}

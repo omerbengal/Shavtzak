@@ -1,0 +1,368 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:rxdart/rxdart.dart';
+
+import '../../../core/constants/role_types.dart';
+import '../../../core/debug/logger.dart';
+import '../../../core/services/environment_service.dart';
+import '../../../core/utils/attendance_rules.dart';
+import '../../../core/utils/custom_hours.dart';
+import '../../../data/repositories/assignment_repository.dart';
+import '../../../data/repositories/event_repository.dart';
+import '../../../domain/entities/assignment.dart';
+import '../../../domain/entities/event.dart';
+import '../../../domain/entities/event_attendance.dart';
+import '../../bloc/role/role_bloc.dart';
+import '../../bloc/role/role_event.dart';
+import '../../bloc/role/role_state.dart';
+import '../../widgets/app_text_field.dart';
+import '../team_task/widgets/team_task_style.dart' show PermanentMemberMark;
+import 'attendance_events_screen.dart';
+
+/// One event's attendance (02/12/2026): every assigned member once, with a
+/// checkbox. Marking is at once; unmarking asks first. Live for everyone
+/// marking at the same time.
+class AttendanceEventScreen extends StatefulWidget {
+  const AttendanceEventScreen({super.key, required this.eventId});
+
+  final String eventId;
+
+  @override
+  State<AttendanceEventScreen> createState() => _AttendanceEventScreenState();
+}
+
+class _Data {
+  final List<Assignment> assignments;
+  final List<EventAttendance> attendance;
+  const _Data(this.assignments, this.attendance);
+}
+
+class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
+  bool _onlyMissing = false;
+
+  /// Ticks sent and not yet back from the stream: member id → the state
+  /// shown meanwhile.
+  final Map<String, bool> _pending = {};
+
+  late final Stream<_Data> _data;
+  late final Stream<List<Event>> _events;
+
+  @override
+  void initState() {
+    super.initState();
+    final repository = context.read<AssignmentRepository>();
+    _data = Rx.combineLatest2(
+      repository.watchAssignmentsByEvent(widget.eventId),
+      repository.watchEventAttendance(widget.eventId),
+      (List<Assignment> a, List<EventAttendance> b) => _Data(a, b),
+    ).shareReplay(maxSize: 1);
+    _events = context.read<EventRepository>().watchEvents();
+    final roles = context.read<RoleBloc>();
+    if (roles.state is RoleInitial) roles.add(const LoadRoles());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  String _roleName(String key) {
+    final state = context.read<RoleBloc>().state;
+    if (state is RolesLoaded) {
+      final role = state.getRoleByKey(key);
+      if (role != null) return role.hebrewName;
+    }
+    try {
+      return RoleTypeExtension.fromString(key).hebrewName;
+    } catch (_) {
+      return key;
+    }
+  }
+
+  Future<void> _toggle(AttendanceRow row, bool shownArrived) async {
+    final next = !shownArrived;
+    if (!next) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('ביטול סימון הגעה'),
+            content: Text('לבטל את סימון ההגעה של ${row.name}?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('לא'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('בטל סימון'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    Logger.action('toggle:attendance',
+        {'eventId': widget.eventId, 'memberId': row.memberId, 'arrived': next});
+    setState(() => _pending[row.memberId] = next);
+    try {
+      await context.read<AssignmentRepository>().setAttendance(
+            eventId: widget.eventId,
+            memberId: row.memberId,
+            arrived: next,
+          );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _pending.remove(row.memberId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('הסימון של ${row.name} לא נשמר, נסו שוב')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prefix = EnvironmentService.instance.routePrefix;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: StreamBuilder<List<Event>>(
+        stream: _events,
+        builder: (context, eventsSnapshot) {
+          final event = eventsSnapshot.data
+              ?.where((e) => e.id == widget.eventId)
+              .firstOrNull;
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(event?.name ?? 'נוכחות'),
+              centerTitle: true,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'לרשימת האירועים',
+                onPressed: () => context.go('$prefix/attendance'),
+              ),
+              actions: const [AttendanceHomeButton()],
+            ),
+            body: StreamBuilder<_Data>(
+              stream: _data,
+              builder: (context, snapshot) {
+                if (!snapshot.hasData || !eventsSnapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (event == null) {
+                  return const Center(child: Text('האירוע לא נמצא'));
+                }
+                return BlocBuilder<RoleBloc, RoleState>(
+                  builder: (context, _) =>
+                      _buildBody(event, snapshot.data!),
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildBody(Event event, _Data data) {
+    final rows = attendanceRows(data.assignments, data.attendance);
+    // A tick the stream has brought back is no longer pending.
+    _pending.removeWhere((id, value) =>
+        rows.any((row) => row.memberId == id && row.arrived == value));
+    bool shown(AttendanceRow row) => _pending[row.memberId] ?? row.arrived;
+    final count = AttendanceCount(
+      arrived: rows.where(shown).length,
+      total: rows.length,
+    );
+    final visible = rows
+        .where((row) => !_onlyMissing || !shown(row))
+        .where((row) => filterAttendanceRows([row], query: _query).isNotEmpty)
+        .toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: AttendanceMeter(
+            key: const Key('attendance-counter'),
+            count: count,
+            label: 'הגיעו',
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: AppTextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'חיפוש לפי שם',
+              prefixIcon: const Icon(Icons.search),
+              isDense: true,
+              border: const OutlineInputBorder(),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.clear),
+                      tooltip: 'נקה חיפוש',
+                      onPressed: () {
+                        Logger.action('tap:clearAttendanceSearch');
+                        setState(() {
+                          _searchController.clear();
+                          _query = '';
+                        });
+                      },
+                    ),
+            ),
+            onChanged: (value) => setState(() => _query = value),
+          ),
+        ),
+        SwitchListTile(
+          dense: true,
+          title: Text(
+              'רק מי שעוד לא הגיע (${count.total - count.arrived})'),
+          value: _onlyMissing,
+          onChanged: (value) {
+            Logger.action('toggle:attendanceOnlyMissing', {'on': value});
+            setState(() => _onlyMissing = value);
+          },
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: rows.isEmpty
+              ? const Center(child: Text('אין משובצים באירוע'))
+              : visible.isEmpty
+                  ? Center(
+                      child: Text(
+                        _onlyMissing && _query.isEmpty
+                            ? 'כולם הגיעו 🎉'
+                            : 'לא נמצאו אנשים בשם הזה',
+                        style: TextStyle(color: Colors.grey.shade700),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      itemCount: visible.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final row = visible[index];
+                        return _AttendanceTile(
+                          key: ValueKey('attendance-row-${row.memberId}'),
+                          row: row,
+                          event: event,
+                          arrived: shown(row),
+                          pending: _pending.containsKey(row.memberId),
+                          roles: row.roleKeys.map(_roleName).join(', '),
+                          onTap: () => _toggle(row, shown(row)),
+                        );
+                      },
+                    ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AttendanceTile extends StatelessWidget {
+  const _AttendanceTile({
+    super.key,
+    required this.row,
+    required this.event,
+    required this.arrived,
+    required this.pending,
+    required this.roles,
+    required this.onTap,
+  });
+
+  final AttendanceRow row;
+  final Event event;
+  final bool arrived;
+  final bool pending;
+  final String roles;
+  final VoidCallback onTap;
+
+  String _two(int v) => v.toString().padLeft(2, '0');
+
+  bool get _multiDay =>
+      DateTime(event.endDate.year, event.endDate.month, event.endDate.day)
+          .isAfter(DateTime(
+              event.startDate.year, event.startDate.month, event.startDate.day));
+
+  @override
+  Widget build(BuildContext context) {
+    final mark = row.attendance;
+    final window = row.customWindow;
+    final markedAt = mark?.markedAt;
+    return Material(
+      color: arrived ? Colors.green.shade50 : null,
+      child: InkWell(
+        onTap: pending ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              Checkbox(
+                value: arrived,
+                onChanged: pending ? null : (_) => onTap(),
+                activeColor: Colors.green.shade700,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            row.name,
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        if (row.member?.isPermanent == true)
+                          const PermanentMemberMark(size: 16),
+                      ],
+                    ),
+                    if (roles.isNotEmpty)
+                      Text(roles,
+                          style: TextStyle(
+                              fontSize: 13, color: Colors.grey.shade700)),
+                    if (window != null)
+                      Text(
+                        'שעות מותאמות: ${formatCustomHoursByWeekday(window, event)}',
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.orange.shade800,
+                            fontWeight: FontWeight.w500),
+                      ),
+                    if (arrived && !pending && mark != null && mark.arrived && markedAt != null)
+                      Text(
+                        'הגיע ב-${_multiDay ? '${markedAt.day}.${markedAt.month} ' : ''}'
+                        '${_two(markedAt.hour)}:${_two(markedAt.minute)}'
+                        '${mark.markedByName.isEmpty ? '' : ' · ${mark.markedByName}'}',
+                        style: TextStyle(
+                            fontSize: 13, color: Colors.green.shade800),
+                      ),
+                  ],
+                ),
+              ),
+              if (pending)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

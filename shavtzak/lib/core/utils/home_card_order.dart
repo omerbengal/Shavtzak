@@ -9,6 +9,7 @@ abstract final class HomeCardIds {
   static const summary = 'summary';
   static const shamapExport = 'shamapExport';
   static const constraintsExamining = 'constraintsExamining';
+  static const attendance = 'attendance';
 }
 
 /// A window at least this wide lays the cards in two rows.

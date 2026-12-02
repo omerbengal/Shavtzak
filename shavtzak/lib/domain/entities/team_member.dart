@@ -327,6 +327,9 @@ class TeamMember extends Equatable {
   final bool
       canAccessConstraintsExamining; // Whether team member can access constraints examining flow
 
+  /// "גישה למסך נוכחות": the event attendance screen (02/12/2026).
+  final bool canAccessAttendance;
+
   // Task management access field
   final bool
       canManageTasks; // Whether a non-admin can create, edit and delete tasks
@@ -366,6 +369,7 @@ class TeamMember extends Equatable {
     this.canAccessSummaryScreen = false,
     this.canAccessShamapExport = false,
     this.canAccessConstraintsExamining = false,
+    this.canAccessAttendance = false,
     this.canManageTasks = false,
     this.vehicleInfo,
     this.availableEventIds = const [],
@@ -556,6 +560,7 @@ class TeamMember extends Equatable {
     bool? canAccessSummaryScreen,
     bool? canAccessShamapExport,
     bool? canAccessConstraintsExamining,
+    bool? canAccessAttendance,
     bool? canManageTasks,
     VehicleInfo? vehicleInfo,
     bool clearVehicleInfo = false,
@@ -589,6 +594,7 @@ class TeamMember extends Equatable {
           canAccessShamapExport ?? this.canAccessShamapExport,
       canAccessConstraintsExamining:
           canAccessConstraintsExamining ?? this.canAccessConstraintsExamining,
+      canAccessAttendance: canAccessAttendance ?? this.canAccessAttendance,
       canManageTasks: canManageTasks ?? this.canManageTasks,
       vehicleInfo: clearVehicleInfo ? null : (vehicleInfo ?? this.vehicleInfo),
       availableEventIds: availableEventIds ?? this.availableEventIds,
@@ -619,6 +625,7 @@ class TeamMember extends Equatable {
         canAccessSummaryScreen,
         canAccessShamapExport,
         canAccessConstraintsExamining,
+        canAccessAttendance,
         canManageTasks,
         vehicleInfo,
         availableEventIds,

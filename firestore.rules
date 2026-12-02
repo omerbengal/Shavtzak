@@ -73,6 +73,18 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Event attendance ("נוכחות באירועים", 02/12/2026): read like the
+    // assignments; written only by the backend's attendance.set.
+    match /eventAttendance/{document=**} {
+      allow read: if isAuthorizedProdUser();
+      allow write: if false;
+    }
+
+    match /test_eventAttendance/{document=**} {
+      allow read: if isAuthorizedTestUser();
+      allow write: if false;
+    }
+
     match /assignmentLabels/{document=**} {
       allow read: if isAuthorizedProdUser();
       allow write: if false;

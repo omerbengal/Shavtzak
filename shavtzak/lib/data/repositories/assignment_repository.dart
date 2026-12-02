@@ -1,6 +1,7 @@
 import '../../domain/entities/assignment.dart';
 import '../../core/constants/role_types.dart';
 import '../data_sources/database_interface.dart';
+import '../../domain/entities/event_attendance.dart';
 
 /// Repository for assignment operations
 /// This is the CRITICAL repository that fixes the V1 sync problem
@@ -19,6 +20,23 @@ class AssignmentRepository {
   /// Watch assignments for a specific event in real-time
   Stream<List<Assignment>> watchAssignmentsByEvent(String eventId) =>
       _database.watchAssignmentsByEvent(eventId);
+
+  /// The attendance documents of one event, live ("נוכחות באירועים").
+  Stream<List<EventAttendance>> watchEventAttendance(String eventId) =>
+      _database.watchEventAttendance(eventId);
+
+  /// Every attendance document, live (the managers screen's meters).
+  Stream<List<EventAttendance>> watchAllAttendance() =>
+      _database.watchAllAttendance();
+
+  /// Mark or unmark that [memberId] arrived at [eventId].
+  Future<void> setAttendance({
+    required String eventId,
+    required String memberId,
+    required bool arrived,
+  }) =>
+      _database.setAttendance(
+          eventId: eventId, memberId: memberId, arrived: arrived);
 
   /// Watch assignments for a specific team member in real-time
   Stream<List<Assignment>> watchAssignmentsByPerson(String teamMemberId) =>

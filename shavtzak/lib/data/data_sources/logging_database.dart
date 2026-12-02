@@ -12,6 +12,7 @@ import '../../domain/entities/category.dart';
 import '../../domain/entities/event_item.dart';
 import '../../domain/entities/task_topic.dart';
 import '../../domain/entities/team_task.dart';
+import '../../domain/entities/event_attendance.dart';
 import '../../domain/entities/checklist_item.dart';
 import '../../domain/entities/custom_hours_resolution.dart';
 import '../../domain/entities/event.dart';
@@ -1430,6 +1431,41 @@ class LoggingDatabase implements DatabaseInterface {
         ctx: {'collection': 'eventItems', 'id': id},
         countOf: (_) => null,
         action: () => _inner.restoreEventItem(id),
+      );
+
+  // ===== Event attendance =====
+
+  @override
+  Stream<List<EventAttendance>> watchEventAttendance(String eventId) => _wrapStream(
+        op: 'watchEventAttendance',
+        ctx: {'collection': 'eventAttendance', 'eventId': eventId},
+        inner: () => _inner.watchEventAttendance(eventId),
+      );
+
+  @override
+  Stream<List<EventAttendance>> watchAllAttendance() => _wrapStream(
+        op: 'watchAllAttendance',
+        ctx: const {'collection': 'eventAttendance'},
+        inner: () => _inner.watchAllAttendance(),
+      );
+
+  @override
+  Future<void> setAttendance({
+    required String eventId,
+    required String memberId,
+    required bool arrived,
+  }) =>
+      _runFuture(
+        op: 'setAttendance',
+        ctx: {
+          'collection': 'eventAttendance',
+          'eventId': eventId,
+          'memberId': memberId,
+          'arrived': arrived,
+        },
+        countOf: (_) => null,
+        action: () => _inner.setAttendance(
+            eventId: eventId, memberId: memberId, arrived: arrived),
       );
 
   // ===== Team tasks =====

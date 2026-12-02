@@ -169,7 +169,9 @@ class _UserNavigationShellState extends State<UserNavigationShell> {
                 previous.user.canAccessShamapExport !=
                     current.user.canAccessShamapExport ||
                 previous.user.canAccessConstraintsExamining !=
-                    current.user.canAccessConstraintsExamining;
+                    current.user.canAccessConstraintsExamining ||
+                previous.user.canAccessAttendance !=
+                    current.user.canAccessAttendance;
           }
           return previous.runtimeType != current.runtimeType;
         },

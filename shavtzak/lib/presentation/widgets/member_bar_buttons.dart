@@ -39,7 +39,8 @@ bool hasChoiceScreen(TeamMember user) =>
     user.isAdmin ||
     user.canAccessSummaryScreen ||
     user.canAccessShamapExport ||
-    user.canAccessConstraintsExamining;
+    user.canAccessConstraintsExamining ||
+    user.canAccessAttendance;
 
 /// Home and logout for those with a choice screen, logout alone otherwise.
 class MemberBarActions extends StatelessWidget {

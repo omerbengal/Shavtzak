@@ -51,6 +51,7 @@ class TeamMemberModel {
   // Constraints examining access field
   final bool
       canAccessConstraintsExamining; // Whether team member can access constraints examining flow
+  final bool canAccessAttendance; // "גישה למסך נוכחות"
 
   // Task management access field
   final bool
@@ -88,6 +89,7 @@ class TeamMemberModel {
     this.canAccessSummaryScreen = false,
     this.canAccessShamapExport = false,
     this.canAccessConstraintsExamining = false,
+    this.canAccessAttendance = false,
     this.canManageTasks = false,
     this.vehicleInfo,
     this.availableEventIds = const [],
@@ -125,6 +127,7 @@ class TeamMemberModel {
       canAccessSummaryScreen: entity.canAccessSummaryScreen,
       canAccessShamapExport: entity.canAccessShamapExport,
       canAccessConstraintsExamining: entity.canAccessConstraintsExamining,
+      canAccessAttendance: entity.canAccessAttendance,
       canManageTasks: entity.canManageTasks,
       vehicleInfo: entity.vehicleInfo != null
           ? VehicleInfoModel.fromEntity(entity.vehicleInfo!)
@@ -158,6 +161,7 @@ class TeamMemberModel {
       canAccessSummaryScreen: canAccessSummaryScreen,
       canAccessShamapExport: canAccessShamapExport,
       canAccessConstraintsExamining: canAccessConstraintsExamining,
+      canAccessAttendance: canAccessAttendance,
       canManageTasks: canManageTasks,
       vehicleInfo: vehicleInfo?.toEntity(),
       availableEventIds: List<String>.from(availableEventIds),
@@ -203,6 +207,7 @@ class TeamMemberModel {
     // Handle migration - default to false for existing members missing canAccessConstraintsExamining
     final canAccessConstraintsExamining =
         data['canAccessConstraintsExamining'] as bool? ?? false;
+    final canAccessAttendance = data['canAccessAttendance'] as bool? ?? false;
 
     // Handle migration - default to false for existing members missing canManageTasks
     final canManageTasks = data['canManageTasks'] as bool? ?? false;
@@ -254,6 +259,7 @@ class TeamMemberModel {
       canAccessSummaryScreen: canAccessSummaryScreen,
       canAccessShamapExport: canAccessShamapExport,
       canAccessConstraintsExamining: canAccessConstraintsExamining,
+      canAccessAttendance: canAccessAttendance,
       canManageTasks: canManageTasks,
       vehicleInfo: vehicleInfo,
       availableEventIds: availableEventIds,
@@ -286,6 +292,7 @@ class TeamMemberModel {
       'canAccessSummaryScreen': canAccessSummaryScreen,
       'canAccessShamapExport': canAccessShamapExport,
       'canAccessConstraintsExamining': canAccessConstraintsExamining,
+      'canAccessAttendance': canAccessAttendance,
       'canManageTasks': canManageTasks,
       'vehicleInfo': vehicleInfo?.toJson(),
       'availableEventIds': availableEventIds,
@@ -330,6 +337,7 @@ class TeamMemberModel {
     // Handle migration - default to false for existing members missing canAccessConstraintsExamining
     final canAccessConstraintsExamining =
         json['canAccessConstraintsExamining'] as bool? ?? false;
+    final canAccessAttendance = json['canAccessAttendance'] as bool? ?? false;
 
     // Handle migration - default to false for existing members missing canManageTasks
     final canManageTasks = json['canManageTasks'] as bool? ?? false;
@@ -377,6 +385,7 @@ class TeamMemberModel {
       canAccessSummaryScreen: canAccessSummaryScreen,
       canAccessShamapExport: canAccessShamapExport,
       canAccessConstraintsExamining: canAccessConstraintsExamining,
+      canAccessAttendance: canAccessAttendance,
       canManageTasks: canManageTasks,
       vehicleInfo: vehicleInfo,
       availableEventIds: availableEventIds,
@@ -408,6 +417,7 @@ class TeamMemberModel {
       'canAccessSummaryScreen': canAccessSummaryScreen,
       'canAccessShamapExport': canAccessShamapExport,
       'canAccessConstraintsExamining': canAccessConstraintsExamining,
+      'canAccessAttendance': canAccessAttendance,
       'canManageTasks': canManageTasks,
       'vehicleInfo': vehicleInfo?.toJson(),
       'availableEventIds': availableEventIds,

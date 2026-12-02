@@ -1,0 +1,120 @@
+import {Timestamp} from 'firebase-admin/firestore';
+import {TaskError} from './tasks';
+
+/**
+ * Event attendance ("נוכחות באירועים", 02/12/2026): who of an event's assigned
+ * members arrived. One document per member per event in `eventAttendance`
+ * (`<eventId>_<memberId>`), holding the current state and a log of every mark
+ * and unmark. Never deleted. Written only by `attendance.set`; these are its
+ * pure rules (injected `now`), `index.ts` runs them in a transaction.
+ */
+
+/** The most log entries a document keeps; the oldest go first. */
+export const MAX_ATTENDANCE_LOG = 200;
+
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
+export type AttendanceActor = {id: string; name: string};
+
+export type AttendanceLogEntry = {
+  arrived: boolean;
+  at: Timestamp;
+  byId: string;
+  byName: string;
+};
+
+export type AttendanceDoc = {
+  eventId: string;
+  memberId: string;
+  arrived: boolean;
+  markedAt: Timestamp;
+  markedById: string;
+  markedByName: string;
+  log: AttendanceLogEntry[];
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+export type AttendanceMark = {eventId: string; memberId: string; arrived: boolean};
+
+export function attendanceDocId(eventId: string, memberId: string): string {
+  return `${eventId}_${memberId}`;
+}
+
+/** Who may mark: an admin, or a member with "גישה למסך נוכחות". */
+export function canMarkAttendance(isAdmin: boolean, member: Record<string, unknown>): boolean {
+  return isAdmin || member['canAccessAttendance'] === true;
+}
+
+const israelDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jerusalem',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Today's Israel calendar day, `yyyy-MM-dd`. */
+export function israelToday(nowMillis: number): string {
+  return israelDate.format(new Date(nowMillis));
+}
+
+/** Whether [today] is one of an event's days ([eventLocalDays]). */
+export function isEventDayToday(days: string[], today: string): boolean {
+  return days.includes(today);
+}
+
+/** The `attendance.set` payload, checked. */
+export function parseAttendanceMark(payload: Record<string, unknown>): AttendanceMark {
+  const eventId = payload['eventId'];
+  const memberId = payload['memberId'];
+  const arrived = payload['arrived'];
+  if (typeof eventId !== 'string' || !ID_PATTERN.test(eventId)) {
+    throw new TaskError(400, 'Missing or invalid eventId');
+  }
+  if (typeof memberId !== 'string' || !ID_PATTERN.test(memberId)) {
+    throw new TaskError(400, 'Missing or invalid memberId');
+  }
+  if (typeof arrived !== 'boolean') {
+    throw new TaskError(400, 'Missing or invalid arrived');
+  }
+  return {eventId, memberId, arrived};
+}
+
+/**
+ * The next document after [mark] by [actor], or null when [existing] already
+ * holds that state (two markers at once, a double tap): nothing to write.
+ */
+export function applyAttendanceMark(
+  existing: Record<string, unknown> | null,
+  mark: AttendanceMark,
+  actor: AttendanceActor,
+  nowMillis: number,
+): AttendanceDoc | null {
+  const wasArrived = existing?.['arrived'] === true;
+  if (existing != null && wasArrived === mark.arrived) return null;
+  if (existing == null && !mark.arrived) return null;
+
+  const now = Timestamp.fromMillis(nowMillis);
+  const previousLog = Array.isArray(existing?.['log'])
+    ? (existing!['log'] as AttendanceLogEntry[])
+    : [];
+  const log = [
+    ...previousLog,
+    {arrived: mark.arrived, at: now, byId: actor.id, byName: actor.name},
+  ].slice(-MAX_ATTENDANCE_LOG);
+  const createdAt = existing?.['createdAt'] instanceof Timestamp
+    ? (existing['createdAt'] as Timestamp)
+    : now;
+
+  return {
+    eventId: mark.eventId,
+    memberId: mark.memberId,
+    arrived: mark.arrived,
+    markedAt: now,
+    markedById: actor.id,
+    markedByName: actor.name,
+    log,
+    createdAt,
+    updatedAt: now,
+  };
+}

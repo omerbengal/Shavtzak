@@ -31,6 +31,8 @@ import '../../../bloc/user_selection/user_selection_bloc.dart';
 import '../../../bloc/user_selection/user_selection_state.dart';
 import '../../../widgets/event_team_members_dialog.dart';
 import '../../event/widgets/event_items_icons_row.dart';
+import '../../../../core/utils/attendance_rules.dart';
+import '../../attendance/attendance_events_screen.dart' show AttendanceMeter;
 
 /// Combined data for a single event's summary
 class EventSummaryData {
@@ -58,6 +60,9 @@ class EventSummaryTile extends StatelessWidget {
   final List<Assignment> allAssignments;
   final List<Event> allEvents;
 
+  /// "X מתוך Y נוכחים" once the event's first day has come; null hides it.
+  final AttendanceCount? attendance;
+
   /// Tests only: the assignments window's bloc (production lets the window
   /// create and own its own).
   @visibleForTesting
@@ -68,6 +73,7 @@ class EventSummaryTile extends StatelessWidget {
     required this.data,
     required this.allAssignments,
     required this.allEvents,
+    this.attendance,
     this.assignmentsWindowBloc,
   });
 
@@ -160,6 +166,15 @@ class EventSummaryTile extends StatelessWidget {
               const SizedBox(height: 6),
               // Status indicators
               _buildStatusRow(),
+              if (attendance != null && attendance!.total > 0) ...[
+                const SizedBox(height: 6),
+                AttendanceMeter(
+                  key: Key('summary-attendance-${data.event.id}'),
+                  count: attendance,
+                  label: 'נוכחים',
+                  dense: true,
+                ),
+              ],
             ],
           ),
         ),

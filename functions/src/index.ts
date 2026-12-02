@@ -88,6 +88,14 @@ import {
 } from './tasks';
 import {parseHomeCardOrder} from './home_card_order';
 import {
+  applyAttendanceMark,
+  attendanceDocId,
+  canMarkAttendance,
+  isEventDayToday,
+  israelToday,
+  parseAttendanceMark,
+} from './attendance';
+import {
   StageDoc,
   applyStageEdit,
   buildNewStage,
@@ -162,6 +170,8 @@ type Collections = {
   tasks: string;
   stages: string;
   teamTasks: string;
+  /** Event attendance ("נוכחות באירועים"); written only by `attendance.set`. */
+  eventAttendance: string;
   /** Running numbers kept by the backend (`teamTasks.last`); no client rule. */
   counters: string;
   pushSubscriptions: string;
@@ -274,6 +284,7 @@ function getCollections(environment: EnvironmentMode): Collections {
     tasks: `${prefix}tasks`,
     stages: `${prefix}stages`,
     teamTasks: `${prefix}teamTasks`,
+    eventAttendance: `${prefix}eventAttendance`,
     counters: `${prefix}counters`,
     pushSubscriptions: `${prefix}pushSubscriptions`,
     calendarSync: `${prefix}calendar_sync`,
@@ -2929,6 +2940,8 @@ function teamMemberDocFromJson(member: Record<string, unknown>, existing?: Recor
     // before this flag existed saves the member without it, and must not
     // silently revoke task-manager access.
     canManageTasks: member['canManageTasks'] ?? existing?.['canManageTasks'] ?? false,
+    // Same fallback: a build from before "גישה למסך נוכחות" saves without it.
+    canAccessAttendance: member['canAccessAttendance'] ?? existing?.['canAccessAttendance'] ?? false,
     vehicleInfo: member['vehicleInfo'] ?? null,
     availableEventIds: member['availableEventIds'] ?? [],
   });
@@ -3947,6 +3960,52 @@ async function executeMutation(
       }
       await docRef.update({homeCardOrder: order});
       return {ok: true};
+    }
+
+    case 'attendance.set': {
+      // "נוכחות באירועים" (02/12/2026): mark or unmark that an assigned
+      // member arrived at an event running today. Setting the state the
+      // document already has writes nothing (two markers at once).
+      if (!canMarkAttendance(actor.isAdmin, actor.member)) {
+        throw new HttpError(403, 'אין לך גישה למסך נוכחות');
+      }
+      const mark = parseAttendanceMark(payload);
+      const eventSnap = await db.collection(collections.events).doc(mark.eventId).get();
+      if (!eventSnap.exists) throw new HttpError(400, 'אירוע לא נמצא');
+      const eventData = eventSnap.data() ?? {};
+      const startMillis = timestampMillis(eventData['startDate']);
+      if (eventData['isDeactivated'] === true || startMillis == null ||
+          !isEventDayToday(
+            eventLocalDays(startMillis, timestampMillis(eventData['endDate'])),
+            israelToday(Date.now()),
+          )) {
+        throw new HttpError(409, 'האירוע לא מתקיים היום');
+      }
+      const assigned = await db.collection(collections.assignments)
+        .where('eventId', '==', mark.eventId)
+        .where('teamMemberId', '==', mark.memberId)
+        .limit(1)
+        .get();
+      if (assigned.empty) throw new HttpError(400, 'חבר הצוות לא משובץ באירוע');
+      const attendanceActor = {
+        id: actor.memberId,
+        name: typeof actor.member['name'] === 'string' ? actor.member['name'] : '',
+      };
+      const docRef = db.collection(collections.eventAttendance)
+        .doc(attendanceDocId(mark.eventId, mark.memberId));
+      const changed = await db.runTransaction(async (transaction) => {
+        const existing = await transaction.get(docRef);
+        const next = applyAttendanceMark(
+          existing.exists ? (existing.data() ?? {}) : null,
+          mark,
+          attendanceActor,
+          Date.now(),
+        );
+        if (next == null) return false;
+        transaction.set(docRef, next);
+        return true;
+      });
+      return {ok: true, changed};
     }
 
     case 'teamMember.updatePasscode': {

@@ -277,6 +277,8 @@ class _AdminChoiceScreenState extends State<AdminChoiceScreen> {
                 final showShamapExportCard = state.user.canAccessShamapExport;
                 final showConstraintsExaminingCard =
                     state.user.canAccessConstraintsExamining;
+                final showAttendanceCard =
+                    isAdmin || state.user.canAccessAttendance;
                 // The cards this member sees, in the default order.
                 final shown = <String>[
                   HomeCardIds.personal,
@@ -289,6 +291,7 @@ class _AdminChoiceScreenState extends State<AdminChoiceScreen> {
                   if (showShamapExportCard) HomeCardIds.shamapExport,
                   if (showConstraintsExaminingCard)
                     HomeCardIds.constraintsExamining,
+                  if (showAttendanceCard) HomeCardIds.attendance,
                 ];
                 final saved = state.user.homeCardOrder;
                 // The order just dropped stays on screen until the stream
@@ -488,6 +491,20 @@ class _AdminChoiceScreenState extends State<AdminChoiceScreen> {
               },
               badgeCount: pendingCount,
             );
+          },
+        );
+      case HomeCardIds.attendance:
+        return _buildChoiceCard(
+          key: const Key('admin-card-attendance'),
+          width: width,
+          icon: Icons.how_to_reg,
+          iconColor: Colors.green.shade700,
+          title: 'נוכחות באירועים',
+          subtitle: 'סימון מי הגיע לאירועים של היום',
+          isCompact: isCompact,
+          onTap: () {
+            Logger.action('tap:attendance');
+            context.go('$envPrefix/attendance');
           },
         );
       case HomeCardIds.personal:
