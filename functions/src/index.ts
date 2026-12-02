@@ -2918,6 +2918,9 @@ async function recordShamapChangesForEvent(
       const data = doc.data();
       const memberId = typeof data['memberId'] === 'string' ? data['memberId'] : '';
       const at = data['at'] instanceof Timestamp ? data['at'].toMillis() : 0;
+      // A row from the first preview (per-step, `kind`, no `prevAssigned`)
+      // is never merged into: it stays as it is until ticked.
+      if (!('prevAssigned' in data)) continue;
       if (memberId.length === 0 || (openAt.get(memberId) ?? -1) > at) continue;
       openRows.set(memberId, openRowFromDoc(doc.id, data));
       openAt.set(memberId, at);

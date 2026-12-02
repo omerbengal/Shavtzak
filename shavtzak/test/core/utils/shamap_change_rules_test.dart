@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/core/utils/shamap_change_rules.dart';
+import 'package:shavtzak/data/models/shamap_change_model.dart';
 import 'package:shavtzak/domain/entities/shamap_change.dart';
 
 const full = ShamapDays('2026-12-10', '2026-12-12');
@@ -80,6 +81,19 @@ void main() {
       final row = change('1', prevLocation: 'א', location: 'ב');
       expect(shamapChangeTitle(row), 'שובץ/ה לאירוע');
       expect(shamapChangeDetails(row), 'ימים: 10/12/2026 - 12/12/2026 · מיקום: ב');
+    });
+
+    test('a row from the first preview (one step in `kind`) still reads', () {
+      final old = ShamapChangeModel.fromMap('r1', {
+        'eventId': 'e1',
+        'kind': 'location',
+        'days': {'from': '2026-12-10', 'to': '2026-12-10'},
+        'location': 'ב',
+        'prevLocation': 'א',
+      });
+      expect(shamapChangeTitle(old), 'המיקום: א ← ב');
+      final added = ShamapChangeModel.fromMap('r2', {'kind': 'assigned'});
+      expect(added.kind, ShamapChangeKind.assigned);
     });
 
     test('meta: time and who changed it last', () {

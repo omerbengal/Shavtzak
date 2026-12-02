@@ -14,7 +14,21 @@ abstract final class ShamapChangeModel {
 
   static DateTime? _time(Object? raw) => raw is Timestamp ? raw.toDate() : null;
 
-  static ShamapChange fromMap(String id, Map<String, dynamic> data) =>
+  static ShamapChange fromMap(String id, Map<String, dynamic> data) {
+    // A row from the first preview (02/12) held one step in `kind`.
+    final kind = data['kind'];
+    if (kind is String && !data.containsKey('prevAssigned')) {
+      data = {
+        ...data,
+        'prevAssigned': kind != 'assigned',
+        'assigned': kind == 'days' || kind == 'location' || kind == 'assigned',
+        'eventDeleted': kind == 'eventDeleted',
+      };
+    }
+    return _read(id, data);
+  }
+
+  static ShamapChange _read(String id, Map<String, dynamic> data) =>
       ShamapChange(
         id: id,
         eventId: data['eventId'] as String? ?? '',
