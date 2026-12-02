@@ -14,11 +14,7 @@ import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_event.dart';
 import '../../bloc/category/category_state.dart';
 import '../attendance/attendance_events_screen.dart'
-    show
-        AttendanceHomeButton,
-        attendanceEventDays,
-        displayLocation,
-        eventTimeFields;
+    show AttendanceHomeButton, attendanceEventDays, displayLocation;
 import '../task/task_style.dart';
 import '../team_task/widgets/team_task_style.dart' show TeamTaskStyle;
 
@@ -384,7 +380,7 @@ class _EventHeader extends StatelessWidget {
     final current = event;
     const detail = TextStyle(fontSize: 12, color: TaskStyle.neutralText);
     final location = current == null ? '' : displayLocation(current.location);
-    final times = current == null ? '' : eventTimeFields(current);
+    final times = current == null ? '' : shamapEventTimes(current);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

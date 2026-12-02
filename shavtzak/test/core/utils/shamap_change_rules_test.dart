@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/core/utils/shamap_change_rules.dart';
 import 'package:shavtzak/data/models/shamap_change_model.dart';
+import 'package:shavtzak/domain/entities/event.dart';
 import 'package:shavtzak/domain/entities/shamap_change.dart';
 
 const full = ShamapDays('2026-12-10', '2026-12-12');
@@ -45,6 +46,27 @@ void main() {
   final at = DateTime(2026, 12, 2, 9, 5);
 
   group('change lines', () {
+    test('header hours: report time and estimated team end, never gathering',
+        () {
+      Event event({String team = ''}) => Event(
+            id: 'e',
+            name: 'א',
+            startDate: DateTime(2026, 12, 10),
+            endDate: DateTime(2026, 12, 10),
+            startTime: '19:00',
+            endTime: '22:00',
+            teamEndTime: team,
+            assemblyTime: '17:00',
+            requiresArmed: false,
+            roleRequirements: const {},
+            createdAt: DateTime(2026, 12, 1),
+            updatedAt: DateTime(2026, 12, 1),
+          );
+      expect(shamapEventTimes(event(team: '23:00')),
+          'התייצבות: 17:00 | סיום צוות משוער: 23:00');
+      expect(shamapEventTimes(event()), 'התייצבות: 17:00');
+    });
+
     test('days as the header writes them: d.M, a range with –', () {
       // Earlier day first, as a left-to-right island in the RTL row.
       expect(shortShamapDays(full), '\u206610.12–12.12\u2069');

@@ -32,6 +32,7 @@ class _FakeDb extends Fake implements DatabaseInterface {
           startTime: '19:00',
           endTime: '',
           assemblyTime: '17:00',
+          teamEndTime: '23:00',
           location: 'היכל התרבות||32.1,34.8',
           requiresArmed: false,
           roleRequirements: const {},
@@ -100,9 +101,10 @@ void main() {
 
     expect(find.text('ערב הוקרה'), findsOneWidget);
     // The event's details sit in the header, under its name (msg 8487).
+    expect(find.text('תאריך: \u206610.12–12.12\u2069 · מיקום: היכל התרבות'),
+        findsOneWidget);
     expect(
-        find.text('תאריך: \u206610.12–12.12\u2069 · מיקום: היכל התרבות'), findsOneWidget);
-    expect(find.text('התייצבות: 17:00 | התכנסות: 19:00'), findsOneWidget);
+        find.text('התייצבות: 17:00 | סיום צוות משוער: 23:00'), findsOneWidget);
     expect(find.text('2 שינויים פתוחים'), findsOneWidget);
     // label: before ← after, each value whole (msgs 8497 / 8502).
     expect(find.text('משובץ/ת \u206610.12–12.12\u2069'), findsWidgets);

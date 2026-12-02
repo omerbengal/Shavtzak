@@ -1,6 +1,7 @@
 // The rules of the "שינויים לשמ"פ" screen (02/12/2026; spec
 // docs/superpowers/specs/2026-12-02-shmp-changes-design.md): how a change
 // reads and how the rows group by event. Pure functions.
+import '../../domain/entities/event.dart';
 import '../../domain/entities/shamap_change.dart';
 
 String _place(String location) => location.isEmpty ? 'ללא מיקום' : location;
@@ -70,6 +71,13 @@ List<ShamapChangeLine> shamapChangeLines(ShamapChange change) {
       ];
   }
 }
+
+/// The hours in the event header: report time and the estimated team end
+/// only, what the home unit needs (Omer, msg 8521; never the gathering time).
+String shamapEventTimes(Event event) => [
+      if (event.assemblyTime.isNotEmpty) 'התייצבות: ${event.assemblyTime}',
+      if (event.teamEndTime.isNotEmpty) 'סיום צוות משוער: ${event.teamEndTime}',
+    ].join(' | ');
 
 /// `(name · dd/MM HH:mm)` under a change line.
 String shamapMarkLine(ShamapMark mark) {
