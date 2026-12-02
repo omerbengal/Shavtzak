@@ -77,7 +77,7 @@ void main() {
         expect(data.missingRolesLine, 'תפקידים חסרים: 2 חובשים | 1 נהג');
       });
 
-      test('role counts: "נהג (2)" only when asked (מסך מנהלים)', () {
+      test('every role header carries its head count, "נהג (2)"', () {
         final event = _event(DateTime(2026, 5, 4, 10))
             .copyWith(roleRequirements: const {'commander': 1, 'medic': 4});
         final list = [
@@ -98,20 +98,19 @@ void main() {
               member: _member('m3', 'דנה לוי')),
         ];
 
-        final counted = EventAssignmentsShareDataBuilder.build(
+        expect(build(event, list).sections.map((s) => s.title),
+            ['מפקד אירוע (1)', 'חובשים (2)']);
+
+        // Grouped by label, the role headers under each label count too.
+        final byLabel = EventAssignmentsShareDataBuilder.build(
           event: event,
           assignments: list,
           activeRoles: roles,
           labels: const [],
-          groupingMode: EventAssignmentsGroupingMode.role,
-          showRoleCounts: true,
+          groupingMode: EventAssignmentsGroupingMode.label,
         );
-        expect(counted.sections.map((s) => s.title),
+        expect(byLabel.sections.single.children.map((s) => s.title),
             ['מפקד אירוע (1)', 'חובשים (2)']);
-
-        // Every other place keeps the bare role name.
-        expect(build(event, list).sections.map((s) => s.title),
-            ['מפקד אירוע', 'חובשים']);
       });
 
       test('no lines when nothing is missing and the event has no items', () {
@@ -189,7 +188,7 @@ void main() {
       ]);
       expect(data.eventNoteLine, 'נא להביא חולצות ייצוגיות.');
       expect(data.sections.map((section) => section.title),
-          ['מפקד אירוע', 'חובשים']);
+          ['מפקד אירוע (1)', 'חובשים (2)']);
       expect(data.sections[0].rows.single.memberName, 'נועה כהן');
       expect(data.sections[0].rows.single.noteText, 'מגיעה מהכניסה הראשית.');
       expect(data.sections[1].rows.map((row) => row.memberName),
@@ -237,7 +236,7 @@ void main() {
 
       expect(data.sections.map((section) => section.title),
           ['כניסה ראשית', 'ללא לייבל']);
-      expect(data.sections.first.children.single.title, 'חובשים');
+      expect(data.sections.first.children.single.title, 'חובשים (1)');
       expect(data.sections.first.children.single.rows.single.memberName,
           'נועה כהן');
       expect(data.sections.last.children.single.rows.single.memberName,

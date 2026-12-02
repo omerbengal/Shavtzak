@@ -239,7 +239,7 @@ void main() {
 
     expect(find.byKey(const Key('who-is-with-me-picture')), findsOneWidget);
     expect(find.text('אירוע בדיקה'), findsOneWidget); // the picture's header
-    expect(find.text('חובש'), findsOneWidget);
+    expect(find.text('חובש (1)'), findsOneWidget);
     expect(find.textContaining('מביא ציוד'), findsOneWidget);
     expect(find.textContaining('שעות'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);

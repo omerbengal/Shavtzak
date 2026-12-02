@@ -127,8 +127,8 @@ void main() {
     expect(shown.left, greaterThanOrEqualTo(0));
     expect(shown.right, lessThanOrEqualTo(400));
     expect(shown.bottom, lessThanOrEqualTo(900));
-    expect(tester.getTopLeft(find.text('מפקד')).dy,
-        tester.getTopLeft(find.text('חובש')).dy);
+    expect(tester.getTopLeft(find.text('מפקד (1)')).dy,
+        tester.getTopLeft(find.text('חובש (1)')).dy);
   });
 
   testWidgets('on a wide window the picture is at most 720 px wide',
