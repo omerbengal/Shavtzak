@@ -43,6 +43,10 @@ class Event extends Equatable {
   // assignments, invite all eligible permanent members to the calendar event(s)
   final bool inviteAllPermanentWhenUnassigned;
 
+  // "להתריע על שינויים בשיבוצים": the backend records every change that
+  // touches a non-permanent member in the שמ"פ changes feed.
+  final bool trackShamapChanges;
+
   const Event({
     required this.id,
     required this.name,
@@ -70,6 +74,7 @@ class Event extends Equatable {
     this.relevantForExtendedTeam = false,
     this.isDeactivated = false,
     this.inviteAllPermanentWhenUnassigned = false,
+    this.trackShamapChanges = false,
   });
 
   /// Check if event occurs on a given date
@@ -188,6 +193,7 @@ class Event extends Equatable {
     bool? relevantForExtendedTeam,
     bool? isDeactivated,
     bool? inviteAllPermanentWhenUnassigned,
+    bool? trackShamapChanges,
     bool clearParkingLocation = false, // Flag to explicitly clear nullable fields
     bool clearCategoryId = false,
   }) {
@@ -219,6 +225,7 @@ class Event extends Equatable {
       isDeactivated: isDeactivated ?? this.isDeactivated,
       inviteAllPermanentWhenUnassigned:
           inviteAllPermanentWhenUnassigned ?? this.inviteAllPermanentWhenUnassigned,
+      trackShamapChanges: trackShamapChanges ?? this.trackShamapChanges,
     );
   }
 
@@ -250,6 +257,7 @@ class Event extends Equatable {
         relevantForExtendedTeam,
         isDeactivated,
         inviteAllPermanentWhenUnassigned,
+        trackShamapChanges,
       ];
 
   @override

@@ -47,6 +47,8 @@ import '../../domain/entities/task_topic.dart';
 import '../../domain/entities/team_task.dart';
 import '../../domain/entities/event_attendance.dart';
 import '../models/event_attendance_model.dart';
+import '../../domain/entities/shamap_change.dart';
+import '../models/shamap_change_model.dart';
 
 /// Firestore implementation of DatabaseInterface
 class FirestoreDatabase implements DatabaseInterface {
@@ -87,6 +89,9 @@ class FirestoreDatabase implements DatabaseInterface {
 
   String get _eventAttendanceCollection =>
       '${EnvironmentService.instance.collectionPrefix}eventAttendance';
+
+  String get _shamapChangesCollection =>
+      '${EnvironmentService.instance.collectionPrefix}shamapChanges';
 
   String get _teamTasksCollection {
     return '${EnvironmentService.instance.collectionPrefix}teamTasks';
@@ -2678,6 +2683,20 @@ class FirestoreDatabase implements DatabaseInterface {
       'eventId': eventId,
       'memberId': memberId,
       'arrived': arrived,
+    });
+  }
+
+  @override
+  Stream<List<ShamapChange>> watchShamapChanges() => _firestore
+      .collection(_shamapChangesCollection)
+      .snapshots()
+      .map(ShamapChangeModel.fromSnapshot);
+
+  @override
+  Future<void> setShamapChangeHandled(String changeId, bool handled) async {
+    await _invokeMutation('shamapChange.setHandled', payload: {
+      'changeId': changeId,
+      'handled': handled,
     });
   }
 

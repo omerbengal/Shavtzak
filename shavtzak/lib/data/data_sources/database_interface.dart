@@ -18,6 +18,7 @@ import '../../core/constants/calendar_constants.dart';
 import '../../domain/entities/imported_stage.dart';
 import '../../domain/entities/stage_sync_plan.dart';
 import '../../domain/entities/event_attendance.dart';
+import '../../domain/entities/shamap_change.dart';
 
 /// A request to raise an event's role quota to AT LEAST [count], applied
 /// atomically inside [DatabaseInterface.saveAssignmentsBatch]. Used to
@@ -616,6 +617,15 @@ abstract class DatabaseInterface {
     required String memberId,
     required bool arrived,
   });
+
+  // ========== The שמ"פ changes feed ("שינויים לשמ\"פ") ==========
+
+  /// Every row of the feed, live, handled ones too.
+  Stream<List<ShamapChange>> watchShamapChanges();
+
+  /// Tick ([handled] true) or untick a row, for everyone
+  /// (backend `shamapChange.setHandled`).
+  Future<void> setShamapChangeHandled(String changeId, bool handled);
 
   // ========== Team tasks ("משימות") ==========
 

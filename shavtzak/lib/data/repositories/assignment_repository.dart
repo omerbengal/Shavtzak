@@ -2,6 +2,7 @@ import '../../domain/entities/assignment.dart';
 import '../../core/constants/role_types.dart';
 import '../data_sources/database_interface.dart';
 import '../../domain/entities/event_attendance.dart';
+import '../../domain/entities/shamap_change.dart';
 
 /// Repository for assignment operations
 /// This is the CRITICAL repository that fixes the V1 sync problem
@@ -37,6 +38,14 @@ class AssignmentRepository {
   }) =>
       _database.setAttendance(
           eventId: eventId, memberId: memberId, arrived: arrived);
+
+  /// Every row of the שמ"פ changes feed, live.
+  Stream<List<ShamapChange>> watchShamapChanges() =>
+      _database.watchShamapChanges();
+
+  /// Tick or untick a row of the שמ"פ changes feed, for everyone.
+  Future<void> setShamapChangeHandled(String changeId, bool handled) =>
+      _database.setShamapChangeHandled(changeId, handled);
 
   /// Watch assignments for a specific team member in real-time
   Stream<List<Assignment>> watchAssignmentsByPerson(String teamMemberId) =>

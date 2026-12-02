@@ -126,6 +126,9 @@ class _EventFormModalState extends State<EventFormModal> {
       true; // Event is relevant for extended team (UI is inverted)
   // Legacy persisted field. Hidden now that app events no longer manage guests.
   bool _inviteAllPermanentWhenUnassigned = false;
+  // "להתריע על שינויים בשיבוצים" (the שמ"פ changes feed). Not offered when
+  // duplicating: the copy starts without it.
+  bool _trackShamapChanges = false;
 
   // For highlighting selected role
   ScrollController?
@@ -203,6 +206,7 @@ class _EventFormModalState extends State<EventFormModal> {
       if (!widget.isDuplication) {
         _inviteAllPermanentWhenUnassigned =
             widget.event!.inviteAllPermanentWhenUnassigned;
+        _trackShamapChanges = widget.event!.trackShamapChanges;
       }
     }
 
@@ -532,6 +536,7 @@ class _EventFormModalState extends State<EventFormModal> {
       relevantForExtendedTeam:
           !_relevantForExtendedTeam, // Invert back for database
       inviteAllPermanentWhenUnassigned: _inviteAllPermanentWhenUnassigned,
+      trackShamapChanges: _trackShamapChanges,
     );
 
     // Members' custom hours: when the save moves the event in time, the admin
@@ -2375,6 +2380,27 @@ class _EventFormModalState extends State<EventFormModal> {
                                             });
                                           },
                                         ),
+
+                                        // The שמ"פ changes feed switch.
+                                        if (!widget.isDuplication)
+                                          SwitchListTile(
+                                            key: const Key(
+                                                'event-form-track-shamap'),
+                                            title: const Text(
+                                                'להתריע על שינויים בשיבוצים'),
+                                            subtitle: const Text(
+                                                'מעכשיו כל שינוי לחבר צוות לא קבוע יופיע במסך "שינויים לשמ"פ"'),
+                                            value: _trackShamapChanges,
+                                            onChanged: (v) {
+                                              Logger.action(
+                                                  'toggle:trackShamapChanges',
+                                                  {'on': v});
+                                              setState(() {
+                                                _trackShamapChanges = v;
+                                                _isDirty = true;
+                                              });
+                                            },
+                                          ),
 
                                         // Duplicate Assignments (only show in duplication mode)
                                         if (widget.isDuplication) ...[
