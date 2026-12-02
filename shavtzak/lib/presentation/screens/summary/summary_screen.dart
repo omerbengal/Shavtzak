@@ -33,6 +33,10 @@ import '../../bloc/event_item/event_item_state.dart';
 import '../../bloc/event_item/event_item_bloc.dart';
 import '../../../core/theme/app_theme.dart';
 import 'tasks/mgr_tasks_tab.dart';
+import 'dart:async';
+import '../../../core/utils/attendance_rules.dart';
+import '../../../data/repositories/assignment_repository.dart';
+import '../../../domain/entities/event_attendance.dart';
 
 /// Summary screen - dashboard for managers
 /// Accessible directly via /summary route (not part of main navigation)
@@ -50,11 +54,30 @@ class _SummaryScreenState extends State<SummaryScreen> {
   /// The tab shown: "אירועים" (false) or "משימות" (true, 29/11/2026).
   bool _tasksTab = false;
 
+  /// Every attendance document, live: the "X מתוך Y נוכחים" meters
+  /// (02/12/2026).
+  List<EventAttendance> _attendance = const [];
+  StreamSubscription<List<EventAttendance>>? _attendanceSub;
+
   @override
   void initState() {
     super.initState();
     // Load data when screen initializes
     _loadData();
+    _attendanceSub = context
+        .read<AssignmentRepository>()
+        .watchAllAttendance()
+        .listen((attendance) {
+      if (mounted) setState(() => _attendance = attendance);
+    }, onError: (Object error) {
+      Logger.warning('summary:attendanceStreamFailed', {'error': '$error'});
+    });
+  }
+
+  @override
+  void dispose() {
+    _attendanceSub?.cancel();
+    super.dispose();
   }
 
   void _loadData() {
@@ -396,6 +419,8 @@ class _SummaryScreenState extends State<SummaryScreen> {
     List<Event> events,
     List<Category> categories,
   ) {
+    final attendance = attendanceByEvent(assignments, _attendance);
+
     // Group event summaries by category
     final Map<String?, List<EventSummaryData>> groupedSummaries = {};
     for (final summary in eventSummaries) {
@@ -425,6 +450,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
             eventSummaries: summaries,
             allAssignments: assignments,
             allEvents: events,
+            attendanceByEvent: attendance,
           ),
         ),
       ));
@@ -451,6 +477,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
               eventSummaries: uncategorizedSummaries,
               allAssignments: assignments,
               allEvents: events,
+              attendanceByEvent: attendance,
             ),
           ),
         ));

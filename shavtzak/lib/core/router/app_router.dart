@@ -29,6 +29,8 @@ import '../../presentation/screens/privacy_policy/privacy_policy_screen.dart';
 import '../../presentation/screens/terms_of_service/terms_of_service_screen.dart';
 import '../../../data/repositories/user_selection_repository.dart';
 import '../../domain/entities/team_member.dart';
+import '../../presentation/screens/attendance/attendance_event_screen.dart';
+import '../../presentation/screens/attendance/attendance_events_screen.dart';
 
 /// Global navigator key for showing snackbars from outside widget tree
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -506,6 +508,10 @@ class AppRouter {
             if (strippedRoute.startsWith(TasksPlace.standalone.path)) {
               return '$envPrefix/user$strippedRoute';
             }
+            if (strippedRoute.startsWith('/attendance') &&
+                !currentState.user.canAccessAttendance) {
+              return '$envPrefix/user/assignments';
+            }
             if (strippedRoute.startsWith('/summary')) {
               if (!currentState.user.canAccessSummaryScreen) {
                 return '$envPrefix/user/assignments';
@@ -576,6 +582,9 @@ class AppRouter {
             child: SummaryScreen(key: ValueKey('summary_prod')),
           ),
         ),
+
+        // Event attendance ("נוכחות באירועים"): admins and "גישה למסך נוכחות".
+        ..._attendanceRoutes('', 'prod'),
 
         // Choice route for non-admin users with extra access flags
         GoRoute(
@@ -710,6 +719,7 @@ class AppRouter {
             path: '/test/summary',
             pageBuilder: (context, state) => const NoTransitionPage(
                 child: SummaryScreen(key: ValueKey('summary_test')))),
+        ..._attendanceRoutes('/test', 'test'),
         GoRoute(
             path: '/test/choice',
             pageBuilder: (context, state) => const NoTransitionPage(
@@ -809,6 +819,29 @@ class AppRouter {
       errorBuilder: (context, state) => const WhoamiScreen(),
     );
   }
+
+  /// The attendance screens: today's events at `[prefix]/attendance`, one
+  /// event's marking screen at `[prefix]/attendance/<eventId>`.
+  static List<GoRoute> _attendanceRoutes(String prefix, String env) => [
+        GoRoute(
+          path: '$prefix/attendance',
+          pageBuilder: (context, state) => NoTransitionPage(
+            child: AttendanceEventsScreen(key: ValueKey('attendance_$env')),
+          ),
+        ),
+        GoRoute(
+          path: '$prefix/attendance/:eventId',
+          pageBuilder: (context, state) {
+            final eventId = state.pathParameters['eventId']!;
+            return NoTransitionPage(
+              child: AttendanceEventScreen(
+                key: ValueKey('attendance_${env}_$eventId'),
+                eventId: eventId,
+              ),
+            );
+          },
+        ),
+      ];
 
   /// The team tasks screen at [path].
   static GoRoute _teamTasksRoute(String path, TeamTasksPlace place, String env) {

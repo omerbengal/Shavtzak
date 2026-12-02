@@ -3,6 +3,7 @@ import '../../../../core/debug/logger.dart';
 import '../../../../domain/entities/assignment.dart';
 import '../../../../domain/entities/event.dart';
 import 'event_summary_tile.dart';
+import '../../../../core/utils/attendance_rules.dart';
 
 /// Card widget showing a category with aggregated status data.
 /// Header is always colored (orange/green), expanded content is white.
@@ -15,6 +16,9 @@ class CategorySummaryCard extends StatefulWidget {
   final List<Assignment> allAssignments;
   final List<Event> allEvents;
 
+  /// "X מתוך Y נוכחים" per event id ("נוכחות באירועים", 02/12/2026).
+  final Map<String, AttendanceCount> attendanceByEvent;
+
   const CategorySummaryCard({
     super.key,
     required this.categoryId,
@@ -22,6 +26,7 @@ class CategorySummaryCard extends StatefulWidget {
     required this.eventSummaries,
     required this.allAssignments,
     required this.allEvents,
+    this.attendanceByEvent = const {},
   });
 
   @override
@@ -136,6 +141,12 @@ class _CategorySummaryCardState extends State<CategorySummaryCard> {
                                       data: summary,
                                       allAssignments: widget.allAssignments,
                                       allEvents: widget.allEvents,
+                                      attendance: hasEventDayCome(
+                                              summary.event, DateTime.now())
+                                          ? widget.attendanceByEvent[
+                                                  summary.event.id] ??
+                                              AttendanceCount.zero
+                                          : null,
                                     ),
                                   ))
                               .toList(),
