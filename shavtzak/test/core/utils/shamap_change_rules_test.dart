@@ -47,7 +47,7 @@ void main() {
   group('change lines', () {
     test('days as the header writes them: d.M, a range with –', () {
       // Earlier day first, as a left-to-right island in the RTL row.
-      expect(shortShamapDays(full), '⁦10.12–12.12⁩');
+      expect(shortShamapDays(full), '\u206610.12–12.12\u2069');
       expect(shortShamapDays(oneDay), '11.12');
     });
 
@@ -56,7 +56,7 @@ void main() {
         [
           'שיבוץ',
           'לא משובץ/ת',
-          'משובץ/ת ⁦10.12–12.12⁩',
+          'משובץ/ת \u206610.12–12.12\u2069',
           '(עומר · 02/12 09:05)'
         ],
       ]);
@@ -64,7 +64,7 @@ void main() {
           prevAssigned: true, prevDays: full, assigned: false, days: null);
       expect(removed.kind, ShamapChangeKind.unassigned);
       expect(read(removed).single.sublist(0, 3),
-          ['שיבוץ', 'משובץ/ת ⁦10.12–12.12⁩', 'הוסר/ה']);
+          ['שיבוץ', 'משובץ/ת \u206610.12–12.12\u2069', 'הוסר/ה']);
       expect(
           read(change('1',
                   prevAssigned: true,
@@ -98,7 +98,7 @@ void main() {
       );
       expect(both.kind, ShamapChangeKind.changed);
       expect(read(both), [
-        ['ימים', '⁦10.12–12.12⁩', '11.12', '(דנה · 01/12 08:00)'],
+        ['ימים', '\u206610.12–12.12\u2069', '11.12', '(דנה · 01/12 08:00)'],
         // No mark stored for the place: the row's last change stands in.
         ['מיקום', 'ללא מיקום', 'ב', '(עומר · 02/12 09:05)'],
       ]);

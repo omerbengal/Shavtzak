@@ -26,7 +26,7 @@ String _shortDay(String day) {
 /// [text] as a left-to-right island inside Hebrew text (U+2066 … U+2069),
 /// so a range reads "1.12–2.12", earlier day on the left (Omer, msg 8515);
 /// without it the RTL layout shows "2.12–1.12".
-String shamapLtr(String text) => '⁦$text⁩';
+String shamapLtr(String text) => '\u2066$text\u2069';
 
 /// One day, or `from–to` kept left to right, as the event header writes them.
 String shortShamapDays(ShamapDays days) => days.from == days.to
