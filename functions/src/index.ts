@@ -91,6 +91,8 @@ import {
   ShamapOpenRow,
   ShamapSide,
   buildShamapState,
+  changedAspects,
+  nowSideFromDoc,
   canHandleShamap,
   openRowFromDoc,
   parseSetHandled,
@@ -2914,6 +2916,7 @@ async function recordShamapChangesForEvent(
     // The newest open row per member (two can exist only after an undone tick).
     const openRows = new Map<string, ShamapOpenRow>();
     const openAt = new Map<string, number>();
+    const openData = new Map<string, Record<string, unknown>>();
     for (const doc of openSnap.docs) {
       const data = doc.data();
       const memberId = typeof data['memberId'] === 'string' ? data['memberId'] : '';
@@ -2923,6 +2926,7 @@ async function recordShamapChangesForEvent(
       if (!('prevAssigned' in data)) continue;
       if (memberId.length === 0 || (openAt.get(memberId) ?? -1) > at) continue;
       openRows.set(memberId, openRowFromDoc(doc.id, data));
+      openData.set(doc.id, data);
       openAt.set(memberId, at);
     }
     const plans = planShamapRows({prev, live, deleting, isTracked, openRows});
@@ -2948,8 +2952,16 @@ async function recordShamapChangesForEvent(
         at: FieldValue.serverTimestamp(),
         ...by,
       };
+      // Who made each change and when (Omer, msg 8502): only the aspects
+      // this write moved get a new mark; the others keep theirs.
+      const moved = p.op === 'update'
+        ? changedAspects(nowSideFromDoc(openData.get(p.id) ?? {}), p.now)
+        : changedAspects(p.prev, p.now);
+      const mark = {at: FieldValue.serverTimestamp(), ...by};
       if (p.op === 'update') {
-        transaction.update(ref, common);
+        const marks: Record<string, unknown> = {};
+        for (const aspect of moved) marks[`marks.${aspect}`] = mark;
+        transaction.update(ref, {...common, ...marks});
       } else {
         transaction.create(ref, {
           eventId,
@@ -2957,6 +2969,7 @@ async function recordShamapChangesForEvent(
           ...shamapSideFields(p.prev, 'prev'),
           ...common,
           openedAt: FieldValue.serverTimestamp(),
+          marks: Object.fromEntries(moved.map((aspect) => [aspect, mark])),
           handled: false,
           handledAt: null,
           handledById: null,

@@ -38,49 +38,69 @@ ShamapChange change(
     );
 
 void main() {
-  group('formatting', () {
-    test('days read dd/MM/yyyy, one day alone', () {
-      expect(formatShamapDays(full), '10/12/2026 - 12/12/2026');
-      expect(formatShamapDays(oneDay), '11/12/2026');
+  List<List<String>> read(ShamapChange c) => [
+        for (final line in shamapChangeLines(c))
+          [line.label, line.before, line.after, shamapMarkLine(line.mark)],
+      ];
+  final at = DateTime(2026, 12, 2, 9, 5);
+
+  group('change lines', () {
+    test('days as the header writes them: d.M, a range with –', () {
+      expect(shortShamapDays(full), '10.12–12.12');
+      expect(shortShamapDays(oneDay), '11.12');
     });
 
-    test('assigned, removed, event deleted: one before/after line', () {
-      expect(shamapChangeLines(change('1')),
-          ['- לפני: לא משובץ/ת ----> אחרי: משובץ/ת ל-10/12/2026 - 12/12/2026']);
+    test('assigned, removed, event deleted: one line about the assignment', () {
+      expect(read(change('1', at: at)), [
+        ['שיבוץ', 'לא משובץ/ת', 'משובץ/ת 10.12–12.12', '(עומר · 02/12 09:05)'],
+      ]);
       final removed = change('1',
           prevAssigned: true, prevDays: full, assigned: false, days: null);
       expect(removed.kind, ShamapChangeKind.unassigned);
-      expect(shamapChangeLines(removed),
-          ['- לפני: משובץ/ת ל-10/12/2026 - 12/12/2026 ----> אחרי: לא משובץ/ת']);
+      expect(read(removed).single.sublist(0, 3),
+          ['שיבוץ', 'משובץ/ת 10.12–12.12', 'הוסר/ה']);
       expect(
-          shamapChangeLines(change('1',
-              prevAssigned: true,
-              prevDays: full,
-              assigned: false,
-              days: null,
-              eventDeleted: true)),
-          [
-            '- לפני: משובץ/ת ל-10/12/2026 - 12/12/2026 ----> אחרי: האירוע נמחק'
-          ]);
+          read(change('1',
+                  prevAssigned: true,
+                  prevDays: full,
+                  assigned: false,
+                  days: null,
+                  eventDeleted: true))
+              .single[2],
+          'האירוע נמחק');
     });
 
-    test('a changed member: a list, one line per change', () {
-      final both = change('1',
-          prevAssigned: true,
-          prevDays: full,
-          days: oneDay,
-          prevLocation: '',
-          location: 'ב');
+    test('a changed member: one line per change, each with its own who / when',
+        () {
+      final both = ShamapChange(
+        id: '1',
+        eventId: 'e1',
+        eventName: 'א',
+        memberId: 'm',
+        memberName: 'חבר',
+        prevAssigned: true,
+        prevDays: full,
+        prevLocation: '',
+        assigned: true,
+        days: oneDay,
+        location: 'ב',
+        at: at,
+        byName: 'עומר',
+        marks: {
+          'days': ShamapMark(at: DateTime(2026, 12, 1, 8, 0), byName: 'דנה'),
+        },
+      );
       expect(both.kind, ShamapChangeKind.changed);
-      expect(shamapChangeLines(both), [
-        '- לפני: 10/12/2026 - 12/12/2026 ----> אחרי: 11/12/2026',
-        '- לפני: ללא מיקום ----> אחרי: ב',
+      expect(read(both), [
+        ['ימים', '10.12–12.12', '11.12', '(דנה · 01/12 08:00)'],
+        // No mark stored for the place: the row's last change stands in.
+        ['מיקום', 'ללא מיקום', 'ב', '(עומר · 02/12 09:05)'],
       ]);
     });
 
     test('assigned and moved while open: only the assignment, no place', () {
-      expect(shamapChangeLines(change('1', prevLocation: 'א', location: 'ב')),
-          ['- לפני: לא משובץ/ת ----> אחרי: משובץ/ת ל-10/12/2026 - 12/12/2026']);
+      expect(read(change('1', prevLocation: 'א', location: 'ב')).single[0],
+          'שיבוץ');
     });
 
     test('a row from the first preview (one step in `kind`) still reads', () {
@@ -91,14 +111,9 @@ void main() {
         'location': 'ב',
         'prevLocation': 'א',
       });
-      expect(shamapChangeLines(old), ['- לפני: א ----> אחרי: ב']);
+      expect(read(old).single.sublist(0, 3), ['מיקום', 'א', 'ב']);
       final added = ShamapChangeModel.fromMap('r2', {'kind': 'assigned'});
       expect(added.kind, ShamapChangeKind.assigned);
-    });
-
-    test('meta: time and who changed it last', () {
-      expect(shamapChangeMeta(change('1', at: DateTime(2026, 12, 2, 9, 5))),
-          '02/12 09:05 · עומר');
     });
   });
 

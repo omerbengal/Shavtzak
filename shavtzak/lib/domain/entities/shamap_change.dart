@@ -15,6 +15,17 @@ class ShamapDays extends Equatable {
   List<Object?> get props => [from, to];
 }
 
+/// Who made one change of a row, and when (Omer, msg 8502).
+class ShamapMark extends Equatable {
+  final DateTime? at;
+  final String byName;
+
+  const ShamapMark({this.at, this.byName = ''});
+
+  @override
+  List<Object?> get props => [at, byName];
+}
+
 /// One row of the שמ"פ changes feed (02/12/2026): the NET change for one
 /// non-permanent member in an event marked "להתריע על שינויים בשיבוצים"
 /// (Omer, msgs 8487 / 8491: one row per member, the bottom line only). The
@@ -43,6 +54,10 @@ class ShamapChange extends Equatable {
   /// The last change: when and by whom.
   final DateTime? at;
   final String byName;
+
+  /// Per change ('assigned', 'days', 'location'): who and when. Rows from
+  /// before 02/12 round 4 have none; the row's [at] / [byName] stand in.
+  final Map<String, ShamapMark> marks;
   final bool handled;
   final DateTime? handledAt;
   final String handledByName;
@@ -63,6 +78,7 @@ class ShamapChange extends Equatable {
     this.eventDeleted = false,
     this.at,
     this.byName = '',
+    this.marks = const {},
     this.handled = false,
     this.handledAt,
     this.handledByName = '',
@@ -91,6 +107,7 @@ class ShamapChange extends Equatable {
         eventDeleted: eventDeleted,
         at: at,
         byName: byName,
+        marks: marks,
         handled: handled ?? this.handled,
         handledAt: handledAt,
         handledByName: handledByName,
@@ -113,6 +130,7 @@ class ShamapChange extends Equatable {
         eventDeleted,
         at,
         byName,
+        marks,
         handled,
         handledAt,
         handledByName,

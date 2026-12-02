@@ -259,3 +259,30 @@ export function openRowFromDoc(id: string, data: Record<string, unknown>): Shama
     },
   };
 }
+
+/** What a member's row can say changed, each with its own who / when. */
+export type ShamapAspect = 'assigned' | 'days' | 'location';
+
+/**
+ * The aspects that differ from [a] to [b]: the assignment itself, the days
+ * (only while assigned on both sides) and the place (only while assigned now;
+ * a newly assigned member reads the place from the event header).
+ */
+export function changedAspects(a: ShamapSide, b: ShamapSide): ShamapAspect[] {
+  const out: ShamapAspect[] = [];
+  if (a.assigned !== b.assigned) out.push('assigned');
+  if (a.assigned && b.assigned && a.days != null && b.days != null && !sameDays(a.days, b.days)) {
+    out.push('days');
+  }
+  if (a.assigned && b.assigned && a.location !== b.location) out.push('location');
+  return out;
+}
+
+/** Where a stored row says the member stands now, read defensively. */
+export function nowSideFromDoc(data: Record<string, unknown>): ShamapSide {
+  return {
+    assigned: data['assigned'] === true,
+    days: daysFrom(data['days']),
+    location: typeof data['location'] === 'string' ? (data['location'] as string) : '',
+  };
+}

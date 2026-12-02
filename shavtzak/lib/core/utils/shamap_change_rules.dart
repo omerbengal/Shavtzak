@@ -3,48 +3,77 @@
 // reads and how the rows group by event. Pure functions.
 import '../../domain/entities/shamap_change.dart';
 
-/// `yyyy-MM-dd` as `dd/MM/yyyy` (the old sheet line's format); anything else
-/// as it is.
-String formatShamapDay(String day) {
-  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(day);
-  if (match == null) return day;
-  return '${match[3]}/${match[2]}/${match[1]}';
-}
-
-/// One day, or `from - to`.
-String formatShamapDays(ShamapDays days) => days.from == days.to
-    ? formatShamapDay(days.from)
-    : '${formatShamapDay(days.from)} - ${formatShamapDay(days.to)}';
-
 String _place(String location) => location.isEmpty ? 'ללא מיקום' : location;
 
-String _line(String before, String after) =>
-    '- לפני: $before ----> אחרי: $after';
+/// One change in a row (Omer, msgs 8497 / 8502): what changed, the value
+/// before and after, and who made it and when.
+class ShamapChangeLine {
+  final String label;
+  final String before;
+  final String after;
+  final ShamapMark mark;
+
+  const ShamapChangeLine(this.label, this.before, this.after, this.mark);
+}
+
+/// `yyyy-MM-dd` as `d.M`, the event header's day format.
+String _shortDay(String day) {
+  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(day);
+  if (match == null) return day;
+  return '${int.parse(match[3]!)}.${int.parse(match[2]!)}';
+}
+
+/// One day, or `from–to`, as the event header writes them.
+String shortShamapDays(ShamapDays days) => days.from == days.to
+    ? _shortDay(days.from)
+    : '${_shortDay(days.from)}–${_shortDay(days.to)}';
 
 String _assignedFor(ShamapDays? days) =>
-    days == null ? 'משובץ/ת' : 'משובץ/ת ל-${formatShamapDays(days)}';
+    days == null ? 'משובץ/ת' : 'משובץ/ת ${shortShamapDays(days)}';
 
-/// The bottom line as a list, one change per line (Omer, msg 8497):
-/// `- לפני: <old> ----> אחרי: <new>`. The event's place is in the header, so
-/// a place shows only when it changed for a member who stayed assigned.
-List<String> shamapChangeLines(ShamapChange change) {
+/// The row's changes, one per line. The event's place is in the header, so a
+/// place line shows only when it changed for a member who stayed assigned.
+List<ShamapChangeLine> shamapChangeLines(ShamapChange change) {
+  final fallback = ShamapMark(at: change.at, byName: change.byName);
+  ShamapMark mark(String aspect) => change.marks[aspect] ?? fallback;
   switch (change.kind) {
     case ShamapChangeKind.assigned:
-      return [_line('לא משובץ/ת', _assignedFor(change.days))];
+      return [
+        ShamapChangeLine(
+            'שיבוץ', 'לא משובץ/ת', _assignedFor(change.days), mark('assigned')),
+      ];
     case ShamapChangeKind.unassigned:
-      return [_line(_assignedFor(change.prevDays), 'לא משובץ/ת')];
+      return [
+        ShamapChangeLine(
+            'שיבוץ', _assignedFor(change.prevDays), 'הוסר/ה', mark('assigned')),
+      ];
     case ShamapChangeKind.eventDeleted:
-      return [_line(_assignedFor(change.prevDays), 'האירוע נמחק')];
+      return [
+        ShamapChangeLine('שיבוץ', _assignedFor(change.prevDays), 'האירוע נמחק',
+            mark('assigned')),
+      ];
     case ShamapChangeKind.changed:
       final before = change.prevDays;
       final after = change.days;
       return [
         if (before != null && after != null && before != after)
-          _line(formatShamapDays(before), formatShamapDays(after)),
+          ShamapChangeLine('ימים', shortShamapDays(before),
+              shortShamapDays(after), mark('days')),
         if (change.prevLocation != change.location)
-          _line(_place(change.prevLocation), _place(change.location)),
+          ShamapChangeLine('מיקום', _place(change.prevLocation),
+              _place(change.location), mark('location')),
       ];
   }
+}
+
+/// `(name · dd/MM HH:mm)` under a change line.
+String shamapMarkLine(ShamapMark mark) {
+  final at = mark.at;
+  final parts = [
+    if (mark.byName.isNotEmpty) mark.byName,
+    if (at != null) formatShamapMoment(at),
+  ];
+  return parts.isEmpty ? '' : '(${parts.join(' · ')})';
 }
 
 String _two(int value) => value.toString().padLeft(2, '0');
@@ -52,15 +81,6 @@ String _two(int value) => value.toString().padLeft(2, '0');
 /// `dd/MM HH:mm`.
 String formatShamapMoment(DateTime moment) =>
     '${_two(moment.day)}/${_two(moment.month)} ${_two(moment.hour)}:${_two(moment.minute)}';
-
-/// Who made the last change and when.
-String shamapChangeMeta(ShamapChange change) {
-  final at = change.at;
-  return [
-    if (at != null) formatShamapMoment(at),
-    if (change.byName.isNotEmpty) change.byName,
-  ].join(' · ');
-}
 
 /// Who handled it and when, for the handled rows.
 String shamapHandledLine(ShamapChange change) {

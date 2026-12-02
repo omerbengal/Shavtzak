@@ -14,6 +14,18 @@ abstract final class ShamapChangeModel {
 
   static DateTime? _time(Object? raw) => raw is Timestamp ? raw.toDate() : null;
 
+  static Map<String, ShamapMark> _marks(Object? raw) {
+    if (raw is! Map) return const {};
+    return {
+      for (final entry in raw.entries)
+        if (entry.key is String && entry.value is Map)
+          entry.key as String: ShamapMark(
+            at: _time((entry.value as Map)['at']),
+            byName: (entry.value as Map)['byName'] as String? ?? '',
+          ),
+    };
+  }
+
   static ShamapChange fromMap(String id, Map<String, dynamic> data) {
     // A row from the first preview (02/12) held one step in `kind`.
     final kind = data['kind'];
@@ -45,6 +57,7 @@ abstract final class ShamapChangeModel {
         eventDeleted: data['eventDeleted'] == true,
         at: _time(data['at']),
         byName: data['byName'] as String? ?? '',
+        marks: _marks(data['marks']),
         handled: data['handled'] == true,
         handledAt: _time(data['handledAt']),
         handledByName: data['handledByName'] as String? ?? '',

@@ -326,7 +326,6 @@ class _ChangeRow extends StatelessWidget {
     final handled = change.handled;
     final muted = Colors.grey.shade600;
     final lines = shamapChangeLines(change);
-    final meta = shamapChangeMeta(change);
     return Opacity(
       opacity: handled ? 0.6 : 1,
       child: InkWell(
@@ -355,19 +354,7 @@ class _ChangeRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    for (final line in lines)
-                      Text(
-                        line,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: _kindColor(change.kind),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    if (meta.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(meta, style: TextStyle(fontSize: 12, color: muted)),
-                    ],
+                    for (final line in lines) _LineView(line: line),
                     if (handled) ...[
                       const SizedBox(height: 2),
                       Text(shamapHandledLine(change),
@@ -381,18 +368,6 @@ class _ChangeRow extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static Color _kindColor(ShamapChangeKind kind) {
-    switch (kind) {
-      case ShamapChangeKind.assigned:
-        return Colors.green.shade800;
-      case ShamapChangeKind.unassigned:
-      case ShamapChangeKind.eventDeleted:
-        return Colors.red.shade700;
-      case ShamapChangeKind.changed:
-        return Colors.orange.shade900;
-    }
   }
 }
 
@@ -429,6 +404,51 @@ class _EventHeader extends StatelessWidget {
           if (times.isNotEmpty) Text(times, style: detail),
         ],
       ],
+    );
+  }
+}
+
+/// One change of a row (Omer, msg 8502): "label: before ← after", each value
+/// kept whole (never broken inside a date range), the old value grey and
+/// struck through, and under it, grey, who made it and when.
+class _LineView extends StatelessWidget {
+  const _LineView({required this.line});
+
+  final ShamapChangeLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Colors.grey.shade600;
+    final mark = shamapMarkLine(line.mark);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('${line.label}:',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600)),
+              Text(
+                line.before,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: muted,
+                  decoration: TextDecoration.lineThrough,
+                ),
+              ),
+              // Points from the old value to the new one: left in RTL.
+              Icon(Icons.arrow_forward, size: 16, color: muted),
+              Text(line.after, style: const TextStyle(fontSize: 14)),
+            ],
+          ),
+          if (mark.isNotEmpty)
+            Text(mark, style: TextStyle(fontSize: 12, color: muted)),
+        ],
+      ),
     );
   }
 }

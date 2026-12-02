@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   ShamapOpenRow,
   ShamapState,
+  changedAspects,
   isNetZero,
+  nowSideFromDoc,
   openRowFromDoc,
   planShamapRows,
 } from './shamap_changes';
@@ -101,4 +103,18 @@ test('openRowFromDoc reads where the row started', () => {
     {id: 'r1', prev: {assigned: true, days: {from: 'a', to: 'b'}, location: 'א'}},
   );
   assert.deepEqual(openRowFromDoc('r2', {}), {id: 'r2', prev: {assigned: false, days: null, location: ''}});
+});
+
+test('changedAspects: each change on its own, so each gets its own who / when', () => {
+  const a = {assigned: true, days: full, location: 'א'};
+  assert.deepEqual(changedAspects(a, {...a, days: oneDay, location: 'ב'}), ['days', 'location']);
+  assert.deepEqual(changedAspects({assigned: false, days: null, location: 'א'}, {...a, location: 'ב'}),
+    ['assigned']);
+  assert.deepEqual(changedAspects(a, {assigned: false, days: null, location: 'א'}), ['assigned']);
+  assert.deepEqual(changedAspects(a, a), []);
+});
+
+test('nowSideFromDoc', () => {
+  assert.deepEqual(nowSideFromDoc({assigned: true, days: {from: 'a', to: 'b'}, location: 'ב'}),
+    {assigned: true, days: {from: 'a', to: 'b'}, location: 'ב'});
 });

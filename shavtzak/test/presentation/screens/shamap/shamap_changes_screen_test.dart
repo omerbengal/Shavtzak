@@ -104,12 +104,9 @@ void main() {
         find.text('תאריך: 10.12–12.12 · מיקום: היכל התרבות'), findsOneWidget);
     expect(find.text('התייצבות: 17:00 | התכנסות: 19:00'), findsOneWidget);
     expect(find.text('2 שינויים פתוחים'), findsOneWidget);
-    // One line per change, no place on the row (msg 8497).
-    expect(
-        find.text(
-            '- לפני: לא משובץ/ת ----> אחרי: משובץ/ת ל-10/12/2026 - 12/12/2026'),
-        findsWidgets);
-    expect(find.textContaining('מיקום: היכל התרבות ·'), findsNothing);
+    // label: before ← after, each value whole (msgs 8497 / 8502).
+    expect(find.text('משובץ/ת 10.12–12.12'), findsWidgets);
+    expect(find.text('לא משובץ/ת'), findsWidgets);
 
     await tester.tap(find.text('אבי כהן'));
     await tester.pump();
