@@ -97,3 +97,13 @@ in the same save gets only the "שובץ" row (it carries the current location).
 
 Exact row wording, empty-state texts, the order of event groups (latest change first), date format
 (dd/MM/yyyy as the old sheet line).
+
+## Round 2 (Omer, msgs 8487 / 8491, 02/12/2026)
+
+1. The event's details (days, place, hours) sit inside the grey header, under its name.
+2. "שיבוץ מרובה" members (`allowMultipleAssignments`) are never recorded.
+3. One row per member per event, the NET change only: the row keeps where the member stood when it opened (the
+   state at the last tick, or before the first change) and shows where they stand now. A further change moves
+   "now"; a row that nets to nothing (hours added then removed, assigned then removed while open) is deleted,
+   so it never shows, also not under "הצג מטופלים". A handled row is never touched: the next change opens a new
+   row from the state at that moment. "The handlers need the bottom line to pass it on" (msg 8491).

@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/data/data_sources/database_interface.dart';
 import 'package:shavtzak/data/repositories/assignment_repository.dart';
+import 'package:shavtzak/data/repositories/event_repository.dart';
+import 'package:shavtzak/domain/entities/event.dart';
 import 'package:shavtzak/domain/entities/shamap_change.dart';
 import 'package:shavtzak/presentation/bloc/category/category_bloc.dart';
 import 'package:shavtzak/presentation/bloc/category/category_event.dart';
@@ -19,6 +21,24 @@ class _FakeDb extends Fake implements DatabaseInterface {
   final changes = StreamController<List<ShamapChange>>.broadcast();
   List<ShamapChange> current = const [];
   final sets = <(String, bool)>[];
+
+  @override
+  Stream<List<Event>> watchEvents() => Stream.value([
+        Event(
+          id: 'e1',
+          name: 'ערב הוקרה',
+          startDate: DateTime(2026, 12, 10),
+          endDate: DateTime(2026, 12, 12),
+          startTime: '19:00',
+          endTime: '',
+          assemblyTime: '17:00',
+          location: 'היכל התרבות||32.1,34.8',
+          requiresArmed: false,
+          roleRequirements: const {},
+          createdAt: DateTime(2026, 12, 1),
+          updatedAt: DateTime(2026, 12, 1),
+        ),
+      ]);
 
   @override
   Stream<List<ShamapChange>> watchShamapChanges() async* {
@@ -38,7 +58,7 @@ ShamapChange row(String id, String name, {bool handled = false}) => ShamapChange
       eventName: 'ערב הוקרה',
       memberId: 'm$id',
       memberName: name,
-      kind: ShamapChangeKind.assigned,
+      assigned: true,
       days: const ShamapDays('2026-12-10', '2026-12-12'),
       location: 'היכל התרבות',
       at: DateTime(2026, 12, 2, 9, int.parse(id)),
@@ -60,8 +80,11 @@ void main() {
             activeCategories: [], archivedCategories: []));
   });
 
-  Widget app() => RepositoryProvider(
-        create: (_) => AssignmentRepository(db),
+  Widget app() => MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider(create: (_) => AssignmentRepository(db)),
+          RepositoryProvider(create: (_) => EventRepository(db)),
+        ],
         child: BlocProvider<CategoryBloc>.value(
           value: categories,
           child: const MaterialApp(home: ShamapChangesScreen()),
@@ -75,6 +98,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ערב הוקרה'), findsOneWidget);
+    // The event's details sit in the header, under its name (msg 8487).
+    expect(find.text('תאריך: 10.12–12.12 · מיקום: היכל התרבות'), findsOneWidget);
+    expect(find.text('התייצבות: 17:00 | התכנסות: 19:00'), findsOneWidget);
     expect(find.text('2 שינויים פתוחים'), findsOneWidget);
     expect(find.text('ימים: 10/12/2026 - 12/12/2026 · מיקום: היכל התרבות'),
         findsNWidgets(2));

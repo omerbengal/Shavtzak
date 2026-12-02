@@ -2,16 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/core/utils/shamap_change_rules.dart';
 import 'package:shavtzak/domain/entities/shamap_change.dart';
 
+const full = ShamapDays('2026-12-10', '2026-12-12');
+const oneDay = ShamapDays('2026-12-11', '2026-12-11');
+
 ShamapChange change(
   String id, {
   String eventId = 'e1',
-  ShamapChangeKind kind = ShamapChangeKind.assigned,
   DateTime? at,
   bool handled = false,
-  ShamapDays? days = const ShamapDays('2026-12-10', '2026-12-12'),
+  bool prevAssigned = false,
   ShamapDays? prevDays,
+  String prevLocation = 'היכל התרבות',
+  bool assigned = true,
+  ShamapDays? days = full,
   String location = 'היכל התרבות',
-  String? prevLocation,
+  bool eventDeleted = false,
 }) =>
     ShamapChange(
       id: id,
@@ -19,11 +24,13 @@ ShamapChange change(
       eventName: 'אירוע $eventId',
       memberId: 'm$id',
       memberName: 'חבר $id',
-      kind: kind,
-      days: days,
+      prevAssigned: prevAssigned,
       prevDays: prevDays,
-      location: location,
       prevLocation: prevLocation,
+      assigned: assigned,
+      days: days,
+      location: location,
+      eventDeleted: eventDeleted,
       at: at,
       byName: 'עומר',
       handled: handled,
@@ -32,46 +39,50 @@ ShamapChange change(
 void main() {
   group('formatting', () {
     test('days read dd/MM/yyyy, one day alone', () {
-      expect(formatShamapDays(const ShamapDays('2026-12-10', '2026-12-12')),
-          '10/12/2026 - 12/12/2026');
-      expect(formatShamapDays(const ShamapDays('2026-12-10', '2026-12-10')),
-          '10/12/2026');
+      expect(formatShamapDays(full), '10/12/2026 - 12/12/2026');
+      expect(formatShamapDays(oneDay), '11/12/2026');
     });
 
-    test('each kind has its title', () {
+    test('the bottom line: assigned, removed, event deleted', () {
       expect(shamapChangeTitle(change('1')), 'שובץ/ה לאירוע');
-      expect(shamapChangeTitle(change('1', kind: ShamapChangeKind.unassigned)),
-          'הוסר/ה מהאירוע');
+      final removed = change('1',
+          prevAssigned: true, prevDays: full, assigned: false, days: null);
+      expect(removed.kind, ShamapChangeKind.unassigned);
+      expect(shamapChangeTitle(removed), 'הוסר/ה מהאירוע');
+      expect(shamapChangeDetails(removed), 'היה/תה רשום/ה ל: 10/12/2026 - 12/12/2026');
       expect(
-          shamapChangeTitle(change('1', kind: ShamapChangeKind.eventDeleted)),
+          shamapChangeTitle(change('1',
+              prevAssigned: true,
+              prevDays: full,
+              assigned: false,
+              days: null,
+              eventDeleted: true)),
           'האירוע נמחק');
-      expect(
-        shamapChangeTitle(change('1',
-            kind: ShamapChangeKind.days,
-            prevDays: const ShamapDays('2026-12-10', '2026-12-12'),
-            days: const ShamapDays('2026-12-11', '2026-12-11'))),
-        'הימים השתנו: 10/12/2026 - 12/12/2026 ← 11/12/2026',
-      );
-      expect(
-        shamapChangeTitle(change('1',
-            kind: ShamapChangeKind.location, prevLocation: '', location: 'ב')),
-        'המיקום השתנה: ללא מיקום ← ב',
-      );
     });
 
-    test('details: days + place to enter, or what was entered for a removal', () {
-      expect(shamapChangeDetails(change('1')),
-          'ימים: 10/12/2026 - 12/12/2026 · מיקום: היכל התרבות');
-      expect(
-        shamapChangeDetails(change('1',
-            kind: ShamapChangeKind.unassigned,
-            days: null,
-            prevDays: const ShamapDays('2026-12-10', '2026-12-10'))),
-        'היה/תה רשום/ה ל: 10/12/2026',
-      );
+    test('a changed member: only what differs between the start and now', () {
+      final days = change('1', prevAssigned: true, prevDays: full, days: oneDay);
+      expect(days.kind, ShamapChangeKind.changed);
+      expect(shamapChangeTitle(days),
+          'הימים: 10/12/2026 - 12/12/2026 ← 11/12/2026');
+      final both = change('1',
+          prevAssigned: true,
+          prevDays: full,
+          days: oneDay,
+          prevLocation: '',
+          location: 'ב');
+      expect(shamapChangeTitle(both),
+          'הימים: 10/12/2026 - 12/12/2026 ← 11/12/2026 · המיקום: ללא מיקום ← ב');
+      expect(shamapChangeDetails(both), 'ימים: 11/12/2026 · מיקום: ב');
     });
 
-    test('meta: time and who changed it', () {
+    test('assigned and moved while open still reads "assigned", with the current place', () {
+      final row = change('1', prevLocation: 'א', location: 'ב');
+      expect(shamapChangeTitle(row), 'שובץ/ה לאירוע');
+      expect(shamapChangeDetails(row), 'ימים: 10/12/2026 - 12/12/2026 · מיקום: ב');
+    });
+
+    test('meta: time and who changed it last', () {
       expect(shamapChangeMeta(change('1', at: DateTime(2026, 12, 2, 9, 5))),
           '02/12 09:05 · עומר');
     });

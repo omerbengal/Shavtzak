@@ -18,7 +18,7 @@ String formatShamapDays(ShamapDays days) => days.from == days.to
 
 String _place(String location) => location.isEmpty ? 'ללא מיקום' : location;
 
-/// What changed, in one line.
+/// The bottom line, in one line: what the home unit has to be told.
 String shamapChangeTitle(ShamapChange change) {
   switch (change.kind) {
     case ShamapChangeKind.assigned:
@@ -27,18 +27,21 @@ String shamapChangeTitle(ShamapChange change) {
       return 'הוסר/ה מהאירוע';
     case ShamapChangeKind.eventDeleted:
       return 'האירוע נמחק';
-    case ShamapChangeKind.days:
+    case ShamapChangeKind.changed:
       final before = change.prevDays;
       final after = change.days;
-      if (before == null || after == null) return 'הימים השתנו';
-      return 'הימים השתנו: ${formatShamapDays(before)} ← ${formatShamapDays(after)}';
-    case ShamapChangeKind.location:
-      return 'המיקום השתנה: ${_place(change.prevLocation ?? '')} ← ${_place(change.location)}';
+      final parts = [
+        if (before != null && after != null && before != after)
+          'הימים: ${formatShamapDays(before)} ← ${formatShamapDays(after)}',
+        if (change.prevLocation != change.location)
+          'המיקום: ${_place(change.prevLocation)} ← ${_place(change.location)}',
+      ];
+      return parts.isEmpty ? 'עודכן/ה' : parts.join(' · ');
   }
 }
 
-/// The details under the title: the days and the place to enter, or, for a
-/// removal, what was entered before.
+/// The details under the title: the days and the place to enter now, or, for
+/// a removal, what was entered before.
 String shamapChangeDetails(ShamapChange change) {
   switch (change.kind) {
     case ShamapChangeKind.unassigned:
@@ -46,8 +49,7 @@ String shamapChangeDetails(ShamapChange change) {
       final before = change.prevDays;
       return before == null ? '' : 'היה/תה רשום/ה ל: ${formatShamapDays(before)}';
     case ShamapChangeKind.assigned:
-    case ShamapChangeKind.days:
-    case ShamapChangeKind.location:
+    case ShamapChangeKind.changed:
       final days = change.days;
       return [
         if (days != null) 'ימים: ${formatShamapDays(days)}',
@@ -62,7 +64,7 @@ String _two(int value) => value.toString().padLeft(2, '0');
 String formatShamapMoment(DateTime moment) =>
     '${_two(moment.day)}/${_two(moment.month)} ${_two(moment.hour)}:${_two(moment.minute)}';
 
-/// Who made the change and when.
+/// Who made the last change and when.
 String shamapChangeMeta(ShamapChange change) {
   final at = change.at;
   return [

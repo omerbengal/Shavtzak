@@ -4,12 +4,19 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/debug/logger.dart';
 import '../../../core/utils/shamap_change_rules.dart';
 import '../../../data/repositories/assignment_repository.dart';
+import '../../../data/repositories/event_repository.dart';
+import '../../../domain/entities/event.dart';
 import '../../../domain/entities/category.dart';
 import '../../../domain/entities/shamap_change.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_event.dart';
 import '../../bloc/category/category_state.dart';
-import '../attendance/attendance_events_screen.dart' show AttendanceHomeButton;
+import '../attendance/attendance_events_screen.dart'
+    show
+        AttendanceHomeButton,
+        attendanceEventDays,
+        displayLocation,
+        eventTimeFields;
 import '../task/task_style.dart';
 import '../team_task/widgets/team_task_style.dart' show TeamTaskStyle;
 
@@ -30,6 +37,7 @@ class ShamapChangesScreen extends StatefulWidget {
 
 class _ShamapChangesScreenState extends State<ShamapChangesScreen> {
   late final Stream<List<ShamapChange>> _changes;
+  late final Stream<List<Event>> _events;
   bool _showHandled = false;
 
   /// Ticks and unticks made here that the stream has not brought back yet.
@@ -39,6 +47,7 @@ class _ShamapChangesScreenState extends State<ShamapChangesScreen> {
   void initState() {
     super.initState();
     _changes = context.read<AssignmentRepository>().watchShamapChanges();
+    _events = context.read<EventRepository>().watchEvents();
     final categories = context.read<CategoryBloc>();
     if (categories.state is! CategoriesLoaded &&
         categories.state is! CategoryLoading) {
@@ -52,11 +61,13 @@ class _ShamapChangesScreenState extends State<ShamapChangesScreen> {
           .read<AssignmentRepository>()
           .setShamapChangeHandled(change.id, handled);
     } catch (error) {
-      Logger.warning('shamapChangeHandledFailed', {'changeId': change.id, 'error': '$error'});
+      Logger.warning('shamapChangeHandledFailed',
+          {'changeId': change.id, 'error': '$error'});
       if (!mounted) return;
       setState(() => _pending.remove(change.id));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('הסימון של ${change.memberName} לא נשמר, נסו שוב')),
+        SnackBar(
+            content: Text('הסימון של ${change.memberName} לא נשמר, נסו שוב')),
       );
     }
   }
@@ -110,55 +121,68 @@ class _ShamapChangesScreenState extends State<ShamapChangesScreen> {
             ];
             int? colorOf(String? id) =>
                 all.where((c) => c.id == id).firstOrNull?.colorValue;
-            return StreamBuilder<List<ShamapChange>>(
-              stream: _changes,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Text('לא הצלחנו לטעון את השינויים',
-                        style: TextStyle(color: Colors.grey.shade700)),
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final changes = snapshot.data!;
-                // A tick the stream now carries needs no overlay any more.
-                for (final change in changes) {
-                  if (_pending[change.id] == change.handled) {
-                    _pending.remove(change.id);
-                  }
-                }
-                final open = openShamapCount(changes, pending: _pending);
-                final groups = groupShamapChanges(changes,
-                    showHandled: _showHandled, pending: _pending);
-                return Column(
-                  children: [
-                    _TopBar(
-                      open: open,
-                      showHandled: _showHandled,
-                      onShowHandled: (value) {
-                        Logger.action('toggle:shamapShowHandled', {'on': value});
-                        setState(() => _showHandled = value);
-                      },
-                    ),
-                    Expanded(
-                      child: groups.isEmpty
-                          ? const _Empty()
-                          : ListView(
-                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
-                              children: [
-                                for (final group in groups)
-                                  _EventSection(
-                                    key: ValueKey('shamap-event-${group.eventId}'),
-                                    group: group,
-                                    color: colorOf(group.categoryId),
-                                    onHandled: _setHandled,
-                                  ),
-                              ],
-                            ),
-                    ),
-                  ],
+            return StreamBuilder<List<Event>>(
+              stream: _events,
+              builder: (context, eventsSnapshot) {
+                final events = {
+                  for (final event in eventsSnapshot.data ?? const <Event>[])
+                    event.id: event,
+                };
+                return StreamBuilder<List<ShamapChange>>(
+                  stream: _changes,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text('לא הצלחנו לטעון את השינויים',
+                            style: TextStyle(color: Colors.grey.shade700)),
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final changes = snapshot.data!;
+                    // A tick the stream now carries needs no overlay any more.
+                    for (final change in changes) {
+                      if (_pending[change.id] == change.handled) {
+                        _pending.remove(change.id);
+                      }
+                    }
+                    final open = openShamapCount(changes, pending: _pending);
+                    final groups = groupShamapChanges(changes,
+                        showHandled: _showHandled, pending: _pending);
+                    return Column(
+                      children: [
+                        _TopBar(
+                          open: open,
+                          showHandled: _showHandled,
+                          onShowHandled: (value) {
+                            Logger.action(
+                                'toggle:shamapShowHandled', {'on': value});
+                            setState(() => _showHandled = value);
+                          },
+                        ),
+                        Expanded(
+                          child: groups.isEmpty
+                              ? const _Empty()
+                              : ListView(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 4, 12, 88),
+                                  children: [
+                                    for (final group in groups)
+                                      _EventSection(
+                                        key: ValueKey(
+                                            'shamap-event-${group.eventId}'),
+                                        group: group,
+                                        event: events[group.eventId],
+                                        color: colorOf(group.categoryId),
+                                        onHandled: _setHandled,
+                                      ),
+                                  ],
+                                ),
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             );
@@ -241,11 +265,15 @@ class _EventSection extends StatelessWidget {
   const _EventSection({
     super.key,
     required this.group,
+    required this.event,
     required this.color,
     required this.onHandled,
   });
 
   final ShamapEventGroup group;
+
+  /// The live event, for its details in the header; null once deleted.
+  final Event? event;
   final int? color;
   final void Function(ShamapChange change, bool handled) onHandled;
 
@@ -268,10 +296,7 @@ class _EventSection extends StatelessWidget {
           Container(
             color: TeamTaskStyle.categoryHeader(color),
             padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
-            child: Text(
-              group.eventName.isEmpty ? 'אירוע' : group.eventName,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
+            child: _EventHeader(name: group.eventName, event: event),
           ),
           for (var i = 0; i < group.changes.length; i++) ...[
             if (i > 0) const Divider(height: 1),
@@ -364,9 +389,45 @@ class _ChangeRow extends StatelessWidget {
       case ShamapChangeKind.unassigned:
       case ShamapChangeKind.eventDeleted:
         return Colors.red.shade700;
-      case ShamapChangeKind.days:
-      case ShamapChangeKind.location:
+      case ShamapChangeKind.changed:
         return Colors.orange.shade900;
     }
+  }
+}
+
+/// The event's name and, under it inside the tinted header, its details
+/// (Omer, msg 8487): days, place, hours. A deleted event shows its name only.
+class _EventHeader extends StatelessWidget {
+  const _EventHeader({required this.name, required this.event});
+
+  final String name;
+  final Event? event;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = event;
+    const detail = TextStyle(fontSize: 12, color: TaskStyle.neutralText);
+    final location = current == null ? '' : displayLocation(current.location);
+    final times = current == null ? '' : eventTimeFields(current);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          (current?.name ?? name).isEmpty ? 'אירוע' : (current?.name ?? name),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        if (current != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            [
+              'תאריך: ${attendanceEventDays(current)}',
+              if (location.isNotEmpty) 'מיקום: $location',
+            ].join(' · '),
+            style: detail,
+          ),
+          if (times.isNotEmpty) Text(times, style: detail),
+        ],
+      ],
+    );
   }
 }

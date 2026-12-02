@@ -1,7 +1,8 @@
 import 'package:equatable/equatable.dart';
 
-/// What changed for a member in an event ("שינויים לשמ"פ").
-enum ShamapChangeKind { assigned, unassigned, days, location, eventDeleted }
+/// The bottom line of a row ("שינויים לשמ"פ"): derived from where the member
+/// stood when the row opened and where they stand now.
+enum ShamapChangeKind { assigned, unassigned, changed, eventDeleted }
 
 /// The days a member comes to an event, both `yyyy-MM-dd`.
 class ShamapDays extends Equatable {
@@ -14,9 +15,12 @@ class ShamapDays extends Equatable {
   List<Object?> get props => [from, to];
 }
 
-/// One row of the שמ"פ changes feed (02/12/2026): a change in an event marked
-/// "להתריע על שינויים בשיבוצים" that touches a non-permanent member. Written
-/// only by the backend; ticking it ([handled]) hides it for everyone.
+/// One row of the שמ"פ changes feed (02/12/2026): the NET change for one
+/// non-permanent member in an event marked "להתריע על שינויים בשיבוצים"
+/// (Omer, msgs 8487 / 8491: one row per member, the bottom line only). The
+/// backend keeps one open row per member and moves it as further changes come;
+/// a row that nets to nothing is deleted. Ticking it ([handled]) hides it for
+/// everyone; the next change opens a new row.
 class ShamapChange extends Equatable {
   final String id;
   final String eventId;
@@ -24,19 +28,20 @@ class ShamapChange extends Equatable {
   final String? categoryId;
   final String memberId;
   final String memberName;
-  final ShamapChangeKind kind;
 
-  /// The member's days after the change; null when they no longer come.
-  final ShamapDays? days;
-
-  /// The days before (a removal, moved days, a deleted event).
+  /// Where the member stood when the row opened.
+  final bool prevAssigned;
   final ShamapDays? prevDays;
-  final String location;
+  final String prevLocation;
 
-  /// The location before (a location change only).
-  final String? prevLocation;
+  /// Where the member stands now.
+  final bool assigned;
+  final ShamapDays? days;
+  final String location;
+  final bool eventDeleted;
+
+  /// The last change: when and by whom.
   final DateTime? at;
-  final String byId;
   final String byName;
   final bool handled;
   final DateTime? handledAt;
@@ -49,18 +54,26 @@ class ShamapChange extends Equatable {
     this.categoryId,
     required this.memberId,
     required this.memberName,
-    required this.kind,
-    this.days,
+    this.prevAssigned = false,
     this.prevDays,
+    this.prevLocation = '',
+    this.assigned = false,
+    this.days,
     this.location = '',
-    this.prevLocation,
+    this.eventDeleted = false,
     this.at,
-    this.byId = '',
     this.byName = '',
     this.handled = false,
     this.handledAt,
     this.handledByName = '',
   });
+
+  ShamapChangeKind get kind {
+    if (eventDeleted) return ShamapChangeKind.eventDeleted;
+    if (!prevAssigned && assigned) return ShamapChangeKind.assigned;
+    if (prevAssigned && !assigned) return ShamapChangeKind.unassigned;
+    return ShamapChangeKind.changed;
+  }
 
   ShamapChange copyWith({bool? handled}) => ShamapChange(
         id: id,
@@ -69,13 +82,14 @@ class ShamapChange extends Equatable {
         categoryId: categoryId,
         memberId: memberId,
         memberName: memberName,
-        kind: kind,
-        days: days,
+        prevAssigned: prevAssigned,
         prevDays: prevDays,
-        location: location,
         prevLocation: prevLocation,
+        assigned: assigned,
+        days: days,
+        location: location,
+        eventDeleted: eventDeleted,
         at: at,
-        byId: byId,
         byName: byName,
         handled: handled ?? this.handled,
         handledAt: handledAt,
@@ -90,13 +104,14 @@ class ShamapChange extends Equatable {
         categoryId,
         memberId,
         memberName,
-        kind,
-        days,
+        prevAssigned,
         prevDays,
-        location,
         prevLocation,
+        assigned,
+        days,
+        location,
+        eventDeleted,
         at,
-        byId,
         byName,
         handled,
         handledAt,
