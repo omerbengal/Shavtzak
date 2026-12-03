@@ -376,11 +376,26 @@ class _CategoryManagementDialogState extends State<CategoryManagementDialog> {
             color: isArchived ? Colors.grey : Colors.black,
           ),
         ),
-        subtitle: Text(
-          isArchived ? 'בארכיון' : 'פעיל',
-          style: TextStyle(
-            color: isArchived ? Colors.grey : Colors.green,
-          ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              isArchived ? 'בארכיון' : 'פעיל',
+              style: TextStyle(
+                color: isArchived ? Colors.grey : Colors.green,
+              ),
+            ),
+            // The category's שמ"פ switch is on (Omer, msg 8702).
+            if (!isArchived && category.trackShamapChanges)
+              Text(
+                'מעקב שינויים דולק',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.green.shade700,
+                ),
+              ),
+          ],
         ),
         trailing: Directionality(
           textDirection: TextDirection.ltr,
@@ -853,6 +868,7 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
   late final FocusNode _focusNode;
   bool _isSaving = false;
   int? _selectedColorValue;
+  bool _trackShamapChanges = false;
 
   @override
   void initState() {
@@ -860,6 +876,7 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
     _controller = TextEditingController(text: widget.category.name);
     _focusNode = createRtlCursorFixedFocusNode(_controller);
     _selectedColorValue = widget.category.colorValue;
+    _trackShamapChanges = widget.category.trackShamapChanges;
   }
 
   @override
@@ -898,6 +915,22 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
               selectedColorValue: _selectedColorValue,
               onChanged: (value) => setState(() => _selectedColorValue = value),
             ),
+            const SizedBox(height: 8),
+            // The category's שמ"פ switch (Omer, msg 8697): on = every event
+            // in it is tracked, whatever the event's own switch says.
+            SwitchListTile(
+              key: const Key('category-track-shamap'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('מעקב שינויים לשמ"פ'),
+              subtitle: const Text(
+                'מעכשיו כל שינוי לחבר צוות לא קבוע בכל האירועים של הקטגוריה יופיע במסך "שינויים לשמ"פ"',
+              ),
+              value: _trackShamapChanges,
+              onChanged: (v) {
+                Logger.action('toggle:categoryTrackShamap', {'categoryId': category.id, 'on': v});
+                setState(() => _trackShamapChanges = v);
+              },
+            ),
           ],
         ),
         actions: [
@@ -932,7 +965,10 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
                     final nameChanged =
                         trimmedName.isNotEmpty && trimmedName != freshCategory.name;
                     final colorChanged = _selectedColorValue != freshCategory.colorValue;
-                    if (trimmedName.isEmpty || (!nameChanged && !colorChanged)) {
+                    final trackChanged =
+                        _trackShamapChanges != freshCategory.trackShamapChanges;
+                    if (trimmedName.isEmpty ||
+                        (!nameChanged && !colorChanged && !trackChanged)) {
                       return;
                     }
                     setState(() => _isSaving = true);
@@ -940,6 +976,7 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
                       name: trimmedName,
                       colorValue: _selectedColorValue,
                       clearColorValue: _selectedColorValue == null,
+                      trackShamapChanges: _trackShamapChanges,
                     );
                     final result = await _waitForCategoryAction(
                       (completion) => context.read<CategoryBloc>().add(

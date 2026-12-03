@@ -100,6 +100,12 @@ import {
   stateFromTracking,
 } from './shamap_changes';
 import {
+  categoryEventsToResync,
+  isShamapTracked,
+  keepCategoryShamapFlag,
+  shamapCategoryFlagChange,
+} from './shamap_category';
+import {
   applyAttendanceMark,
   attendanceDocId,
   attendanceRole,
@@ -2871,15 +2877,19 @@ async function recordShamapChangesForEvent(
 ): Promise<void> {
   const eventRef = db.collection(collections.events).doc(eventId);
   const trackingRef = db.collection(collections.shamapTracking).doc(eventId);
+  // The categories (and their שמ"פ switch) live in utilities/Lists.
+  const listsRef = db.collection('utilities').doc('Lists');
   await db.runTransaction(async (transaction) => {
-    const [eventSnap, trackingSnap] = await transaction.getAll(eventRef, trackingRef);
+    const [eventSnap, trackingSnap, listsSnap] = await transaction.getAll(eventRef, trackingRef, listsRef);
     const tracking = trackingSnap.exists ? (trackingSnap.data() ?? {}) : null;
     const active = tracking?.['active'] === true;
     const event = eventSnap.exists ? (eventSnap.data() ?? {}) : null;
-    // An event waiting for its deletion cascade is gone for the feed: its
-    // rows already say "האירוע נמחק" and the baseline must not reopen.
-    const on = event?.['trackShamapChanges'] === true &&
-      event?.[EVENT_DELETION_PENDING_FIELD] !== true;
+    const categories = getCategoriesArray(listsSnap.exists ? (listsSnap.data() ?? {}) : {});
+    // Tracked = its own switch or its category's (Omer, msg 8697). An event
+    // waiting for its deletion cascade is gone for the feed: its rows
+    // already say "האירוע נמחק" and the baseline must not reopen.
+    const on = event != null && isShamapTracked(event, categories) &&
+      event[EVENT_DELETION_PENDING_FIELD] !== true;
     if (event == null || !on) {
       if (active) {
         transaction.set(trackingRef, {active: false, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
@@ -7012,10 +7022,11 @@ async function executeMutation(
         auditAfter = category;
         categories = [...categories, category];
       } else if (operation === 'category.update') {
-        const category = payload['category'] as Record<string, unknown>;
-        const categoryId = requireString(category['id'], 'category.id');
+        const categoryId = requireString((payload['category'] as Record<string, unknown>)['id'], 'category.id');
         auditEntityId = categoryId;
         auditBefore = categories.find((item) => item['id'] === categoryId) ?? null;
+        // An older build sends no שמ"פ switch: keep the stored one.
+        const category = keepCategoryShamapFlag(auditBefore, payload['category'] as Record<string, unknown>);
         auditAfter = category;
         auditDetails = {
           count: categories.length,
@@ -7054,6 +7065,27 @@ async function executeMutation(
         before: auditBefore,
         after: auditAfter,
       });
+      // The category's שמ"פ switch moved (or a tracking category was deleted
+      // for good): bring its events up to date now, so tracking starts at the
+      // moment of the switch and stops with it (Omer, msgs 8697 / 8702).
+      const shamapChange = shamapCategoryFlagChange(
+        auditBefore,
+        operation === 'category.permanentlyDelete' ? null : (auditAfter ?? auditBefore),
+      );
+      if (shamapChange != null) {
+        const eventsSnap = await db.collection(collections.events)
+          .where('categoryId', '==', auditEntityId)
+          .get();
+        await recordShamapChanges(
+          collections,
+          categoryEventsToResync(
+            eventsSnap.docs.map((doc) => ({id: doc.id, data: doc.data()})),
+            shamapChange,
+            israelToday(Date.now()),
+          ),
+          actor,
+        );
+      }
       return {ok: true};
     }
 

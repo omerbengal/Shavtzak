@@ -163,4 +163,74 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  // The שמ"פ switch per category (Omer, msgs 8697 / 8702).
+  testWidgets(
+    'the list says "מעקב שינויים דולק" in small green under a tracking category only',
+    (tester) async {
+      await pumpTestApp(tester);
+      categoryBloc.add(const LoadCategories());
+      await emitCategories(tester, [
+        testCategory,
+        Category(
+          id: 'c2',
+          name: 'קטגוריה במעקב',
+          sortOrder: 1,
+          trackShamapChanges: true,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ]);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final label = find.text('מעקב שינויים דולק');
+      expect(label, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.ancestor(of: find.text('קטגוריה במעקב'), matching: find.byType(ListTile)),
+          matching: label,
+        ),
+        findsOneWidget,
+      );
+      final text = tester.widget<Text>(label);
+      expect(text.style?.color, Colors.green.shade700);
+      expect(text.style?.fontSize, lessThan(14));
+    },
+  );
+
+  testWidgets(
+    'the edit dialog has the switch, and saving sends the category with it on',
+    (tester) async {
+      when(categoryRepo.updateCategory(any))
+          .thenAnswer((invocation) async => invocation.positionalArguments.first as Category);
+      await pumpTestApp(tester);
+      categoryBloc.add(const LoadCategories());
+      await emitCategories(tester, [testCategory]);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('קטגוריה לבדיקה'));
+      await tester.pumpAndSettle();
+
+      final switchTile = find.widgetWithText(SwitchListTile, 'מעקב שינויים לשמ"פ');
+      expect(switchTile, findsOneWidget);
+      expect(tester.widget<SwitchListTile>(switchTile).value, isFalse);
+
+      await tester.tap(switchTile);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(switchTile).value, isTrue);
+
+      await tester.runAsync(() async {
+        await tester.tap(find.text('שמור'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      final saved = verify(categoryRepo.updateCategory(captureAny)).captured.single as Category;
+      expect(saved.id, 'c1');
+      expect(saved.trackShamapChanges, isTrue);
+      expect(saved.name, 'קטגוריה לבדיקה');
+    },
+  );
 }
