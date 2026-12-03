@@ -14,7 +14,12 @@ class ShamapChangeLine {
   final String after;
   final ShamapMark mark;
 
-  const ShamapChangeLine(this.label, this.before, this.after, this.mark);
+  /// The after value is bad news, shown red (the event was deleted, Omer,
+  /// msg 8667); otherwise the usual green.
+  final bool alarm;
+
+  const ShamapChangeLine(this.label, this.before, this.after, this.mark,
+      {this.alarm = false});
 }
 
 /// `yyyy-MM-dd` as `d.M`, the event header's day format.
@@ -55,8 +60,14 @@ List<ShamapChangeLine> shamapChangeLines(ShamapChange change) {
       ];
     case ShamapChangeKind.eventDeleted:
       return [
-        ShamapChangeLine('שיבוץ', _assignedFor(change.prevDays), 'האירוע נמחק',
-            mark('assigned')),
+        // The days the member had: before the row opened, else at the
+        // deletion (assigned only since the row opened).
+        ShamapChangeLine(
+            'שיבוץ',
+            _assignedFor(change.prevAssigned ? change.prevDays : change.days),
+            'האירוע נמחק',
+            mark('assigned'),
+            alarm: true),
       ];
     case ShamapChangeKind.changed:
       final before = change.prevDays;
@@ -166,6 +177,10 @@ List<ShamapEventGroup> groupShamapChanges(
       ),
   ];
 }
+
+/// Whether [group]'s event was deleted (its rows say so), for the header.
+bool shamapGroupEventDeleted(ShamapEventGroup group) =>
+    group.changes.any((change) => change.eventDeleted);
 
 /// How many rows still wait for someone.
 int openShamapCount(List<ShamapChange> changes,

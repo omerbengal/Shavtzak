@@ -226,11 +226,20 @@ export function planShamapRows(args: {
   const plans: ShamapRowPlan[] = [];
   for (const memberId of Array.from(touched).sort()) {
     const open = openRows.get(memberId);
+    const atLive = memberSide(live, memberId);
+    // A deleted event keeps the days the member was assigned in it, so the
+    // row can say what was cancelled.
     const now: ShamapSide = deleting
-      ? {assigned: false, days: null, location: live.location}
-      : memberSide(live, memberId);
+      ? {assigned: false, days: atLive.days, location: live.location}
+      : atLive;
     const from = open?.prev ?? memberSide(prev, memberId);
-    if (isNetZero(from, now, deleting)) {
+    // Deleting (Omer, msg 8667): bigger than a removal, every member assigned
+    // at the deletion gets "האירוע נמחק", even one assigned only since their
+    // open row; only a member in it neither before nor at the end nets out.
+    const netZero = deleting
+      ? !from.assigned && !atLive.assigned
+      : isNetZero(from, now, false);
+    if (netZero) {
       if (open != null) plans.push({op: 'delete', id: open.id, memberId});
     } else if (open != null) {
       plans.push({op: 'update', id: open.id, memberId, now, eventDeleted: deleting});

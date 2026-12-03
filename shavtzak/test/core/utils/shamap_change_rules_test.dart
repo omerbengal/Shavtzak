@@ -98,6 +98,39 @@ void main() {
           'האירוע נמחק');
     });
 
+    // Omer, msg 8667: a deleted event is bigger than a removal.
+    test('event deleted: one alarm line, the days the member had', () {
+      final wasAssigned = shamapChangeLines(change('1',
+              prevAssigned: true,
+              prevDays: oneDay,
+              assigned: false,
+              days: oneDay,
+              eventDeleted: true))
+          .single;
+      expect([wasAssigned.label, wasAssigned.before, wasAssigned.after],
+          ['שיבוץ', 'משובץ/ת 11.12', 'האירוע נמחק']);
+      expect(wasAssigned.alarm, isTrue);
+      // Assigned only since the row opened: still the days they had.
+      final newlyAssigned = shamapChangeLines(change('1',
+              prevAssigned: false,
+              assigned: false,
+              days: full,
+              eventDeleted: true))
+          .single;
+      expect(newlyAssigned.before, 'משובץ/ת \u206610.12–12.12\u2069');
+      expect(newlyAssigned.alarm, isTrue);
+      expect(shamapChangeLines(change('1', at: at)).single.alarm, isFalse);
+    });
+
+    test('a group whose rows say the event was deleted', () {
+      final groups = groupShamapChanges([
+        change('a', eventId: 'e1', eventDeleted: true, assigned: false),
+        change('b', eventId: 'e2'),
+      ], showHandled: false);
+      expect({for (final g in groups) g.eventId: shamapGroupEventDeleted(g)},
+          {'e1': true, 'e2': false});
+    });
+
     test('a changed member: one line per change, each with its own who / when',
         () {
       final both = ShamapChange(
