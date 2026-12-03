@@ -24,7 +24,9 @@ import '../team_task/widgets/team_task_style.dart' show TeamTaskStyle;
 /// "נוכחות באירועים" (02/12/2026): today's events under their categories,
 /// each card with its hours, location, what the event has and its
 /// "X מתוך Y הגיעו"; a search over the name, the category and the location
-/// (Omer, msg 8414). A tap opens the event's marking screen.
+/// (Omer, msg 8414). A tap opens the event's marking screen. At the bottom a
+/// folded "אירועי עבר" section (msg 8616): events whose last day has passed,
+/// newest first, [pastPageSize] at a time, opening the same screen read only.
 class AttendanceEventsScreen extends StatefulWidget {
   const AttendanceEventsScreen({super.key, this.now});
 
@@ -35,9 +37,14 @@ class AttendanceEventsScreen extends StatefulWidget {
   State<AttendanceEventsScreen> createState() => _AttendanceEventsScreenState();
 }
 
+/// How many past events the section shows before "הצג עוד".
+const int pastPageSize = 20;
+
 class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
   final _searchController = TextEditingController();
   String _query = '';
+  bool _pastExpanded = false;
+  int _pastShown = pastPageSize;
   late final Stream<List<Event>> _events;
 
   @override
@@ -105,18 +112,23 @@ class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final today = attendanceEvents(
-                    snapshot.data!, (widget.now ?? DateTime.now)());
-                if (today.isEmpty) return const _EmptyEvents();
-                final shown = today
-                    .where((event) => attendanceEventMatches(
-                          event,
-                          query: _query,
-                          categoryName: categoryName(event.categoryId),
-                          location: displayLocation(event.location),
-                        ))
-                    .toList();
-                final groups = groupAttendanceEvents(shown, active);
+                final now = (widget.now ?? DateTime.now)();
+                final today = attendanceEvents(snapshot.data!, now);
+                final past = pastAttendanceEvents(snapshot.data!, now);
+                if (today.isEmpty && past.isEmpty) return const _EmptyEvents();
+                bool matches(Event event) => attendanceEventMatches(
+                      event,
+                      query: _query,
+                      categoryName: categoryName(event.categoryId),
+                      location: displayLocation(event.location),
+                    );
+                final groups =
+                    groupAttendanceEvents(today.where(matches).toList(), active);
+                final pastShown = past.where(matches).toList();
+                final searching = _query.trim().isNotEmpty;
+                // A search opens the section, so its matches are seen.
+                final pastOpen = _pastExpanded || searching;
+                final pastVisible = pastShown.take(_pastShown).toList();
                 return Column(
                   children: [
                     Padding(
@@ -124,30 +136,146 @@ class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
                       child: _searchField(),
                     ),
                     Expanded(
-                      child: groups.isEmpty
-                          ? Center(
-                              child: Text(
-                                'לא נמצאו אירועים',
-                                style: TextStyle(color: Colors.grey.shade700),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                        children: [
+                          if (groups.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24),
+                              child: Center(
+                                child: Text(
+                                  today.isEmpty
+                                      ? 'אין היום אירועים'
+                                      : 'לא נמצאו אירועים היום',
+                                  style: TextStyle(color: Colors.grey.shade700),
+                                ),
                               ),
-                            )
-                          : ListView(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-                              children: [
-                                for (final group in groups)
-                                  _CategorySection(
-                                    key: ValueKey(
-                                        'attendance-category-${group.category?.id ?? 'none'}'),
-                                    group: group,
-                                  ),
-                              ],
                             ),
+                          for (final group in groups)
+                            _CategorySection(
+                              key: ValueKey(
+                                  'attendance-category-${group.category?.id ?? 'none'}'),
+                              group: group,
+                            ),
+                          if (past.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            _PastHeader(
+                              count: pastShown.length,
+                              expanded: pastOpen,
+                              onToggle: searching
+                                  ? null
+                                  : () {
+                                      Logger.action('toggle:attendancePast',
+                                          {'on': !_pastExpanded});
+                                      setState(() => _pastExpanded = !_pastExpanded);
+                                    },
+                            ),
+                            if (pastOpen) ...[
+                              const SizedBox(height: 8),
+                              if (pastShown.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Center(
+                                    child: Text('לא נמצאו אירועי עבר',
+                                        style: TextStyle(
+                                            color: Colors.grey.shade700)),
+                                  ),
+                                ),
+                              for (final event in pastVisible)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: _EventCard(
+                                    key: ValueKey('past-${event.id}'),
+                                    event: event,
+                                    categoryName: categoryName(event.categoryId),
+                                  ),
+                                ),
+                              if (pastShown.length > pastVisible.length)
+                                Center(
+                                  child: TextButton.icon(
+                                    onPressed: () {
+                                      Logger.action('tap:attendancePastMore');
+                                      setState(() => _pastShown += pastPageSize);
+                                    },
+                                    icon: const Icon(Icons.expand_more),
+                                    label: Text(
+                                        'הצג עוד (${pastShown.length - pastVisible.length})'),
+                                  ),
+                                ),
+                            ],
+                          ],
+                        ],
+                      ),
                     ),
                   ],
                 );
               },
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// The folded "אירועי עבר" header, as "אירועים שעברו" on the member's
+/// assignments screen. [onToggle] null = held open (a search is on).
+class _PastHeader extends StatelessWidget {
+  const _PastHeader({
+    required this.count,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final int count;
+  final bool expanded;
+  final VoidCallback? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Colors.grey.shade600;
+    return Material(
+      color: Colors.grey.shade100,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        key: const Key('attendance-past-header'),
+        borderRadius: BorderRadius.circular(8),
+        onTap: onToggle,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Text(
+                'אירועי עבר',
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w600, color: color),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: color.withAlpha((255 * 0.15).round()),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600, color: color),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'לצפייה בלבד',
+                style: TextStyle(fontSize: 12, color: color),
+              ),
+              const Spacer(),
+              AnimatedRotation(
+                turns: expanded ? 0.5 : 0.0,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(Icons.keyboard_arrow_down, color: color),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -247,9 +375,12 @@ class _EmptyEvents extends StatelessWidget {
 /// An event's card, with what the admin event card shows (name, what the
 /// event has, date, location, hours, participants, comments) and the meter.
 class _EventCard extends StatelessWidget {
-  const _EventCard({super.key, required this.event});
+  const _EventCard({super.key, required this.event, this.categoryName});
 
   final Event event;
+
+  /// Shown on a past event's card, which is not under a category header.
+  final String? categoryName;
 
   Widget _field(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
@@ -299,6 +430,7 @@ class _EventCard extends StatelessWidget {
                     // What the event has ("מה יש באירוע").
                     EventItemsIconsRow(choices: event.items),
                     const SizedBox(height: 4),
+                    if (categoryName != null) _field('קטגוריה', categoryName!),
                     _field('תאריך', attendanceEventDays(event)),
                     if (location.isNotEmpty) _field('מיקום', location),
                     if (times.isNotEmpty) _field('שעות', times),

@@ -22,11 +22,16 @@ import 'attendance_events_screen.dart';
 
 /// One event's attendance (02/12/2026): every assigned member once, with a
 /// checkbox. Marking is at once; unmarking asks first. Live for everyone
-/// marking at the same time.
+/// marking at the same time. An event that is not on today (a past one from
+/// "אירועי עבר", msg 8616, or a link to a future one) is read only: who
+/// arrived, no ticks (the backend refuses them anyway).
 class AttendanceEventScreen extends StatefulWidget {
-  const AttendanceEventScreen({super.key, required this.eventId});
+  const AttendanceEventScreen({super.key, required this.eventId, this.now});
 
   final String eventId;
+
+  /// Tests only: the moment the event is judged at.
+  final DateTime Function()? now;
 
   @override
   State<AttendanceEventScreen> createState() => _AttendanceEventScreenState();
@@ -170,6 +175,8 @@ class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
   }
 
   Widget _buildBody(Event event, _Data data) {
+    final now = (widget.now ?? DateTime.now)();
+    final readOnly = !isEventOnDay(event, now);
     final rows = attendanceRows(data.assignments, data.attendance);
     // A tick the stream has brought back is no longer pending.
     _pending.removeWhere((id, value) =>
@@ -186,6 +193,28 @@ class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
 
     return Column(
       children: [
+        if (readOnly)
+          Container(
+            key: const Key('attendance-read-only'),
+            width: double.infinity,
+            color: Colors.grey.shade200,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Icon(Icons.visibility_outlined,
+                    size: 18, color: Colors.grey.shade700),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isPastAttendanceEvent(event, now)
+                        ? 'האירוע הסתיים, לצפייה בלבד'
+                        : 'האירוע עוד לא התחיל, לצפייה בלבד',
+                    style: TextStyle(color: Colors.grey.shade800),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: AttendanceMeter(
@@ -256,7 +285,9 @@ class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
                           arrived: shown(row),
                           pending: _pending.containsKey(row.memberId),
                           roles: row.roleKeys.map(_roleName).join(', '),
-                          onTap: () => _toggle(row, shown(row)),
+                          onTap: readOnly
+                              ? null
+                              : () => _toggle(row, shown(row)),
                         );
                       },
                     ),
@@ -282,7 +313,9 @@ class _AttendanceTile extends StatelessWidget {
   final bool arrived;
   final bool pending;
   final String roles;
-  final VoidCallback onTap;
+
+  /// Null = read only.
+  final VoidCallback? onTap;
 
   String _two(int v) => v.toString().padLeft(2, '0');
 
@@ -306,7 +339,7 @@ class _AttendanceTile extends StatelessWidget {
             children: [
               Checkbox(
                 value: arrived,
-                onChanged: pending ? null : (_) => onTap(),
+                onChanged: pending || onTap == null ? null : (_) => onTap!(),
                 activeColor: Colors.green.shade700,
               ),
               const SizedBox(width: 4),

@@ -209,4 +209,30 @@ void main() {
       expect(isSelfMark(byManager), isFalse);
     });
   });
+
+  group('past events (read only, msg 8616)', () {
+    final now = DateTime(2026, 12, 3, 9);
+    final today = buildEvent(id: 't', name: 'היום', startDate: DateTime(2026, 12, 3));
+    final yesterday = buildEvent(id: 'y', name: 'אתמול', startDate: DateTime(2026, 12, 2));
+    final spanning = buildEvent(
+        id: 's', name: 'עד היום', startDate: DateTime(2026, 12, 1), endDate: DateTime(2026, 12, 3));
+    final lastWeek = buildEvent(
+        id: 'w', name: 'שבוע שעבר', startDate: DateTime(2026, 11, 24), endDate: DateTime(2026, 11, 26));
+    final older = buildEvent(id: 'o', name: 'ישן', startDate: DateTime(2026, 11, 25));
+    final onHold = buildEvent(
+        id: 'h', name: 'בהמתנה', startDate: DateTime(2026, 12, 1), isDeactivated: true);
+    final future = buildEvent(id: 'f', name: 'מחר', startDate: DateTime(2026, 12, 4));
+
+    test('only events whose last day has passed, latest end first, nothing on hold', () {
+      final past = pastAttendanceEvents(
+          [older, today, lastWeek, yesterday, spanning, onHold, future], now);
+      expect(past.map((e) => e.id), ['y', 'w', 'o']);
+    });
+
+    test('an event is past from the day after its last day', () {
+      expect(isPastAttendanceEvent(yesterday, now), isTrue);
+      expect(isPastAttendanceEvent(spanning, now), isFalse);
+      expect(isPastAttendanceEvent(future, now), isFalse);
+    });
+  });
 }

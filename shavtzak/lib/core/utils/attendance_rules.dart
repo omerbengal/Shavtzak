@@ -39,6 +39,27 @@ List<Event> attendanceEvents(List<Event> events, DateTime now) => events
     return byTime != 0 ? byTime : a.name.compareTo(b.name);
   });
 
+/// Whether [event]'s last day is before [now]'s day (the "אירועי עבר"
+/// section, read only, msg 8616). An end before the start = one day.
+bool isPastAttendanceEvent(Event event, DateTime now) {
+  final first = _day(event.startDate);
+  var last = _day(event.endDate);
+  if (last.isBefore(first)) last = first;
+  return last.isBefore(_day(now));
+}
+
+/// The past events (not on hold): the latest last day first, then the
+/// latest start, then by name.
+List<Event> pastAttendanceEvents(List<Event> events, DateTime now) => events
+    .where((event) => !event.isDeactivated && isPastAttendanceEvent(event, now))
+    .toList()
+  ..sort((a, b) {
+    final byEnd = _day(b.endDate).compareTo(_day(a.endDate));
+    if (byEnd != 0) return byEnd;
+    final byStart = b.startDate.compareTo(a.startDate);
+    return byStart != 0 ? byStart : a.name.compareTo(b.name);
+  });
+
 /// "X מתוך Y": [arrived] of the [total] distinct assigned members.
 class AttendanceCount extends Equatable {
   final int arrived;

@@ -45,3 +45,14 @@ New operation `attendance.selfMark` (`{eventId}`), `functions/src/index.ts`, rul
   `core/utils/attendance_rules.dart`.
 - `SelfCheckInBar` (`presentation/screens/user/self_check_in_bar.dart`): first thing under the
   card's title; a timer rebuilds it when the window opens or closes.
+
+## Same release: "אירועי עבר" on the attendance screen (Omer msg 8616)
+
+- At the bottom of `/attendance`, a folded section "אירועי עבר (N) לצפייה בלבד" (styled like
+  "אירועים שעברו" on the member's assignments screen): events whose last day is before today, not on
+  hold, latest end first, 20 at a time with "הצג עוד". Each card shows its category (it is not under
+  a category header) and the "X מתוך Y הגיעו" meter.
+- The search covers the past events too and holds the section open while it is on.
+- `/attendance/<eventId>` for an event not on today is read only: a grey bar "האירוע הסתיים, לצפייה
+  בלבד" (or "עוד לא התחיל"), the rows and "הגיע ב-..." lines, no ticks. Server unchanged (it already
+  refuses marks outside the event's days).

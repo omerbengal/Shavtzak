@@ -69,9 +69,11 @@ class _FakeDb extends Fake implements DatabaseInterface {
 void main() {
   late _FakeDb db;
   late _MockRoleBloc roles;
+  DateTime? now;
 
   setUp(() {
     db = _FakeDb();
+    now = null;
     roles = _MockRoleBloc();
     whenListen(roles, const Stream<RoleState>.empty(), initialState: const RolesLoaded([]));
   });
@@ -83,7 +85,9 @@ void main() {
         ],
         child: BlocProvider<RoleBloc>.value(
           value: roles,
-          child: const MaterialApp(home: AttendanceEventScreen(eventId: 'e1')),
+          child: MaterialApp(
+              home: AttendanceEventScreen(
+                  eventId: 'e1', now: () => now ?? DateTime(2026, 12, 2, 9))),
         ),
       );
 
@@ -167,5 +171,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('אבי כהן'), findsNothing);
     expect(find.text('רון לוי'), findsOneWidget);
+  });
+
+  testWidgets('a past event is read only: who arrived, no ticks (msg 8616)', (tester) async {
+    now = DateTime(2026, 12, 5, 9);
+    db.current = [
+      EventAttendance(
+        eventId: 'e1',
+        memberId: 'p2',
+        arrived: true,
+        markedAt: DateTime(2026, 12, 2, 9, 5),
+        markedByName: 'דנה',
+      ),
+    ];
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('האירוע הסתיים, לצפייה בלבד'), findsOneWidget);
+    expect(find.text('1 מתוך 2 הגיעו'), findsOneWidget);
+    expect(find.text('הגיע ב-09:05 · דנה'), findsOneWidget);
+
+    await tester.tap(find.text('רון לוי'));
+    await tester.tap(find.text('אבי כהן'));
+    await tester.pumpAndSettle();
+    expect(db.sets, isEmpty);
+    expect(find.text('לבטל את סימון ההגעה של אבי כהן?'), findsNothing);
+    expect(tester.widgetList<Checkbox>(find.byType(Checkbox)).every((c) => c.onChanged == null), isTrue);
   });
 }
