@@ -347,7 +347,7 @@ class _CategoryManagementDialogState extends State<CategoryManagementDialog> {
 
   /// Build a list tile for a category
   Widget _buildCategoryListTile(Category category, {required bool isArchived}) {
-    return Card(
+    final tile = Card(
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
@@ -458,6 +458,36 @@ class _CategoryManagementDialogState extends State<CategoryManagementDialog> {
                 Logger.action('open:renameDialog', {'categoryId': category.id});
                 _showRenameDialog(context, category);
               },
+      ),
+    );
+    // The category's שמ"פ switch is on (Omer, msg 8702): a small green line
+    // across the card, under the tile, so it stays on one line on a phone.
+    if (isArchived || !category.trackShamapChanges) return tile;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: Colors.grey.shade300, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          tile.child!,
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 10),
+            child: Row(
+              children: [
+                Icon(Icons.track_changes, size: 14, color: Colors.green.shade700),
+                const SizedBox(width: 4),
+                Text(
+                  'מעקב שינויים דולק',
+                  style: TextStyle(fontSize: 12, color: Colors.green.shade700),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -853,6 +883,7 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
   late final FocusNode _focusNode;
   bool _isSaving = false;
   int? _selectedColorValue;
+  bool _trackShamapChanges = false;
 
   @override
   void initState() {
@@ -860,6 +891,7 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
     _controller = TextEditingController(text: widget.category.name);
     _focusNode = createRtlCursorFixedFocusNode(_controller);
     _selectedColorValue = widget.category.colorValue;
+    _trackShamapChanges = widget.category.trackShamapChanges;
   }
 
   @override
@@ -898,6 +930,22 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
               selectedColorValue: _selectedColorValue,
               onChanged: (value) => setState(() => _selectedColorValue = value),
             ),
+            const SizedBox(height: 8),
+            // The category's שמ"פ switch (Omer, msg 8697): on = every event
+            // in it is tracked, whatever the event's own switch says.
+            SwitchListTile(
+              key: const Key('category-track-shamap'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('מעקב שינויים לשמ"פ'),
+              subtitle: const Text(
+                'מעכשיו כל שינוי לחבר צוות לא קבוע בכל האירועים של הקטגוריה יופיע במסך "שינויים לשמ"פ"',
+              ),
+              value: _trackShamapChanges,
+              onChanged: (v) {
+                Logger.action('toggle:categoryTrackShamap', {'categoryId': category.id, 'on': v});
+                setState(() => _trackShamapChanges = v);
+              },
+            ),
           ],
         ),
         actions: [
@@ -932,7 +980,10 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
                     final nameChanged =
                         trimmedName.isNotEmpty && trimmedName != freshCategory.name;
                     final colorChanged = _selectedColorValue != freshCategory.colorValue;
-                    if (trimmedName.isEmpty || (!nameChanged && !colorChanged)) {
+                    final trackChanged =
+                        _trackShamapChanges != freshCategory.trackShamapChanges;
+                    if (trimmedName.isEmpty ||
+                        (!nameChanged && !colorChanged && !trackChanged)) {
                       return;
                     }
                     setState(() => _isSaving = true);
@@ -940,6 +991,7 @@ class _EditCategoryDialogState extends State<_EditCategoryDialog> {
                       name: trimmedName,
                       colorValue: _selectedColorValue,
                       clearColorValue: _selectedColorValue == null,
+                      trackShamapChanges: _trackShamapChanges,
                     );
                     final result = await _waitForCategoryAction(
                       (completion) => context.read<CategoryBloc>().add(

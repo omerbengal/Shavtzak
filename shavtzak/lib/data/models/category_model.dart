@@ -8,6 +8,7 @@ class CategoryModel {
   final int sortOrder;
   final bool isArchived;
   final int? colorValue;
+  final bool trackShamapChanges;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -17,6 +18,7 @@ class CategoryModel {
     required this.sortOrder,
     this.isArchived = false,
     this.colorValue,
+    this.trackShamapChanges = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -29,6 +31,7 @@ class CategoryModel {
       sortOrder: entity.sortOrder,
       isArchived: entity.isArchived,
       colorValue: entity.colorValue,
+      trackShamapChanges: entity.trackShamapChanges,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     );
@@ -42,6 +45,7 @@ class CategoryModel {
       sortOrder: sortOrder,
       isArchived: isArchived,
       colorValue: colorValue,
+      trackShamapChanges: trackShamapChanges,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
@@ -58,6 +62,7 @@ class CategoryModel {
       isArchived: data['isArchived'] as bool? ?? false,
       // Handle migration - null for existing categories without a color
       colorValue: data['colorValue'] as int?,
+      trackShamapChanges: data['trackShamapChanges'] as bool? ?? false,
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       updatedAt: (data['updatedAt'] as Timestamp).toDate(),
     );
@@ -71,6 +76,7 @@ class CategoryModel {
       'sortOrder': sortOrder,
       'isArchived': isArchived,
       'colorValue': colorValue,
+      'trackShamapChanges': trackShamapChanges,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
     };
@@ -85,6 +91,7 @@ class CategoryModel {
       isArchived: json['isArchived'] as bool? ?? false,
       // Handle migration - null for existing categories without a color
       colorValue: json['colorValue'] as int?,
+      trackShamapChanges: json['trackShamapChanges'] as bool? ?? false,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
     );
@@ -98,6 +105,7 @@ class CategoryModel {
       'sortOrder': sortOrder,
       'isArchived': isArchived,
       'colorValue': colorValue,
+      'trackShamapChanges': trackShamapChanges,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };

@@ -1,8 +1,20 @@
 // The rules of the "שינויים לשמ"פ" screen (02/12/2026; spec
 // docs/superpowers/specs/2026-12-02-shmp-changes-design.md): how a change
 // reads and how the rows group by event. Pure functions.
+import '../../domain/entities/category.dart';
 import '../../domain/entities/event.dart';
 import '../../domain/entities/shamap_change.dart';
+
+/// Whether the event's category has its שמ"פ switch on (Omer, msg 8697):
+/// then the category tracks the event and the event's own switch is shown on
+/// and locked. Twin of `categoryTracksShamap` in functions/src/shamap_category.ts.
+bool categoryTracksShamap(List<Category> categories, String? categoryId) {
+  if (categoryId == null || categoryId.isEmpty) return false;
+  for (final category in categories) {
+    if (category.id == categoryId) return category.trackShamapChanges;
+  }
+  return false;
+}
 
 String _place(String location) => location.isEmpty ? 'ללא מיקום' : location;
 

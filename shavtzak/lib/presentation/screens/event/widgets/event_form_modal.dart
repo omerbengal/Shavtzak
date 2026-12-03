@@ -19,6 +19,8 @@ import '../../../../domain/entities/event_item.dart';
 import '../../../../domain/entities/participant_group.dart';
 import 'participant_group_rows.dart';
 import 'event_items_field.dart';
+import 'shamap_track_switch.dart';
+import '../../../../core/utils/shamap_change_rules.dart';
 import '../../../bloc/event_item/event_item_bloc.dart';
 import '../../../bloc/event_item/event_item_state.dart';
 import 'event_time_field.dart';
@@ -2382,24 +2384,34 @@ class _EventFormModalState extends State<EventFormModal> {
                                         ),
 
                                         // The שמ"פ changes feed switch.
+                                        // A tracking category wins over it.
                                         if (!widget.isDuplication)
-                                          SwitchListTile(
-                                            key: const Key(
-                                                'event-form-track-shamap'),
-                                            title: const Text(
-                                                'להתריע על שינויים בשיבוצים'),
-                                            subtitle: const Text(
-                                                'מעכשיו כל שינוי לחבר צוות לא קבוע יופיע במסך "שינויים לשמ"פ"'),
-                                            value: _trackShamapChanges,
-                                            onChanged: (v) {
-                                              Logger.action(
-                                                  'toggle:trackShamapChanges',
-                                                  {'on': v});
-                                              setState(() {
-                                                _trackShamapChanges = v;
-                                                _isDirty = true;
-                                              });
-                                            },
+                                          BlocBuilder<CategoryBloc,
+                                              CategoryState>(
+                                            builder: (context, state) =>
+                                                ShamapTrackSwitch(
+                                              value: _trackShamapChanges,
+                                              byCategory: state
+                                                      is CategoriesLoaded &&
+                                                  categoryTracksShamap(
+                                                    [
+                                                      ...state
+                                                          .activeCategories,
+                                                      ...state
+                                                          .archivedCategories,
+                                                    ],
+                                                    _selectedCategoryId,
+                                                  ),
+                                              onChanged: (v) {
+                                                Logger.action(
+                                                    'toggle:trackShamapChanges',
+                                                    {'on': v});
+                                                setState(() {
+                                                  _trackShamapChanges = v;
+                                                  _isDirty = true;
+                                                });
+                                              },
+                                            ),
                                           ),
 
                                         // Duplicate Assignments (only show in duplication mode)
