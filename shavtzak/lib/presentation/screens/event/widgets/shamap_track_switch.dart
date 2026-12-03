@@ -29,6 +29,15 @@ class ShamapTrackSwitch extends StatelessWidget {
       ),
       value: byCategory || value,
       onChanged: byCategory ? null : onChanged,
+      // Locked on: a clearly "on" grey switch with a lock in the thumb, so it
+      // does not read as off (the theme's disabled colours look the same
+      // either way).
+      trackColor: byCategory ? WidgetStatePropertyAll(Colors.grey.shade500) : null,
+      trackOutlineColor: byCategory ? WidgetStatePropertyAll(Colors.grey.shade500) : null,
+      thumbColor: byCategory ? const WidgetStatePropertyAll(Colors.white) : null,
+      thumbIcon: byCategory
+          ? WidgetStatePropertyAll(Icon(Icons.lock, size: 14, color: Colors.grey.shade600))
+          : null,
     );
   }
 }

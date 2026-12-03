@@ -188,7 +188,7 @@ void main() {
       expect(label, findsOneWidget);
       expect(
         find.descendant(
-          of: find.ancestor(of: find.text('קטגוריה במעקב'), matching: find.byType(ListTile)),
+          of: find.ancestor(of: find.text('קטגוריה במעקב'), matching: find.byType(Card)),
           matching: label,
         ),
         findsOneWidget,

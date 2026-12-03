@@ -347,7 +347,7 @@ class _CategoryManagementDialogState extends State<CategoryManagementDialog> {
 
   /// Build a list tile for a category
   Widget _buildCategoryListTile(Category category, {required bool isArchived}) {
-    return Card(
+    final tile = Card(
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
@@ -376,26 +376,11 @@ class _CategoryManagementDialogState extends State<CategoryManagementDialog> {
             color: isArchived ? Colors.grey : Colors.black,
           ),
         ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              isArchived ? 'בארכיון' : 'פעיל',
-              style: TextStyle(
-                color: isArchived ? Colors.grey : Colors.green,
-              ),
-            ),
-            // The category's שמ"פ switch is on (Omer, msg 8702).
-            if (!isArchived && category.trackShamapChanges)
-              Text(
-                'מעקב שינויים דולק',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.green.shade700,
-                ),
-              ),
-          ],
+        subtitle: Text(
+          isArchived ? 'בארכיון' : 'פעיל',
+          style: TextStyle(
+            color: isArchived ? Colors.grey : Colors.green,
+          ),
         ),
         trailing: Directionality(
           textDirection: TextDirection.ltr,
@@ -473,6 +458,36 @@ class _CategoryManagementDialogState extends State<CategoryManagementDialog> {
                 Logger.action('open:renameDialog', {'categoryId': category.id});
                 _showRenameDialog(context, category);
               },
+      ),
+    );
+    // The category's שמ"פ switch is on (Omer, msg 8702): a small green line
+    // across the card, under the tile, so it stays on one line on a phone.
+    if (isArchived || !category.trackShamapChanges) return tile;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: Colors.grey.shade300, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          tile.child!,
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 10),
+            child: Row(
+              children: [
+                Icon(Icons.track_changes, size: 14, color: Colors.green.shade700),
+                const SizedBox(width: 4),
+                Text(
+                  'מעקב שינויים דולק',
+                  style: TextStyle(fontSize: 12, color: Colors.green.shade700),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
