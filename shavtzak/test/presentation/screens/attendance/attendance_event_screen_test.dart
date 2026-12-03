@@ -197,4 +197,37 @@ void main() {
     expect(find.text('לבטל את סימון ההגעה של אבי כהן?'), findsNothing);
     expect(tester.widgetList<Checkbox>(find.byType(Checkbox)).every((c) => c.onChanged == null), isTrue);
   });
+
+  testWidgets('the "פקח" dialog is the same list, and a tick is sent (msg 8641)', (tester) async {
+    await tester.pumpWidget(MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider(create: (_) => AssignmentRepository(db)),
+        RepositoryProvider(create: (_) => EventRepository(db)),
+      ],
+      child: BlocProvider<RoleBloc>.value(
+        value: roles,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAttendanceCheckerDialog(context, db.event),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('ערב הוקרה'), findsOneWidget); // its title
+    expect(find.text('0 מתוך 2 הגיעו'), findsOneWidget);
+    expect(find.byIcon(Icons.verified_user), findsOneWidget);
+
+    await tester.tap(find.text('אבי כהן'));
+    await tester.pump();
+    expect(db.sets, [('p2', true)]);
+
+    await tester.tap(find.byTooltip('סגירה'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 מתוך 2 הגיעו'), findsNothing);
+  });
 }

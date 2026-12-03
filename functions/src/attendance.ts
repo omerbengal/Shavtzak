@@ -47,6 +47,21 @@ export function canMarkAttendance(isAdmin: boolean, member: Record<string, unkno
   return isAdmin || member['canAccessAttendance'] === true;
 }
 
+/**
+ * Who may tick others on `attendance.set`: a "manager" (admin or "גישה למסך
+ * נוכחות", any assigned member of an event running today), or a "checker":
+ * a permanent member ("פקח" on their own card, Omer msg 8641), only in an
+ * event they are assigned to and only inside its stretch (checked by the
+ * caller). Null = no one.
+ */
+export function attendanceRole(
+  isAdmin: boolean,
+  member: Record<string, unknown>,
+): 'manager' | 'checker' | null {
+  if (canMarkAttendance(isAdmin, member)) return 'manager';
+  return member['isPermanent'] === true ? 'checker' : null;
+}
+
 const israelDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jerusalem',
   year: 'numeric',

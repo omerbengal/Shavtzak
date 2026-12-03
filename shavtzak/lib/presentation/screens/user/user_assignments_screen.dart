@@ -34,6 +34,7 @@ import '../event/widgets/event_drive_files_section.dart';
 import '../../../data/repositories/assignment_repository.dart';
 import '../../../domain/entities/event_attendance.dart';
 import 'self_check_in_bar.dart';
+import '../attendance/attendance_event_screen.dart' show showAttendanceCheckerDialog;
 
 /// Screen for non-admin users to view their event assignments
 class UserAssignmentsScreen extends StatefulWidget {
@@ -68,6 +69,11 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
   void dispose() {
     _attendanceSubscription?.cancel();
     super.dispose();
+  }
+
+  bool _isPermanentUser(BuildContext context) {
+    final state = context.read<UserSelectionBloc>().state;
+    return state is UserAuthenticated && state.user.isPermanent;
   }
 
   /// Follows [memberId]'s own attendance documents (once per member).
@@ -635,6 +641,10 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
               mark: _myAttendance[event.id],
               onMark: () =>
                   context.read<AssignmentRepository>().markSelfArrived(event.id),
+              // "פקח" for a permanent member (msg 8641).
+              onOpenChecker: _isPermanentUser(context)
+                  ? () => showAttendanceCheckerDialog(context, event)
+                  : null,
             ),
 
             // Event comments (moved to just below title)

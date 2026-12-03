@@ -13,6 +13,7 @@ import {
   isSelfCheckInOpen,
   parseAttendanceMark,
   parseSelfMark,
+  attendanceRole,
 } from './attendance';
 import {formatWallMinutes} from './event_stretch';
 
@@ -153,4 +154,14 @@ test('a multi-day event stays open through the nights, to the last day team end'
   assert.equal(at('2026-12-03T23:30:00Z'), true); // 04/12 01:30
   assert.equal(at('2026-12-04T09:59:00Z'), true); // 04/12 11:59
   assert.equal(at('2026-12-04T10:00:00Z'), false); // 04/12 12:00
+});
+
+// ---- The "פקח" (permanent member checker, Omer msg 8641) ----
+
+test('attendanceRole: managers first, then a permanent member, else nobody', () => {
+  assert.equal(attendanceRole(true, {}), 'manager');
+  assert.equal(attendanceRole(false, {canAccessAttendance: true, isPermanent: true}), 'manager');
+  assert.equal(attendanceRole(false, {isPermanent: true}), 'checker');
+  assert.equal(attendanceRole(false, {isPermanent: false}), null);
+  assert.equal(attendanceRole(false, {}), null);
 });

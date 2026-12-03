@@ -13,6 +13,10 @@ import '../../../domain/entities/event_attendance.dart';
 /// estimated team end, a confirm (no undo), then a green "הגעת ב-HH:mm" line.
 /// A manager's mark shows the same line. Outside the window, unmarked: nothing.
 /// The rules are [selfCheckInState]; the server checks them again.
+///
+/// A permanent member also gets, on its right, a small square 👮🏻 "פקח"
+/// button in the same window (Omer msg 8641, icon chosen msg 8645), also
+/// after he marked himself: [onOpenChecker] opens the event's marking list.
 class SelfCheckInBar extends StatefulWidget {
   const SelfCheckInBar({
     super.key,
@@ -20,6 +24,7 @@ class SelfCheckInBar extends StatefulWidget {
     required this.mark,
     required this.onMark,
     this.wallNow,
+    this.onOpenChecker,
   });
 
   final Event event;
@@ -29,6 +34,9 @@ class SelfCheckInBar extends StatefulWidget {
 
   /// Sends the mark (`attendance.selfMark`); throws with the reason to show.
   final Future<void> Function() onMark;
+
+  /// Opens the "פקח" dialog; null = not a permanent member, no square.
+  final VoidCallback? onOpenChecker;
 
   /// The Israel wall clock now; tests inject it.
   final DateTime Function()? wallNow;
@@ -147,6 +155,49 @@ class _SelfCheckInBarState extends State<SelfCheckInBar> {
 
   @override
   Widget build(BuildContext context) {
+    final checker = widget.onOpenChecker;
+    final inWindow = checker != null &&
+        selfCheckInState(widget.event, null, _now()) == SelfCheckInState.open;
+    if (!inWindow) return _buildMain(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // First child = the right side in RTL ("מצד ימין", msg 8641).
+          Tooltip(
+            message: 'סימון נוכחות לצוות',
+            child: Material(
+              key: const ValueKey('attendanceCheckerButton'),
+              color: Colors.blue.shade50,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: Colors.blue.shade300),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () {
+                  Logger.action('open:attendanceChecker', {'eventId': widget.event.id});
+                  checker();
+                },
+                child: const SizedBox(
+                  width: 46,
+                  height: 46,
+                  child: Center(
+                    child: Text('👮🏻', style: TextStyle(fontSize: 24)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: _buildMain(context, top: 0)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMain(BuildContext context, {double top = 10}) {
     final mark = widget.mark;
     final state = _sentAt != null
         ? SelfCheckInState.arrived
@@ -159,7 +210,7 @@ class _SelfCheckInBarState extends State<SelfCheckInBar> {
             ? IsraelCalendar.wallClock(mark!.markedAt!)
             : _sentAt;
         return Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: EdgeInsets.only(top: top),
           child: Container(
             key: const ValueKey('selfCheckInArrived'),
             width: double.infinity,
@@ -189,7 +240,7 @@ class _SelfCheckInBarState extends State<SelfCheckInBar> {
         );
       case SelfCheckInState.open:
         return Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: EdgeInsets.only(top: top),
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(

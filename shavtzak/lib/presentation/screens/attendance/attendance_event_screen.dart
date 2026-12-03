@@ -44,6 +44,79 @@ class _Data {
 }
 
 class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
+  late final Stream<List<Event>> _events;
+
+  @override
+  void initState() {
+    super.initState();
+    _events = context.read<EventRepository>().watchEvents();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prefix = EnvironmentService.instance.routePrefix;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: StreamBuilder<List<Event>>(
+        stream: _events,
+        builder: (context, eventsSnapshot) {
+          final event = eventsSnapshot.data
+              ?.where((e) => e.id == widget.eventId)
+              .firstOrNull;
+          final now = (widget.now ?? DateTime.now)();
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(event?.name ?? 'נוכחות'),
+              centerTitle: true,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'לרשימת האירועים',
+                onPressed: () => context.go('$prefix/attendance'),
+              ),
+              actions: const [AttendanceHomeButton()],
+            ),
+            body: !eventsSnapshot.hasData
+                ? const Center(child: CircularProgressIndicator())
+                : event == null
+                    ? const Center(child: Text('האירוע לא נמצא'))
+                    : AttendanceMarkingPanel(
+                        key: ValueKey(event.id),
+                        event: event,
+                        readOnly: !isEventOnDay(event, now),
+                        readOnlyNote: isPastAttendanceEvent(event, now)
+                            ? 'האירוע הסתיים, לצפייה בלבד'
+                            : 'האירוע עוד לא התחיל, לצפייה בלבד',
+                      ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// One event's marking list: the meter, a name search, "רק מי שעוד לא
+/// הגיע" and a row per assigned member. The body of the attendance event
+/// screen, and of the "פקח" dialog on a permanent member's own card (Omer
+/// msg 8641), so both look exactly the same.
+class AttendanceMarkingPanel extends StatefulWidget {
+  const AttendanceMarkingPanel({
+    super.key,
+    required this.event,
+    this.readOnly = false,
+    this.readOnlyNote = '',
+  });
+
+  final Event event;
+
+  /// Who arrived, no ticks; [readOnlyNote] in a grey bar on top.
+  final bool readOnly;
+  final String readOnlyNote;
+
+  @override
+  State<AttendanceMarkingPanel> createState() => _AttendanceMarkingPanelState();
+}
+
+class _AttendanceMarkingPanelState extends State<AttendanceMarkingPanel> {
   final _searchController = TextEditingController();
   String _query = '';
   bool _onlyMissing = false;
@@ -53,18 +126,18 @@ class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
   final Map<String, bool> _pending = {};
 
   late final Stream<_Data> _data;
-  late final Stream<List<Event>> _events;
+
+  String get _eventId => widget.event.id;
 
   @override
   void initState() {
     super.initState();
     final repository = context.read<AssignmentRepository>();
     _data = Rx.combineLatest2(
-      repository.watchAssignmentsByEvent(widget.eventId),
-      repository.watchEventAttendance(widget.eventId),
+      repository.watchAssignmentsByEvent(_eventId),
+      repository.watchEventAttendance(_eventId),
       (List<Assignment> a, List<EventAttendance> b) => _Data(a, b),
     ).shareReplay(maxSize: 1);
-    _events = context.read<EventRepository>().watchEvents();
     final roles = context.read<RoleBloc>();
     if (roles.state is RoleInitial) roles.add(const LoadRoles());
   }
@@ -114,11 +187,11 @@ class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
       if (confirmed != true || !mounted) return;
     }
     Logger.action('toggle:attendance',
-        {'eventId': widget.eventId, 'memberId': row.memberId, 'arrived': next});
+        {'eventId': _eventId, 'memberId': row.memberId, 'arrived': next});
     setState(() => _pending[row.memberId] = next);
     try {
       await context.read<AssignmentRepository>().setAttendance(
-            eventId: widget.eventId,
+            eventId: _eventId,
             memberId: row.memberId,
             arrived: next,
           );
@@ -133,50 +206,21 @@ class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final prefix = EnvironmentService.instance.routePrefix;
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: StreamBuilder<List<Event>>(
-        stream: _events,
-        builder: (context, eventsSnapshot) {
-          final event = eventsSnapshot.data
-              ?.where((e) => e.id == widget.eventId)
-              .firstOrNull;
-          return Scaffold(
-            appBar: AppBar(
-              title: Text(event?.name ?? 'נוכחות'),
-              centerTitle: true,
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
-                tooltip: 'לרשימת האירועים',
-                onPressed: () => context.go('$prefix/attendance'),
-              ),
-              actions: const [AttendanceHomeButton()],
-            ),
-            body: StreamBuilder<_Data>(
-              stream: _data,
-              builder: (context, snapshot) {
-                if (!snapshot.hasData || !eventsSnapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (event == null) {
-                  return const Center(child: Text('האירוע לא נמצא'));
-                }
-                return BlocBuilder<RoleBloc, RoleState>(
-                  builder: (context, _) =>
-                      _buildBody(event, snapshot.data!),
-                );
-              },
-            ),
-          );
-        },
-      ),
+    return StreamBuilder<_Data>(
+      stream: _data,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return BlocBuilder<RoleBloc, RoleState>(
+          builder: (context, _) => _buildBody(widget.event, snapshot.data!),
+        );
+      },
     );
   }
 
   Widget _buildBody(Event event, _Data data) {
-    final now = (widget.now ?? DateTime.now)();
-    final readOnly = !isEventOnDay(event, now);
+    final readOnly = widget.readOnly;
     final rows = attendanceRows(data.assignments, data.attendance);
     // A tick the stream has brought back is no longer pending.
     _pending.removeWhere((id, value) =>
@@ -206,9 +250,7 @@ class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isPastAttendanceEvent(event, now)
-                        ? 'האירוע הסתיים, לצפייה בלבד'
-                        : 'האירוע עוד לא התחיל, לצפייה בלבד',
+                    widget.readOnlyNote,
                     style: TextStyle(color: Colors.grey.shade800),
                   ),
                 ),
@@ -399,4 +441,35 @@ class _AttendanceTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The "פקח" dialog (Omer msg 8641): a permanent member ticks who of [event]
+/// arrived, in a full-screen dialog that looks exactly like the attendance
+/// event screen, without access to that screen.
+Future<void> showAttendanceCheckerDialog(BuildContext context, Event event) {
+  final roles = context.read<RoleBloc>();
+  if (roles.state is RoleInitial) roles.add(const LoadRoles());
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => Dialog.fullscreen(
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: ScaffoldMessenger(
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(event.name),
+              centerTitle: true,
+              automaticallyImplyLeading: false,
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'סגירה',
+                onPressed: () => Navigator.of(dialogContext).pop(),
+              ),
+            ),
+            body: AttendanceMarkingPanel(event: event),
+          ),
+        ),
+      ),
+    ),
+  );
 }

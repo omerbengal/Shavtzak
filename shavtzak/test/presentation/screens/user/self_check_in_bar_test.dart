@@ -22,7 +22,9 @@ void main() {
     failure = null;
   });
 
-  Widget app({EventAttendance? mark}) => MaterialApp(
+  var checkerOpened = 0;
+
+  Widget app({EventAttendance? mark, bool permanent = false}) => MaterialApp(
         home: Scaffold(
           body: Directionality(
             textDirection: TextDirection.rtl,
@@ -30,6 +32,7 @@ void main() {
               event: event,
               mark: mark,
               wallNow: () => now,
+              onOpenChecker: permanent ? () => checkerOpened++ : null,
               onMark: () async {
                 if (failure != null) throw failure!;
                 marks++;
@@ -114,5 +117,44 @@ void main() {
     ));
     expect(find.text('הגעת ב-16:20'), findsOneWidget);
     expect(find.text('סימון הגעה'), findsNothing);
+  });
+
+  group('"פקח" square for a permanent member (msg 8641)', () {
+    const square = ValueKey('attendanceCheckerButton');
+
+    testWidgets('right of the self-mark button, in the window, opens the list', (tester) async {
+      checkerOpened = 0;
+      await tester.pumpWidget(app(permanent: true));
+      expect(find.text('👮🏻'), findsOneWidget);
+      // RTL: "מצד ימין" of the button.
+      expect(tester.getCenter(find.byKey(square)).dx,
+          greaterThan(tester.getCenter(find.byKey(const ValueKey('selfCheckInButton'))).dx));
+      await tester.tap(find.byKey(square));
+      expect(checkerOpened, 1);
+    });
+
+    testWidgets('stays after he marked himself, next to the green line', (tester) async {
+      await tester.pumpWidget(app(
+        permanent: true,
+        mark: EventAttendance(
+            eventId: 'e1', memberId: 'm1', arrived: true, markedAt: DateTime.utc(2026, 12, 3, 15)),
+      ));
+      expect(find.byKey(square), findsOneWidget);
+      expect(find.byKey(const ValueKey('selfCheckInArrived')), findsOneWidget);
+    });
+
+    testWidgets('not for a member who is not permanent, nor outside the window', (tester) async {
+      await tester.pumpWidget(app());
+      expect(find.byKey(square), findsNothing);
+
+      now = DateTime.utc(2026, 12, 3, 23, 30);
+      await tester.pumpWidget(app(
+        permanent: true,
+        mark: EventAttendance(
+            eventId: 'e1', memberId: 'm1', arrived: true, markedAt: DateTime.utc(2026, 12, 3, 15)),
+      ));
+      expect(find.byKey(square), findsNothing);
+      expect(find.byKey(const ValueKey('selfCheckInArrived')), findsOneWidget);
+    });
   });
 }

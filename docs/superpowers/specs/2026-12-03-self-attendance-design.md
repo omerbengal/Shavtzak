@@ -56,3 +56,14 @@ New operation `attendance.selfMark` (`{eventId}`), `functions/src/index.ts`, rul
 - `/attendance/<eventId>` for an event not on today is read only: a grey bar "האירוע הסתיים, לצפייה
   בלבד" (or "עוד לא התחיל"), the rows and "הגיע ב-..." lines, no ticks. Server unchanged (it already
   refuses marks outside the event's days).
+
+## Same release: the "פקח" for permanent members (Omer msg 8641, icon msg 8645)
+
+- A permanent member (`isPermanent`, the blue shield) assigned to the event gets a small square 👮🏻
+  button to the RIGHT of "סימון הגעה" (first in the RTL row), in the same window, also after he
+  marked himself (next to the green line). No access to the attendance screen itself.
+- It opens a full-screen dialog that is the attendance event screen's own body
+  (`AttendanceMarkingPanel`): meter, name search, "רק מי שעוד לא הגיע", rows with the shield, roles and
+  custom hours; mark at once, unmark with a confirm; each mark shows "הגיע ב-HH:mm · <marker>".
+- Server: `attendance.set` also accepts a permanent member (`attendanceRole` = 'checker'), only in an
+  event he is assigned to and only inside its stretch on the Israel clock. Managers unchanged.
