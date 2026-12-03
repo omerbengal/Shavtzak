@@ -40,6 +40,10 @@ class EventModel {
   // Calendar: invite all eligible permanent members while event has 0 assignments
   final bool inviteAllPermanentWhenUnassigned;
 
+  // "להתריע על שינויים בשיבוצים": the backend records every change that
+  // touches a non-permanent member in the שמ"פ changes feed.
+  final bool trackShamapChanges;
+
   const EventModel({
     required this.id,
     required this.name,
@@ -67,6 +71,7 @@ class EventModel {
     this.relevantForExtendedTeam = false,
     this.isDeactivated = false,
     this.inviteAllPermanentWhenUnassigned = false,
+    this.trackShamapChanges = false,
   });
 
   static DateTime _normalizeDateOnly(DateTime date) {
@@ -175,6 +180,7 @@ class EventModel {
       relevantForExtendedTeam: entity.relevantForExtendedTeam,
       isDeactivated: entity.isDeactivated,
       inviteAllPermanentWhenUnassigned: entity.inviteAllPermanentWhenUnassigned,
+      trackShamapChanges: entity.trackShamapChanges,
     );
   }
 
@@ -208,6 +214,7 @@ class EventModel {
       relevantForExtendedTeam: relevantForExtendedTeam,
       isDeactivated: isDeactivated,
       inviteAllPermanentWhenUnassigned: inviteAllPermanentWhenUnassigned,
+      trackShamapChanges: trackShamapChanges,
     );
   }
 
@@ -249,6 +256,7 @@ class EventModel {
       isDeactivated: data['isDeactivated'] as bool? ?? false,
       inviteAllPermanentWhenUnassigned:
           data['inviteAllPermanentWhenUnassigned'] as bool? ?? false,
+      trackShamapChanges: data['trackShamapChanges'] as bool? ?? false,
     );
   }
 
@@ -282,6 +290,7 @@ class EventModel {
       'relevantForExtendedTeam': relevantForExtendedTeam,
       'isDeactivated': isDeactivated,
       'inviteAllPermanentWhenUnassigned': inviteAllPermanentWhenUnassigned,
+      'trackShamapChanges': trackShamapChanges,
     };
   }
 
@@ -321,6 +330,7 @@ class EventModel {
       isDeactivated: json['isDeactivated'] as bool? ?? false,
       inviteAllPermanentWhenUnassigned:
           json['inviteAllPermanentWhenUnassigned'] as bool? ?? false,
+      trackShamapChanges: json['trackShamapChanges'] as bool? ?? false,
     );
   }
 
@@ -354,6 +364,7 @@ class EventModel {
       'relevantForExtendedTeam': relevantForExtendedTeam,
       'isDeactivated': isDeactivated,
       'inviteAllPermanentWhenUnassigned': inviteAllPermanentWhenUnassigned,
+      'trackShamapChanges': trackShamapChanges,
     };
   }
 }

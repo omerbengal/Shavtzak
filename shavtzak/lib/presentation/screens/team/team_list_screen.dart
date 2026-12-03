@@ -2201,9 +2201,10 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
 
                                       // Shamap export access switch
                                       SwitchListTile(
-                                        title: const Text('גישה לייצוא שמפים'),
+                                        title: const Text(
+                                            'גישה למסך "שינויים לשמ"פ"'),
                                         subtitle: const Text(
-                                          'מאפשר לחבר צוות לייצא פרטי שמ"פ ללוח',
+                                          'מאפשר לחבר צוות לראות ולסמן שינויים בשיבוצים של חברי צוות לא קבועים',
                                         ),
                                         value: _canAccessShamapExport,
                                         onChanged: (value) {

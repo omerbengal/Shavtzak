@@ -13,6 +13,7 @@ import '../../domain/entities/event_item.dart';
 import '../../domain/entities/task_topic.dart';
 import '../../domain/entities/team_task.dart';
 import '../../domain/entities/event_attendance.dart';
+import '../../domain/entities/shamap_change.dart';
 import '../../domain/entities/checklist_item.dart';
 import '../../domain/entities/custom_hours_resolution.dart';
 import '../../domain/entities/event.dart';
@@ -1466,6 +1467,28 @@ class LoggingDatabase implements DatabaseInterface {
         countOf: (_) => null,
         action: () => _inner.setAttendance(
             eventId: eventId, memberId: memberId, arrived: arrived),
+      );
+
+  // ===== The שמ"פ changes feed =====
+
+  @override
+  Stream<List<ShamapChange>> watchShamapChanges() => _wrapStream(
+        op: 'watchShamapChanges',
+        ctx: const {'collection': 'shamapChanges'},
+        inner: () => _inner.watchShamapChanges(),
+      );
+
+  @override
+  Future<void> setShamapChangeHandled(String changeId, bool handled) =>
+      _runFuture(
+        op: 'setShamapChangeHandled',
+        ctx: {
+          'collection': 'shamapChanges',
+          'changeId': changeId,
+          'handled': handled,
+        },
+        countOf: (_) => null,
+        action: () => _inner.setShamapChangeHandled(changeId, handled),
       );
 
   // ===== Team tasks =====
