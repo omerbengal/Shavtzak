@@ -295,7 +295,11 @@ class _EventSection extends StatelessWidget {
           Container(
             color: TeamTaskStyle.categoryHeader(color),
             padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
-            child: _EventHeader(name: group.eventName, event: event),
+            child: _EventHeader(
+              name: group.eventName,
+              event: event,
+              deleted: shamapGroupEventDeleted(group),
+            ),
           ),
           for (var i = 0; i < group.changes.length; i++) ...[
             if (i > 0) const Divider(height: 1),
@@ -370,10 +374,14 @@ class _ChangeRow extends StatelessWidget {
 /// The event's name and, under it inside the tinted header, its details
 /// (Omer, msg 8487): days, place, hours. A deleted event shows its name only.
 class _EventHeader extends StatelessWidget {
-  const _EventHeader({required this.name, required this.event});
+  const _EventHeader(
+      {required this.name, required this.event, required this.deleted});
 
   final String name;
   final Event? event;
+
+  /// The rows say the event was deleted (Omer, msg 8667): a red tag.
+  final bool deleted;
 
   @override
   Widget build(BuildContext context) {
@@ -388,6 +396,33 @@ class _EventHeader extends StatelessWidget {
           (current?.name ?? name).isEmpty ? 'אירוע' : (current?.name ?? name),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
+        if (deleted) ...[
+          const SizedBox(height: 4),
+          Container(
+            key: const ValueKey('shamap-event-deleted'),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              border: Border.all(color: Colors.red.shade300),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.delete_outline, size: 14, color: Colors.red.shade700),
+                const SizedBox(width: 4),
+                Text(
+                  'האירוע נמחק',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.red.shade700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (current != null) ...[
           const SizedBox(height: 2),
           Text(
@@ -439,7 +474,7 @@ class _LineView extends StatelessWidget {
                 line.after,
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.green.shade700,
+                  color: line.alarm ? Colors.red.shade700 : Colors.green.shade700,
                   fontWeight: FontWeight.bold,
                 ),
               ),

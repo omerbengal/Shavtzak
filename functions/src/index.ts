@@ -2876,7 +2876,10 @@ async function recordShamapChangesForEvent(
     const tracking = trackingSnap.exists ? (trackingSnap.data() ?? {}) : null;
     const active = tracking?.['active'] === true;
     const event = eventSnap.exists ? (eventSnap.data() ?? {}) : null;
-    const on = event?.['trackShamapChanges'] === true;
+    // An event waiting for its deletion cascade is gone for the feed: its
+    // rows already say "האירוע נמחק" and the baseline must not reopen.
+    const on = event?.['trackShamapChanges'] === true &&
+      event?.[EVENT_DELETION_PENDING_FIELD] !== true;
     if (event == null || !on) {
       if (active) {
         transaction.set(trackingRef, {active: false, updatedAt: FieldValue.serverTimestamp()}, {merge: true});

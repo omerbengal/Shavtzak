@@ -73,8 +73,40 @@ test('event deleted: a member assigned before the row gets eventDeleted', () => 
   assert.equal(p.now.assigned, false);
 });
 
-test('event deleted: a member assigned only since the open row = row deleted', () => {
-  assert.deepEqual(plan(withC, withC, openAssign(), true), [{op: 'delete', id: 'r1', memberId: 'c'}]);
+// Omer, msg 8667: a deleted event is bigger than a removal, every tracked
+// member assigned in it gets "האירוע נמחק", even one whose open row only
+// said "שובץ" (it replaces that row).
+test('event deleted: a member assigned only since the open row gets the row moved to eventDeleted', () => {
+  assert.deepEqual(plan(withC, withC, openAssign(), true), [{
+    op: 'update', id: 'r1', memberId: 'c', eventDeleted: true,
+    now: {assigned: false, days: full, location: 'א'},
+  }]);
+});
+
+test('event deleted: the row keeps the days the member was assigned at deletion', () => {
+  const [p] = plan(withC, withC, new Map(), true);
+  assert.equal(p.op, 'create');
+  if (p.op !== 'create') return;
+  assert.deepEqual(p.now, {assigned: false, days: full, location: 'א'});
+});
+
+test('event deleted: a member removed earlier keeps one row, now eventDeleted', () => {
+  const removed = new Map([['c', {id: 'r1', prev: {assigned: true, days: full, location: 'א'}}]]);
+  assert.deepEqual(plan(withC, empty, removed, true), [{
+    op: 'update', id: 'r1', memberId: 'c', eventDeleted: true,
+    now: {assigned: false, days: null, location: 'א'},
+  }]);
+});
+
+test('event deleted: a member added and removed again before it (no row) gets nothing', () => {
+  assert.deepEqual(plan(empty, empty, new Map(), true), []);
+});
+
+test('event deleted: every tracked member gets exactly one row, untracked none', () => {
+  const live: ShamapState = {location: 'א', members: {c: full, d: oneDay, p: full}};
+  const plans = plan(live, live, openAssign(), true, (id) => id !== 'p');
+  assert.deepEqual(plans.map((x) => [x.op, x.memberId, 'eventDeleted' in x && x.eventDeleted]),
+    [['update', 'c', true], ['create', 'd', true]]);
 });
 
 test('untracked members (permanent, multi-assignment) get nothing', () => {

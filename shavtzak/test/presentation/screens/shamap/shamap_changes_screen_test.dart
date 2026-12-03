@@ -127,6 +127,38 @@ void main() {
     expect(find.text('אבי כהן'), findsOneWidget);
   });
 
+  // Omer, msg 8667: a deleted event reads clearly, a red tag in its header
+  // and the row's "האירוע נמחק" in red.
+  testWidgets('a deleted event: red tag in the header, the row says so',
+      (tester) async {
+    db.current = [
+      ShamapChange(
+        id: '9',
+        eventId: 'gone',
+        eventName: 'טקס שבוטל',
+        memberId: 'm9',
+        memberName: 'אבי כהן',
+        prevAssigned: true,
+        prevDays: const ShamapDays('2026-12-10', '2026-12-10'),
+        assigned: false,
+        days: const ShamapDays('2026-12-10', '2026-12-10'),
+        location: 'היכל התרבות',
+        eventDeleted: true,
+        at: DateTime(2026, 12, 3, 9),
+        byName: 'עומר',
+      ),
+      row('1', 'דנה לוי'),
+    ];
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('טקס שבוטל'), findsOneWidget);
+    expect(find.byKey(const ValueKey('shamap-event-deleted')), findsOneWidget);
+    final after = tester.widget<Text>(find.text('האירוע נמחק').last);
+    expect(after.style?.color, Colors.red.shade700);
+    expect(find.text('משובץ/ת 10.12'), findsOneWidget);
+  });
+
   testWidgets('"הצג מטופלים" shows handled rows with who handled them',
       (tester) async {
     db.current = [row('1', 'אבי כהן', handled: true)];
