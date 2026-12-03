@@ -9,8 +9,13 @@ import {
   canMarkAttendance,
   isEventDayToday,
   israelToday,
+  israelWallMinutes,
+  isSelfCheckInOpen,
   parseAttendanceMark,
+  parseSelfMark,
+  attendanceRole,
 } from './attendance';
+import {formatWallMinutes} from './event_stretch';
 
 const is400 = (e: unknown) => e instanceof TaskError && e.status === 400;
 const actor = {id: 'm1', name: 'דנה'};
@@ -91,4 +96,72 @@ test('the log keeps only the newest entries', () => {
   assert.equal(next.log.length, MAX_ATTENDANCE_LOG);
   assert.equal(next.log[0].byId, 'x1');
   assert.equal(next.log[next.log.length - 1].byId, 'm1');
+});
+
+// ---- Self check-in ("סימון הגעה" in השיבוצים שלי, 03/12/2026) ----
+
+test('israelWallMinutes reads the Israel wall clock, in winter and in summer', () => {
+  // Winter, UTC+2.
+  assert.equal(formatWallMinutes(israelWallMinutes(Date.parse('2026-12-02T22:30:00Z'))), '2026-12-03T00:30');
+  // Summer, UTC+3.
+  assert.equal(formatWallMinutes(israelWallMinutes(Date.parse('2026-07-01T05:15:00Z'))), '2026-07-01T08:15');
+});
+
+const wall = (moment: string) => Date.parse(`${moment}:00Z`) / 60000;
+
+test('isSelfCheckInOpen: from assembly up to the team end, not before, not after', () => {
+  const window = {start: wall('2026-12-03T07:00'), end: wall('2026-12-03T17:00')};
+  assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T06:59')), false);
+  assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T07:00')), true);
+  assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T12:00')), true);
+  assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T17:00')), false);
+});
+
+test('parseSelfMark takes only the event id', () => {
+  assert.deepEqual(parseSelfMark({eventId: 'e1'}), {eventId: 'e1'});
+  assert.throws(() => parseSelfMark({}), is400);
+  assert.throws(() => parseSelfMark({eventId: 'a/b'}), is400);
+});
+
+test('the self check-in window on a real event document: assembly to team end, Israel time', async () => {
+  const {__testEventStretchFromData: stretchOf} = await import('./index');
+  // 03/12/2026 (winter, UTC+2), stored as Israel midnight.
+  const event = {
+    startDate: Timestamp.fromDate(new Date('2026-12-02T22:00:00Z')),
+    endDate: Timestamp.fromDate(new Date('2026-12-02T22:00:00Z')),
+    assemblyTime: '07:00',
+    startTime: '08:00',
+    endTime: '16:00',
+    teamEndTime: '17:00',
+  };
+  const at = (utc: string) => isSelfCheckInOpen(stretchOf(event), israelWallMinutes(Date.parse(utc)));
+  assert.equal(at('2026-12-03T04:59:00Z'), false); // 06:59
+  assert.equal(at('2026-12-03T05:00:00Z'), true); // 07:00 assembly
+  assert.equal(at('2026-12-03T14:59:00Z'), true); // 16:59
+  assert.equal(at('2026-12-03T15:00:00Z'), false); // 17:00 team end
+});
+
+test('a multi-day event stays open through the nights, to the last day team end', async () => {
+  const {__testEventStretchFromData: stretchOf} = await import('./index');
+  const event = {
+    startDate: Timestamp.fromDate(new Date('2026-12-02T22:00:00Z')), // 03/12
+    endDate: Timestamp.fromDate(new Date('2026-12-03T22:00:00Z')), // 04/12
+    assemblyTime: '18:00',
+    teamEndTime: '12:00',
+  };
+  const at = (utc: string) => isSelfCheckInOpen(stretchOf(event), israelWallMinutes(Date.parse(utc)));
+  assert.equal(at('2026-12-03T15:59:00Z'), false); // 03/12 17:59
+  assert.equal(at('2026-12-03T23:30:00Z'), true); // 04/12 01:30
+  assert.equal(at('2026-12-04T09:59:00Z'), true); // 04/12 11:59
+  assert.equal(at('2026-12-04T10:00:00Z'), false); // 04/12 12:00
+});
+
+// ---- The "פקח" (permanent member checker, Omer msg 8641) ----
+
+test('attendanceRole: managers first, then a permanent member, else nobody', () => {
+  assert.equal(attendanceRole(true, {}), 'manager');
+  assert.equal(attendanceRole(false, {canAccessAttendance: true, isPermanent: true}), 'manager');
+  assert.equal(attendanceRole(false, {isPermanent: true}), 'checker');
+  assert.equal(attendanceRole(false, {isPermanent: false}), null);
+  assert.equal(attendanceRole(false, {}), null);
 });

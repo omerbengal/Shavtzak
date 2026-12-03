@@ -31,6 +31,10 @@ import '../../widgets/parking_location_picker_dialog.dart';
 import '../../widgets/event_team_members_dialog.dart';
 import '../../widgets/calendar_feed_dialog.dart';
 import '../event/widgets/event_drive_files_section.dart';
+import '../../../data/repositories/assignment_repository.dart';
+import '../../../domain/entities/event_attendance.dart';
+import 'self_check_in_bar.dart';
+import '../attendance/attendance_event_screen.dart' show showAttendanceCheckerDialog;
 
 /// Screen for non-admin users to view their event assignments
 class UserAssignmentsScreen extends StatefulWidget {
@@ -47,6 +51,11 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
   String _mutationMessage = '';
   bool _isPastSectionExpanded = false;
 
+  /// The member's own attendance, by event id (self check-in, 03/12/2026).
+  Map<String, EventAttendance> _myAttendance = const {};
+  StreamSubscription<List<EventAttendance>>? _attendanceSubscription;
+  String? _attendanceMemberId;
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +63,36 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadUserAssignments();
     });
+  }
+
+  @override
+  void dispose() {
+    _attendanceSubscription?.cancel();
+    super.dispose();
+  }
+
+  bool _isPermanentUser(BuildContext context) {
+    final state = context.read<UserSelectionBloc>().state;
+    return state is UserAuthenticated && state.user.isPermanent;
+  }
+
+  /// Follows [memberId]'s own attendance documents (once per member).
+  void _watchMyAttendance(String memberId) {
+    if (_attendanceMemberId == memberId) return;
+    _attendanceMemberId = memberId;
+    _attendanceSubscription?.cancel();
+    _myAttendance = const {};
+    _attendanceSubscription = context
+        .read<AssignmentRepository>()
+        .watchMemberAttendance(memberId)
+        .listen(
+      (marks) {
+        if (!mounted) return;
+        setState(() => _myAttendance = {for (final m in marks) m.eventId: m});
+      },
+      // A read refusal or a dropped stream only hides the arrived line.
+      onError: (Object _) {},
+    );
   }
 
   /// Calculate responsive font size based on screen width
@@ -107,6 +146,7 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
                       child: Text('אין משתמש מחובר'),
                     );
                   }
+                  _watchMyAttendance(userId);
 
                   return BlocConsumer<AssignmentBloc, AssignmentState>(
                     listener: (context, state) {
@@ -593,6 +633,18 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
                   ),
                 ),
               ],
+            ),
+
+            // Self check-in: first thing under the title (03/12/2026).
+            SelfCheckInBar(
+              event: event,
+              mark: _myAttendance[event.id],
+              onMark: () =>
+                  context.read<AssignmentRepository>().markSelfArrived(event.id),
+              // "פקח" for a permanent member (msg 8641).
+              onOpenChecker: _isPermanentUser(context)
+                  ? () => showAttendanceCheckerDialog(context, event)
+                  : null,
             ),
 
             // Event comments (moved to just below title)

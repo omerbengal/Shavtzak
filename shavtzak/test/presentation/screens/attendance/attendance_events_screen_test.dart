@@ -43,6 +43,12 @@ class _FakeDb extends Fake implements DatabaseInterface {
     buildEvent(id: 'b', name: 'סיור צפון', startDate: today, categoryId: 'c2', location: 'צפת'),
     buildEvent(id: 'c', name: 'כנס', startDate: today, categoryId: null, location: 'תל אביב'),
     buildEvent(id: 'd', name: 'מחר', startDate: DateTime(2026, 12, 3), categoryId: 'c1'),
+    buildEvent(id: 'p1', name: 'מופע שעבר', startDate: DateTime(2026, 11, 20), categoryId: 'c1'),
+    buildEvent(id: 'p2', name: 'סיור אתמול', startDate: DateTime(2026, 12, 1), categoryId: 'c2'),
+    buildEvent(
+        id: 'p3', name: 'בהמתנה שעבר', startDate: DateTime(2026, 11, 30), isDeactivated: true),
+    for (var i = 0; i < 25; i++)
+      buildEvent(id: 'old$i', name: 'ישן $i', startDate: DateTime(2026, 10, 1 + i), categoryId: null),
   ];
 
   @override
@@ -132,5 +138,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ערב הוקרה'), findsOneWidget);
     expect(find.text('סיור צפון'), findsOneWidget);
+  });
+
+  testWidgets('"אירועי עבר": folded, newest first, 20 at a time (msg 8616)', (tester) async {
+    tester.view.physicalSize = const Size(1000, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('אירועי עבר'), findsOneWidget);
+    expect(find.text('27'), findsOneWidget); // not on hold
+    expect(find.text('סיור אתמול'), findsNothing); // folded
+
+    await tester.tap(find.byKey(const Key('attendance-past-header')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('סיור אתמול')).dy,
+      lessThan(tester.getTopLeft(find.text('מופע שעבר')).dy),
+    );
+    expect(find.text('בהמתנה שעבר'), findsNothing);
+    expect(find.text('ישן 7'), findsOneWidget);
+    expect(find.text('ישן 6'), findsNothing); // past the first 20
+    expect(find.text('הצג עוד (7)'), findsOneWidget);
+
+    await tester.tap(find.text('הצג עוד (7)'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('ישן 0'), 300,
+        scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)));
+    expect(find.text('ישן 0'), findsOneWidget);
+    expect(find.textContaining('הצג עוד'), findsNothing);
+  });
+
+  testWidgets('the search covers the past events too, and opens the section', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'סיור');
+    await tester.pumpAndSettle();
+    expect(find.text('סיור צפון'), findsOneWidget);
+    expect(find.text('סיור אתמול'), findsOneWidget);
+    expect(find.text('מופע שעבר'), findsNothing);
   });
 }

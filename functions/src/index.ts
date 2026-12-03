@@ -102,9 +102,12 @@ import {
 import {
   applyAttendanceMark,
   attendanceDocId,
-  canMarkAttendance,
+  attendanceRole,
   isEventDayToday,
   israelToday,
+  israelWallMinutes,
+  isSelfCheckInOpen,
+  parseSelfMark,
   parseAttendanceMark,
 } from './attendance';
 import {
@@ -4184,7 +4187,10 @@ async function executeMutation(
       // "נוכחות באירועים" (02/12/2026): mark or unmark that an assigned
       // member arrived at an event running today. Setting the state the
       // document already has writes nothing (two markers at once).
-      if (!canMarkAttendance(actor.isAdmin, actor.member)) {
+      // A permanent member ("פקח", msg 8641) may tick too, in an event they
+      // are assigned to, inside its stretch (checked below).
+      const role = attendanceRole(actor.isAdmin, actor.member);
+      if (role == null) {
         throw new HttpError(403, 'אין לך גישה למסך נוכחות');
       }
       const mark = parseAttendanceMark(payload);
@@ -4205,6 +4211,17 @@ async function executeMutation(
         .limit(1)
         .get();
       if (assigned.empty) throw new HttpError(400, 'חבר הצוות לא משובץ באירוע');
+      if (role === 'checker') {
+        const own = await db.collection(collections.assignments)
+          .where('eventId', '==', mark.eventId)
+          .where('teamMemberId', '==', actor.memberId)
+          .limit(1)
+          .get();
+        if (own.empty) throw new HttpError(403, 'לא שובצת לאירוע הזה');
+        if (!isSelfCheckInOpen(eventStretchFromData(eventData), israelWallMinutes(Date.now()))) {
+          throw new HttpError(409, 'אפשר לסמן נוכחות רק משעת ההתייצבות ועד סיום הצוות המשוער');
+        }
+      }
       const attendanceActor = {
         id: actor.memberId,
         name: typeof actor.member['name'] === 'string' ? actor.member['name'] : '',
@@ -4221,6 +4238,49 @@ async function executeMutation(
         );
         if (next == null) return false;
         transaction.set(docRef, next);
+        return true;
+      });
+      return {ok: true, changed};
+    }
+
+    case 'attendance.selfMark': {
+      // Self check-in (03/12/2026, Omer msg 8581): a member marks only
+      // themself as arrived, only at an event they are assigned to, only from
+      // its assembly up to its estimated team end (the event's stretch, also
+      // for a member with hours of their own), on the Israel clock. No unmark:
+      // that stays with attendance.set (admins / "גישה למסך נוכחות").
+      const {eventId} = parseSelfMark(payload);
+      const eventSnap = await db.collection(collections.events).doc(eventId).get();
+      if (!eventSnap.exists) throw new HttpError(400, 'אירוע לא נמצא');
+      const eventData = eventSnap.data() ?? {};
+      if (eventData['isDeactivated'] === true) {
+        throw new HttpError(409, 'האירוע בהמתנה');
+      }
+      const assigned = await db.collection(collections.assignments)
+        .where('eventId', '==', eventId)
+        .where('teamMemberId', '==', actor.memberId)
+        .limit(1)
+        .get();
+      if (assigned.empty) throw new HttpError(403, 'לא שובצת לאירוע הזה');
+      if (!isSelfCheckInOpen(eventStretchFromData(eventData), israelWallMinutes(Date.now()))) {
+        throw new HttpError(409, 'אפשר לסמן הגעה רק משעת ההתייצבות ועד סיום הצוות המשוער');
+      }
+      const selfActor = {
+        id: actor.memberId,
+        name: typeof actor.member['name'] === 'string' ? actor.member['name'] : '',
+      };
+      const selfRef = db.collection(collections.eventAttendance)
+        .doc(attendanceDocId(eventId, actor.memberId));
+      const changed = await db.runTransaction(async (transaction) => {
+        const existing = await transaction.get(selfRef);
+        const next = applyAttendanceMark(
+          existing.exists ? (existing.data() ?? {}) : null,
+          {eventId, memberId: actor.memberId, arrived: true},
+          selfActor,
+          Date.now(),
+        );
+        if (next == null) return false;
+        transaction.set(selfRef, next);
         return true;
       });
       return {ok: true, changed};
