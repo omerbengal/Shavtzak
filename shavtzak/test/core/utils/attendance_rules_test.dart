@@ -160,4 +160,53 @@ void main() {
       expect(hit('אילת'), isFalse);
     });
   });
+
+  group('self check-in in השיבוצים שלי', () {
+    // Assembly 16:00, team end 23:00, on 03/12.
+    final event = buildEvent(startDate: DateTime(2026, 12, 3)).copyWith(teamEndTime: '23:00');
+    DateTime at(int day, int hour, [int minute = 0]) => DateTime.utc(2026, 12, day, hour, minute);
+
+    test('the button is there only from assembly up to the team end', () {
+      expect(selfCheckInState(event, null, at(3, 15, 59)), SelfCheckInState.hidden);
+      expect(selfCheckInState(event, null, at(3, 16)), SelfCheckInState.open);
+      expect(selfCheckInState(event, null, at(3, 22, 59)), SelfCheckInState.open);
+      expect(selfCheckInState(event, null, at(3, 23)), SelfCheckInState.hidden);
+    });
+
+    test('marked arrived (by himself or a manager) shows the arrived line, any time', () {
+      final mark = _mark('m1');
+      expect(selfCheckInState(event, mark, at(3, 17)), SelfCheckInState.arrived);
+      expect(selfCheckInState(event, mark, at(4, 9)), SelfCheckInState.arrived);
+    });
+
+    test("a manager's unmark opens the button again inside the window", () {
+      final unmarked = _mark('m1', arrived: false);
+      expect(selfCheckInState(event, unmarked, at(3, 17)), SelfCheckInState.open);
+    });
+
+    test('an event on hold never opens', () {
+      final onHold = event.copyWith(isDeactivated: true);
+      expect(selfCheckInState(onHold, null, at(3, 17)), SelfCheckInState.hidden);
+    });
+
+    test('a multi-day event is open through the nights, to the last day team end', () {
+      final twoDays = event.copyWith(endDate: DateTime(2026, 12, 4), teamEndTime: '12:00');
+      expect(selfCheckInState(twoDays, null, at(4, 2)), SelfCheckInState.open);
+      expect(selfCheckInState(twoDays, null, at(4, 11, 59)), SelfCheckInState.open);
+      expect(selfCheckInState(twoDays, null, at(4, 12)), SelfCheckInState.hidden);
+    });
+
+    test('the next moment the button appears or goes', () {
+      expect(nextSelfCheckInChange(event, at(3, 10)), at(3, 16));
+      expect(nextSelfCheckInChange(event, at(3, 17)), at(3, 23));
+      expect(nextSelfCheckInChange(event, at(3, 23)), isNull);
+    });
+
+    test('a self mark is one the member made for himself', () {
+      const self = EventAttendance(eventId: 'e1', memberId: 'p1', arrived: true, markedById: 'p1');
+      const byManager = EventAttendance(eventId: 'e1', memberId: 'p1', arrived: true, markedById: 'm9');
+      expect(isSelfMark(self), isTrue);
+      expect(isSelfMark(byManager), isFalse);
+    });
+  });
 }

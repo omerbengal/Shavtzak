@@ -1451,6 +1451,21 @@ class LoggingDatabase implements DatabaseInterface {
       );
 
   @override
+  Stream<List<EventAttendance>> watchMemberAttendance(String memberId) => _wrapStream(
+        op: 'watchMemberAttendance',
+        ctx: {'collection': 'eventAttendance', 'memberId': memberId},
+        inner: () => _inner.watchMemberAttendance(memberId),
+      );
+
+  @override
+  Future<void> markSelfArrived(String eventId) => _runFuture(
+        op: 'markSelfArrived',
+        ctx: {'collection': 'eventAttendance', 'eventId': eventId},
+        countOf: (_) => null,
+        action: () => _inner.markSelfArrived(eventId),
+      );
+
+  @override
   Future<void> setAttendance({
     required String eventId,
     required String memberId,

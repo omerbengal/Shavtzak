@@ -206,3 +206,43 @@ bool attendanceEventMatches(
     nameMatchesSearch(event.name, query) ||
     (categoryName != null && nameMatchesSearch(categoryName, query)) ||
     (location.isNotEmpty && nameMatchesSearch(location, query));
+
+// ---- Self check-in ("סימון הגעה" in השיבוצים שלי, 03/12/2026, Omer msg 8581) ----
+
+/// What a member's own event card shows about their arrival.
+enum SelfCheckInState {
+  /// Nothing: outside the window and not marked.
+  hidden,
+
+  /// The "סימון הגעה" button.
+  open,
+
+  /// The green "הגעת ב-HH:mm" line (marked by himself or by a manager).
+  arrived,
+}
+
+/// The card's arrival state at [nowWall] (Israel wall clock, a `DateTime.utc`
+/// holding its fields, see `event_stretch.dart`). The button is open from the
+/// event's assembly up to its estimated team end, its [eventStretch], also for
+/// a member with hours of their own (Omer's choice, button selfatt_hours:event).
+/// A member cannot unmark, so a mark shows from then on.
+SelfCheckInState selfCheckInState(Event event, EventAttendance? mark, DateTime nowWall) {
+  if (mark?.arrived == true) return SelfCheckInState.arrived;
+  if (event.isDeactivated) return SelfCheckInState.hidden;
+  final stretch = eventStretch(event);
+  final open = !nowWall.isBefore(stretch.start) && nowWall.isBefore(stretch.end);
+  return open ? SelfCheckInState.open : SelfCheckInState.hidden;
+}
+
+/// The next wall-clock moment after [nowWall] at which the button appears
+/// (the assembly) or goes (the team end); null once the window is over.
+DateTime? nextSelfCheckInChange(Event event, DateTime nowWall) {
+  final stretch = eventStretch(event);
+  if (nowWall.isBefore(stretch.start)) return stretch.start;
+  if (nowWall.isBefore(stretch.end)) return stretch.end;
+  return null;
+}
+
+/// Whether the member marked [mark] himself (shown "(סימון עצמי)" to managers).
+bool isSelfMark(EventAttendance mark) =>
+    mark.markedById.isNotEmpty && mark.markedById == mark.memberId;

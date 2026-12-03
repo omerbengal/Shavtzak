@@ -30,6 +30,14 @@ class AssignmentRepository {
   Stream<List<EventAttendance>> watchAllAttendance() =>
       _database.watchAllAttendance();
 
+  /// [memberId]'s own attendance documents, live (self check-in).
+  Stream<List<EventAttendance>> watchMemberAttendance(String memberId) =>
+      _database.watchMemberAttendance(memberId);
+
+  /// The signed-in member marks themself arrived at [eventId] (no unmark).
+  Future<void> markSelfArrived(String eventId) =>
+      _database.markSelfArrived(eventId);
+
   /// Mark or unmark that [memberId] arrived at [eventId].
   Future<void> setAttendance({
     required String eventId,

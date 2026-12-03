@@ -343,7 +343,8 @@ class _AttendanceTile extends StatelessWidget {
                       Text(
                         'הגיע ב-${_multiDay ? '${markedAt.day}.${markedAt.month} ' : ''}'
                         '${_two(markedAt.hour)}:${_two(markedAt.minute)}'
-                        '${mark.markedByName.isEmpty ? '' : ' · ${mark.markedByName}'}',
+                        '${mark.markedByName.isEmpty ? '' : ' · ${mark.markedByName}'}'
+                        '${isSelfMark(mark) ? ' (סימון עצמי)' : ''}',
                         style: TextStyle(
                             fontSize: 13, color: Colors.green.shade800),
                       ),

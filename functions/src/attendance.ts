@@ -1,5 +1,6 @@
 import {Timestamp} from 'firebase-admin/firestore';
 import {TaskError} from './tasks';
+import type {WallInterval} from './event_stretch';
 
 /**
  * Event attendance ("נוכחות באירועים", 02/12/2026): who of an event's assigned
@@ -61,6 +62,46 @@ export function israelToday(nowMillis: number): string {
 /** Whether [today] is one of an event's days ([eventLocalDays]). */
 export function isEventDayToday(days: string[], today: string): boolean {
   return days.includes(today);
+}
+
+const israelWallParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Jerusalem',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/**
+ * [nowMillis] on the Israel wall clock, in minutes since 1970-01-01 00:00 of
+ * that clock: the scale of `event_stretch.ts`'s WallInterval.
+ */
+export function israelWallMinutes(nowMillis: number): number {
+  const parts: Record<string, number> = {};
+  for (const part of israelWallParts.formatToParts(new Date(nowMillis))) {
+    if (part.type !== 'literal') parts[part.type] = Number(part.value);
+  }
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) / 60000;
+}
+
+/**
+ * Self check-in ("סימון הגעה" in השיבוצים שלי, 03/12/2026): open from the
+ * event's assembly up to its estimated team end, i.e. its stretch (also for a
+ * member with hours of their own, Omer's choice), half-open.
+ */
+export function isSelfCheckInOpen(stretch: WallInterval, nowWallMinutes: number): boolean {
+  return stretch.start <= nowWallMinutes && nowWallMinutes < stretch.end;
+}
+
+/** The `attendance.selfMark` payload, checked: the event only (the member is the caller). */
+export function parseSelfMark(payload: Record<string, unknown>): {eventId: string} {
+  const eventId = payload['eventId'];
+  if (typeof eventId !== 'string' || !ID_PATTERN.test(eventId)) {
+    throw new TaskError(400, 'Missing or invalid eventId');
+  }
+  return {eventId};
 }
 
 /** The `attendance.set` payload, checked. */

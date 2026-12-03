@@ -9,6 +9,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/core/constants/role_types.dart';
 import 'package:shavtzak/core/utils/event_stretch.dart';
+import 'package:shavtzak/data/data_sources/database_interface.dart';
+import 'package:shavtzak/data/repositories/assignment_repository.dart';
+import 'package:shavtzak/domain/entities/event_attendance.dart';
 import 'package:shavtzak/domain/entities/assignment.dart';
 import 'package:shavtzak/domain/entities/event.dart';
 import 'package:shavtzak/domain/entities/event_item.dart';
@@ -36,6 +39,16 @@ class MockUserSelectionBloc
     implements UserSelectionBloc {}
 
 class MockRoleBloc extends MockBloc<RoleEvent, RoleState> implements RoleBloc {}
+
+/// The member's own attendance stream (self check-in): none here.
+class _NoAttendanceDb extends Fake implements DatabaseInterface {
+  _NoAttendanceDb([this.marks = const []]);
+  final List<EventAttendance> marks;
+
+  @override
+  Stream<List<EventAttendance>> watchMemberAttendance(String memberId) =>
+      Stream.value(marks);
+}
 
 final DateTime _stamp = DateTime(2026, 1, 1);
 
@@ -174,8 +187,9 @@ void main() {
 
   Future<void> pumpScreen(
     WidgetTester tester,
-    List<Assignment> assignments,
-  ) async {
+    List<Assignment> assignments, {
+    List<EventAttendance> attendance = const [],
+  }) async {
     whenListen(
       assignmentBloc,
       const Stream<AssignmentState>.empty(),
@@ -193,7 +207,10 @@ void main() {
             BlocProvider<RoleBloc>.value(value: roleBloc),
             BlocProvider<EventItemBloc>.value(value: eventItemBloc),
           ],
-          child: const UserAssignmentsScreen(),
+          child: RepositoryProvider<AssignmentRepository>.value(
+            value: AssignmentRepository(_NoAttendanceDb(attendance)),
+            child: const UserAssignmentsScreen(),
+          ),
         ),
       ),
     );
@@ -280,6 +297,30 @@ void main() {
       expected.insert(expected.indexOf('מי איתי באירוע?'),
           'באירוע זה יש: סריקה 🤳🏻, להקה');
       expect(cardTexts(tester), expected);
+    });
+  });
+
+  group('self check-in', () {
+    testWidgets('an arrival already marked shows the green line under the title',
+        (tester) async {
+      final e = event();
+      // Marked by a manager: the member sees the same line.
+      final markedAt = DateTime.utc(2026, 12, 3, 6, 5); // 08:05 in Israel
+      await pumpScreen(tester, [assignment(e)], attendance: [
+        EventAttendance(
+          eventId: e.id,
+          memberId: 'dana',
+          arrived: true,
+          markedAt: markedAt,
+          markedById: 'boss',
+          markedByName: 'מנהל',
+        ),
+      ]);
+      await tester.pump();
+
+      final texts = cardTexts(tester);
+      expect(texts.indexOf('הגעת ב-3.12 08:05'), texts.indexOf('כנס חורף') + 1);
+      expect(find.text('סימון הגעה'), findsNothing);
     });
   });
 

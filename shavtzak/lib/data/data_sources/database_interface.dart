@@ -610,6 +610,14 @@ abstract class DatabaseInterface {
   /// Every attendance document, live (the managers screen's meters).
   Stream<List<EventAttendance>> watchAllAttendance();
 
+  /// One member's own attendance documents, live (self check-in in
+  /// "השיבוצים שלי", 03/12/2026).
+  Stream<List<EventAttendance>> watchMemberAttendance(String memberId);
+
+  /// The signed-in member marks themself arrived at [eventId] (backend
+  /// `attendance.selfMark`: assigned, inside the event's stretch, no unmark).
+  Future<void> markSelfArrived(String eventId);
+
   /// Mark ([arrived] true) or unmark that [memberId] arrived at [eventId]
   /// (backend `attendance.set`).
   Future<void> setAttendance({

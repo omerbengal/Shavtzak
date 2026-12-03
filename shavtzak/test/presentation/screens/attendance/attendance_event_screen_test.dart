@@ -115,6 +115,22 @@ void main() {
     expect(find.text('הגיע ב-15:42 · דנה'), findsOneWidget);
   });
 
+  testWidgets('a member who marked himself shows "(סימון עצמי)"', (tester) async {
+    db.current = [
+      EventAttendance(
+        eventId: 'e1',
+        memberId: 'p2',
+        arrived: true,
+        markedAt: DateTime(2026, 12, 2, 8, 10),
+        markedById: 'p2',
+        markedByName: 'אבי כהן',
+      ),
+    ];
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('הגיע ב-08:10 · אבי כהן (סימון עצמי)'), findsOneWidget);
+  });
+
   testWidgets('unmarking asks first; "לא" sends nothing', (tester) async {
     db.current = [
       EventAttendance(

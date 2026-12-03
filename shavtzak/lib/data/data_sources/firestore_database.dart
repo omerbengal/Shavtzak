@@ -2674,6 +2674,26 @@ class FirestoreDatabase implements DatabaseInterface {
       .map(EventAttendanceModel.fromSnapshot);
 
   @override
+  Stream<List<EventAttendance>> watchMemberAttendance(String memberId) => _firestore
+      .collection(_eventAttendanceCollection)
+      .where('memberId', isEqualTo: memberId)
+      .snapshots()
+      .map(EventAttendanceModel.fromSnapshot);
+
+  @override
+  Future<void> markSelfArrived(String eventId) async {
+    try {
+      await _backendApiService.mutate('attendance.selfMark', payload: {'eventId': eventId});
+    } on BackendApiException catch (error) {
+      // The server's Hebrew reason (outside the window, not assigned) is
+      // what the member should read.
+      throw DatabaseException(error.message);
+    } catch (error) {
+      throw DatabaseException('Failed backend mutation attendance.selfMark: $error');
+    }
+  }
+
+  @override
   Future<void> setAttendance({
     required String eventId,
     required String memberId,
