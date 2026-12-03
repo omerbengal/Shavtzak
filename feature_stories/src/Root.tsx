@@ -4,6 +4,7 @@ import {STORY} from './theme';
 import {Tagging, TAGGING_FRAMES} from './stories/Tagging';
 import {EventItems, EVENT_ITEMS_FRAMES} from './stories/EventItems';
 import {MgrTasks, MGR_TASKS_FRAMES} from './stories/MgrTasks';
+import {SelfAttendance, SELF_ATTENDANCE_FRAMES} from './stories/SelfAttendance';
 
 // One <Composition> per story; its id is the file name in
 // shavtzak/web/stories/ (tagging -> stories/tagging.mp4).
@@ -31,6 +32,14 @@ export const Root: React.FC = () => (
       id="mgr-tasks"
       component={MgrTasks}
       durationInFrames={MGR_TASKS_FRAMES}
+      fps={STORY.fps}
+      width={STORY.width}
+      height={STORY.height}
+    />
+    <Composition
+      id="self-attendance"
+      component={SelfAttendance}
+      durationInFrames={SELF_ATTENDANCE_FRAMES}
       fps={STORY.fps}
       width={STORY.width}
       height={STORY.height}
