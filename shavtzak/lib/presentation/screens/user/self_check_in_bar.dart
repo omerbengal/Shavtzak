@@ -162,7 +162,7 @@ class _SelfCheckInBarState extends State<SelfCheckInBar> {
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // First child = the right side in RTL ("מצד ימין", msg 8641).
           Tooltip(
