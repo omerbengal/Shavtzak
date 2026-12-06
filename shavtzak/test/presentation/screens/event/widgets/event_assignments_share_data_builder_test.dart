@@ -28,6 +28,42 @@ final _catalogue = [
 
 void main() {
   group('EventAssignmentsShareDataBuilder', () {
+    test('a row calling the one-time phone is named by its one-time name',
+        () {
+      final now = DateTime(2026, 5, 4, 10);
+      final data = EventAssignmentsShareDataBuilder.build(
+        event: _event(now),
+        assignments: [
+          _assignment(
+            id: 'a1',
+            roleType: 'medic',
+            slotIndex: 0,
+            member: _member('m1', 'תגבורת'),
+            alternativePhoneNumber: '0521111111',
+            alternativeContactName: 'דני',
+          ),
+          _assignment(
+            id: 'a2',
+            roleType: 'medic',
+            slotIndex: 1,
+            member: _member('m2', 'רותי', phoneNumber: '0501111111'),
+            alternativePhoneNumber: '0532222222',
+            alternativeContactName: 'יוסי',
+          ),
+        ],
+        activeRoles: [_role('medic', 'חובשים', 0)],
+        labels: const [],
+        groupingMode: EventAssignmentsGroupingMode.role,
+      );
+      final rows = data.sections.single.rows;
+      final byName = {for (final row in rows) row.memberName: row};
+      expect(byName['תגבורת']!.phoneNumber, '0521111111');
+      expect(byName['תגבורת']!.callName, 'דני');
+      // The member's own phone still comes first there, so no one-time name.
+      expect(byName['רותי']!.phoneNumber, '0501111111');
+      expect(byName['רותי']!.callName, isNull);
+    });
+
     group('items and missing roles', () {
       final roles = [
         _role('commander', 'מפקד אירוע', 0),
@@ -438,6 +474,7 @@ Assignment _assignment({
   String notes = '',
   String? semanticLabelId,
   String? alternativePhoneNumber,
+  String? alternativeContactName,
   String? customStartAt,
   String? customEndAt,
   AssignmentStatus status = AssignmentStatus.confirmed,
@@ -453,6 +490,7 @@ Assignment _assignment({
     notes: notes,
     semanticLabelId: semanticLabelId,
     alternativePhoneNumber: alternativePhoneNumber,
+    alternativeContactName: alternativeContactName,
     customStartAt: customStartAt,
     customEndAt: customEndAt,
     createdAt: now,

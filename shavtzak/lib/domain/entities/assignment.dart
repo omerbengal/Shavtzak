@@ -23,6 +23,7 @@ class Assignment extends Equatable {
   final String notes;
   final String? semanticLabelId;
   final String? alternativePhoneNumber;
+  final String? alternativeContactName;
 
   /// The member's own hours for this assignment (custom hours): two Israel
   /// wall-clock moments stored as `yyyy-MM-ddTHH:mm`, both set or both null.
@@ -48,6 +49,7 @@ class Assignment extends Equatable {
     required this.notes,
     this.semanticLabelId,
     this.alternativePhoneNumber,
+    this.alternativeContactName,
     this.customStartAt,
     this.customEndAt,
     required this.createdAt,
@@ -140,6 +142,7 @@ class Assignment extends Equatable {
       notes: notes,
       semanticLabelId: semanticLabelId,
       alternativePhoneNumber: alternativePhoneNumber,
+      alternativeContactName: alternativeContactName,
       customStartAt: customStartAt,
       customEndAt: customEndAt,
       createdAt: createdAt,
@@ -162,6 +165,7 @@ class Assignment extends Equatable {
     String? notes,
     String? Function()? semanticLabelId,
     String? Function()? alternativePhoneNumber,
+    String? Function()? alternativeContactName,
     String? Function()? customStartAt,
     String? Function()? customEndAt,
     DateTime? createdAt,
@@ -181,6 +185,7 @@ class Assignment extends Equatable {
       semanticLabelId:
           semanticLabelId != null ? semanticLabelId() : this.semanticLabelId,
       alternativePhoneNumber: alternativePhoneNumber != null ? alternativePhoneNumber() : this.alternativePhoneNumber,
+      alternativeContactName: alternativeContactName != null ? alternativeContactName() : this.alternativeContactName,
       customStartAt:
           customStartAt != null ? customStartAt() : this.customStartAt,
       customEndAt: customEndAt != null ? customEndAt() : this.customEndAt,
@@ -204,6 +209,7 @@ class Assignment extends Equatable {
         notes,
         semanticLabelId,
         alternativePhoneNumber,
+        alternativeContactName,
         customStartAt,
         customEndAt,
         createdAt,

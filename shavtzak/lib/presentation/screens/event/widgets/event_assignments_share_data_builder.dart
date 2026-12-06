@@ -21,6 +21,7 @@ class EventAssignmentsShareDataBuilder {
       final member = assignment.teamMember!;
       final ownPhone = member.phoneNumber?.trim() ?? '';
       final altPhone = assignment.alternativePhoneNumber?.trim() ?? '';
+      final altName = assignment.alternativeContactName?.trim() ?? '';
       return EventAssignmentsShareRow(
         memberName: member.name,
         noteText: _noteText(assignment, event),
@@ -28,6 +29,9 @@ class EventAssignmentsShareDataBuilder {
         phoneNumber: ownPhone.isNotEmpty
             ? ownPhone
             : (altPhone.isNotEmpty ? altPhone : null),
+        callName: ownPhone.isEmpty && altPhone.isNotEmpty && altName.isNotEmpty
+            ? altName
+            : null,
       );
     }
 

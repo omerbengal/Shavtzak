@@ -9,6 +9,7 @@ import '../../domain/entities/event.dart';
 import '../../domain/entities/event_attendance.dart';
 import '../../domain/entities/team_member.dart';
 import 'event_stretch.dart';
+import 'one_time_contact.dart';
 import 'search_utils.dart';
 
 DateTime _day(DateTime moment) => DateTime(moment.year, moment.month, moment.day);
@@ -89,19 +90,25 @@ class AttendanceRow extends Equatable {
 
   final EventAttendance? attendance;
 
+  /// Whom the row's call button calls (see [memberCallTargets]): the
+  /// assignments' one-time contacts, else the member. Empty = no button.
+  final List<CallTarget> callTargets;
+
   const AttendanceRow({
     required this.memberId,
     required this.member,
     required this.roleKeys,
     this.customWindow,
     this.attendance,
+    this.callTargets = const [],
   });
 
   String get name => member?.name ?? '';
   bool get arrived => attendance?.arrived == true;
 
   @override
-  List<Object?> get props => [memberId, member, roleKeys, customWindow, attendance];
+  List<Object?> get props =>
+      [memberId, member, roleKeys, customWindow, attendance, callTargets];
 }
 
 /// One row per member assigned in [assignments] (one event's), joined with
@@ -116,8 +123,10 @@ List<AttendanceRow> attendanceRows(
   final roles = <String, List<String>>{};
   final members = <String, TeamMember?>{};
   final windows = <String, WallInterval?>{};
+  final own = <String, List<Assignment>>{};
   for (final assignment in assignments) {
     final id = assignment.teamMemberId;
+    own.putIfAbsent(id, () => []).add(assignment);
     if (!roles.containsKey(id)) {
       order.add(id);
       roles[id] = [];
@@ -134,6 +143,7 @@ List<AttendanceRow> attendanceRows(
         roleKeys: List.unmodifiable(roles[id]!),
         customWindow: windows[id],
         attendance: byMember[id],
+        callTargets: List.unmodifiable(memberCallTargets(members[id], own[id]!)),
       ),
   ];
   rows.sort((a, b) => a.name.compareTo(b.name));

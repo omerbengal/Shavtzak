@@ -402,6 +402,7 @@ class AssignmentRepository {
       notes: assignment.notes,
       semanticLabelId: assignment.semanticLabelId,
       alternativePhoneNumber: assignment.alternativePhoneNumber,
+      alternativeContactName: assignment.alternativeContactName,
       customStartAt: assignment.customStartAt,
       customEndAt: assignment.customEndAt,
       createdAt: assignment.createdAt,
@@ -426,12 +427,15 @@ class AssignmentRepository {
 
   /// Update assignment notes and related admin metadata
   Future<void> updateAssignmentNotes(String id, String notes,
-      {String? alternativePhoneNumber, String? semanticLabelId}) async {
+      {String? alternativePhoneNumber,
+      String? alternativeContactName,
+      String? semanticLabelId}) async {
     await _database.updateAssignmentMetadata(
       id,
       notes: notes,
       semanticLabelId: semanticLabelId,
       alternativePhoneNumber: alternativePhoneNumber,
+      alternativeContactName: alternativeContactName,
     );
   }
 

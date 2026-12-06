@@ -725,6 +725,7 @@ class MockAssignmentRepository extends _i1.Mock
     String? id,
     String? notes, {
     String? alternativePhoneNumber,
+    String? alternativeContactName,
     String? semanticLabelId,
   }) =>
       (super.noSuchMethod(
@@ -736,6 +737,7 @@ class MockAssignmentRepository extends _i1.Mock
           ],
           {
             #alternativePhoneNumber: alternativePhoneNumber,
+            #alternativeContactName: alternativeContactName,
             #semanticLabelId: semanticLabelId,
           },
         ),

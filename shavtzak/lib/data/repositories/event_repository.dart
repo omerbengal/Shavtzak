@@ -345,6 +345,7 @@ class EventRepository {
               notes: assignment.notes,
               semanticLabelId: assignment.semanticLabelId,
               alternativePhoneNumber: assignment.alternativePhoneNumber,
+              alternativeContactName: assignment.alternativeContactName,
               // Custom hours sit on the original event's days, so only the
               // ones the caller moved to the new days are carried.
               customStartAt: hoursByAssignmentId[assignment.id]?.start,
@@ -393,6 +394,7 @@ class EventRepository {
         notes: assignment.notes,
         semanticLabelId: assignment.semanticLabelId,
         alternativePhoneNumber: assignment.alternativePhoneNumber,
+        alternativeContactName: assignment.alternativeContactName,
         // Custom hours are not copied by this variant: they sit on the
         // original event's days, and the duplicate is on others. Only
         // [duplicateEvent] carries them, moved to the new days.

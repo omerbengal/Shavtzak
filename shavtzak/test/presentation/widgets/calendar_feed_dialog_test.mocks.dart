@@ -507,6 +507,7 @@ class MockDatabaseInterface extends _i1.Mock implements _i2.DatabaseInterface {
     required String? notes,
     String? semanticLabelId,
     String? alternativePhoneNumber,
+    String? alternativeContactName,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -516,6 +517,7 @@ class MockDatabaseInterface extends _i1.Mock implements _i2.DatabaseInterface {
             #notes: notes,
             #semanticLabelId: semanticLabelId,
             #alternativePhoneNumber: alternativePhoneNumber,
+            #alternativeContactName: alternativeContactName,
           },
         ),
         returnValue: _i3.Future<void>.value(),

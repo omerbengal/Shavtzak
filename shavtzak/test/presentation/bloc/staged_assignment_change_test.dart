@@ -350,4 +350,18 @@ void main() {
     expect(StagedAssignmentChange.fromJson(oldJson).approveConstraintIds,
         isEmpty);
   });
+
+  test('the one-time contact name: staged, compared and kept in the cache', () {
+    final named = _base().copyWith(desiredAltName: () => 'דני');
+    expect(named.matchesBaseline, isFalse);
+    expect(named.copyWith(desiredAltName: () => null).matchesBaseline, isTrue);
+    final back = StagedAssignmentChange.fromJson(named.toJson());
+    expect(back.desiredAltName, 'דני');
+    expect(back, named);
+    // A cache written before the name existed reads as no name.
+    final old = _base().toJson()
+      ..remove('desiredAltName')
+      ..remove('baselineAltName');
+    expect(StagedAssignmentChange.fromJson(old).desiredAltName, isNull);
+  });
 }

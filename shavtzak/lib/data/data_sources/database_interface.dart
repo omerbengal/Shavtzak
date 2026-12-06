@@ -209,6 +209,7 @@ abstract class DatabaseInterface {
     required String notes,
     String? semanticLabelId,
     String? alternativePhoneNumber,
+    String? alternativeContactName,
   });
 
   /// Delete an assignment

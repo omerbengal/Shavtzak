@@ -3239,6 +3239,11 @@ function assignmentDocFromJson(assignment: Record<string, unknown>): Record<stri
     notes: assignment['notes'] ?? '',
     semanticLabelId: normalizeOptionalText(assignment['semanticLabelId']),
     alternativePhoneNumber: assignment['alternativePhoneNumber'] ?? null,
+    // The one-time contact's name (06/12/2026): written only when the key is
+    // present, like the hours, so an old build's update keeps a stored name.
+    ...('alternativeContactName' in assignment
+      ? {alternativeContactName: normalizeOptionalText(assignment['alternativeContactName'])}
+      : {}),
     createdAt: toTimestamp(assignment['createdAt'], 'assignment.createdAt'),
     updatedAt: toTimestamp(assignment['updatedAt'], 'assignment.updatedAt'),
     ...('customStartAt' in assignment ? {customStartAt: assignment['customStartAt']} : {}),
@@ -4055,6 +4060,8 @@ async function validateAssignmentMetadataPayload(
   notes: string;
   semanticLabelId: string | null;
   alternativePhoneNumber: string | null;
+  /** undefined = the key was absent (an old build): keep the stored name. */
+  alternativeContactName: string | null | undefined;
 }> {
   const notes = typeof payload['notes'] === 'string' ? payload['notes'] : '';
   const semanticLabelId = normalizeOptionalText(payload['semanticLabelId']);
@@ -4073,6 +4080,9 @@ async function validateAssignmentMetadataPayload(
     notes,
     semanticLabelId,
     alternativePhoneNumber: normalizeOptionalText(payload['alternativePhoneNumber']),
+    alternativeContactName: 'alternativeContactName' in payload
+      ? normalizeOptionalText(payload['alternativeContactName'])
+      : undefined,
   };
 }
 
@@ -5322,6 +5332,9 @@ async function executeMutation(
         notes: metadata.notes,
         semanticLabelId: metadata.semanticLabelId,
         alternativePhoneNumber: metadata.alternativePhoneNumber ?? FieldValue.delete(),
+        ...(metadata.alternativeContactName === undefined
+          ? {}
+          : {alternativeContactName: metadata.alternativeContactName ?? FieldValue.delete()}),
         updatedAt,
       }));
 
@@ -5332,6 +5345,9 @@ async function executeMutation(
           notes: metadata.notes,
           semanticLabelId: metadata.semanticLabelId,
           alternativePhoneNumber: metadata.alternativePhoneNumber,
+          ...(metadata.alternativeContactName === undefined
+            ? {}
+            : {alternativeContactName: metadata.alternativeContactName}),
           updatedAt,
         }),
       });

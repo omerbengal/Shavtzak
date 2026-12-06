@@ -11,6 +11,7 @@ import '../../../data/repositories/assignment_label_repository.dart';
 import '../../../data/repositories/event_repository.dart';
 import '../../../data/repositories/team_repository.dart';
 import '../../../core/constants/assignment_label_palette.dart';
+import '../../../core/utils/one_time_contact.dart';
 import '../../../core/utils/filter_persistence.dart';
 import '../../../core/utils/crud_action_result.dart';
 import '../../../core/utils/custom_hours.dart';
@@ -1117,8 +1118,8 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
     final customHours = assignment.customWindow;
     final hasNotes = assignment.notes.isNotEmpty;
     final hasSemanticLabel = assignment.semanticLabel != null;
-    final hasAltPhone = assignment.alternativePhoneNumber != null &&
-        assignment.alternativePhoneNumber!.isNotEmpty;
+    final altContact = oneTimeContactText(assignment);
+    final hasAltPhone = altContact != null;
     if (customHours == null &&
         !hasNotes &&
         !hasSemanticLabel &&
@@ -1229,7 +1230,7 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                         TextSpan(
                           children: [
                             TextSpan(
-                              text: 'טלפון חד פעמי לשיבוץ: ',
+                              text: 'איש קשר חד-פעמי לשיבוץ: ',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -1237,7 +1238,7 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                               ),
                             ),
                             TextSpan(
-                              text: assignment.alternativePhoneNumber!,
+                              text: altContact,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: Colors.teal.shade900,
@@ -1980,6 +1981,8 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
     final notesFocusNode = createRtlCursorFixedFocusNode(notesController);
     final phoneController =
         TextEditingController(text: assignment.alternativePhoneNumber ?? '');
+    final altNameController =
+        TextEditingController(text: assignment.alternativeContactName ?? '');
     final labelRepository = context.read<AssignmentLabelRepository>();
     final formKey = GlobalKey<FormState>();
     String? selectedSemanticLabelId = assignment.semanticLabelId;
@@ -2174,6 +2177,29 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                             autofocus: false,
                           ),
                           const SizedBox(height: 16),
+                          const Text(
+                            'פרטי איש קשר חד-פעמי לשיבוץ',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          AppTextField(
+                            key: const ValueKey('altContactNameField'),
+                            controller: altNameController,
+                            maxLines: 1,
+                            decoration: InputDecoration(
+                              labelText: 'שם',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              filled: true,
+                              fillColor: Colors.grey.shade50,
+                              prefixIcon: const Icon(Icons.person_outline),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           TextFormField(
                             controller: phoneController,
                             keyboardType: TextInputType.phone,
@@ -2182,7 +2208,7 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                             inputFormatters: [PhoneNumberTextInputFormatter()],
                             validator: Validators.validatePhoneNumber,
                             decoration: InputDecoration(
-                              labelText: 'טלפון חד פעמי לשיבוץ',
+                              labelText: 'טלפון',
                               hintText: '05X-XXXXXXX',
                               hintTextDirection: TextDirection.ltr,
                               border: OutlineInputBorder(
@@ -2302,6 +2328,7 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                       }
 
                       final phone = phoneController.text.trim();
+                      final altName = altNameController.text.trim();
                       assignmentBloc.add(
                         StageNotesChange(
                           slot: slot,
@@ -2309,6 +2336,8 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                           semanticLabelId: selectedSemanticLabelId,
                           alternativePhoneNumber:
                               phone.isEmpty ? null : phone,
+                          alternativeContactName:
+                              altName.isEmpty ? null : altName,
                           customStartAt: window == null
                               ? null
                               : formatWallMoment(window.start),

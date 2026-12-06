@@ -17,6 +17,7 @@ import '../../bloc/role/role_bloc.dart';
 import '../../bloc/role/role_event.dart';
 import '../../bloc/role/role_state.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/call_confirm_dialog.dart';
 import '../team_task/widgets/team_task_style.dart' show PermanentMemberMark;
 import 'attendance_events_screen.dart';
 
@@ -434,6 +435,22 @@ class _AttendanceTile extends StatelessWidget {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
+                ),
+              // Call (06/12/2026): the assignment's one-time contact when it
+              // has a phone, else the member's own. Also in read only.
+              if (row.callTargets.isNotEmpty)
+                IconButton(
+                  key: ValueKey('attendance-call-${row.memberId}'),
+                  tooltip: 'התקשרות',
+                  icon: Icon(Icons.phone, size: 22, color: Colors.blue.shade700),
+                  onPressed: () {
+                    Logger.action('tap:attendanceCall', {
+                      'memberId': row.memberId,
+                      'targets': row.callTargets.length,
+                    });
+                    confirmAndCall(context, row.callTargets,
+                        logId: row.memberId);
+                  },
                 ),
             ],
           ),

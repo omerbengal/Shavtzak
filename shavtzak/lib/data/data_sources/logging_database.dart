@@ -555,6 +555,7 @@ class LoggingDatabase implements DatabaseInterface {
     required String notes,
     String? semanticLabelId,
     String? alternativePhoneNumber,
+    String? alternativeContactName,
   }) =>
       _runFuture(
         op: 'updateAssignmentMetadata',
@@ -565,6 +566,8 @@ class LoggingDatabase implements DatabaseInterface {
           if (semanticLabelId != null) 'semanticLabelId': semanticLabelId,
           if (alternativePhoneNumber != null)
             'alternativePhoneNumber': Logger.redact(alternativePhoneNumber),
+          if (alternativeContactName != null)
+            'alternativeContactName': Logger.redact(alternativeContactName),
         },
         countOf: (_) => null,
         action: () => _inner.updateAssignmentMetadata(
@@ -572,6 +575,7 @@ class LoggingDatabase implements DatabaseInterface {
           notes: notes,
           semanticLabelId: semanticLabelId,
           alternativePhoneNumber: alternativePhoneNumber,
+          alternativeContactName: alternativeContactName,
         ),
       );
 

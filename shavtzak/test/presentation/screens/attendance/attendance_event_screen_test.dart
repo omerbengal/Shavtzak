@@ -43,8 +43,11 @@ class _FakeDb extends Fake implements DatabaseInterface {
   @override
   Stream<List<Event>> watchEvents() => Stream.value([event]);
 
+  List<Assignment>? assignments;
+
   @override
-  Stream<List<Assignment>> watchAssignmentsByEvent(String eventId) => Stream.value([
+  Stream<List<Assignment>> watchAssignmentsByEvent(String eventId) =>
+      Stream.value(assignments ?? [
         _assign('p1', 'רון לוי', permanent: true),
         _assign('p1', 'רון לוי', role: 'driver', permanent: true),
         _assign('p2', 'אבי כהן'),
@@ -117,6 +120,52 @@ void main() {
     ]);
     await tester.pumpAndSettle();
     expect(find.text('הגיע ב-15:42 · דנה'), findsOneWidget);
+  });
+
+  testWidgets('a call button calls the one-time contact, else the member (06/12/2026)',
+      (tester) async {
+    db.assignments = [
+      db._assign('p1', 'רון לוי'), // no phone at all: no button
+      db._assign('p2', 'תגבורת').copyWith(
+        alternativePhoneNumber: () => '0521111111',
+        alternativeContactName: () => 'דני',
+      ),
+    ];
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('attendance-call-p1')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('attendance-call-p2')));
+    await tester.pumpAndSettle();
+    expect(find.text('להתקשר לדני?'), findsOneWidget);
+    expect(find.text('0521111111'), findsOneWidget);
+    expect(db.sets, isEmpty); // the call button never ticks the row
+
+    await tester.tap(find.text('ביטול'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('confirm-call')), findsNothing);
+  });
+
+  testWidgets('different one-time contacts on one member = a list to pick from',
+      (tester) async {
+    db.assignments = [
+      db._assign('p2', 'תגבורת').copyWith(
+        alternativePhoneNumber: () => '0521111111',
+        alternativeContactName: () => 'דני',
+      ),
+      db._assign('p2', 'תגבורת', role: 'driver').copyWith(
+        alternativePhoneNumber: () => '0532222222',
+        alternativeContactName: () => 'רותי',
+      ),
+    ];
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('attendance-call-p2')));
+    await tester.pumpAndSettle();
+    expect(find.text('למי להתקשר?'), findsOneWidget);
+    expect(find.text('דני'), findsOneWidget);
+    expect(find.text('רותי'), findsOneWidget);
   });
 
   testWidgets('a member who marked himself shows "(סימון עצמי)"', (tester) async {

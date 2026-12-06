@@ -16,6 +16,7 @@ class StagedAssignmentChange extends Equatable {
   final String desiredNotes;
   final String? desiredSemanticLabelId;
   final String? desiredAltPhone;
+  final String? desiredAltName;
 
   /// The member's own hours on this assignment (`yyyy-MM-ddTHH:mm` wall
   /// moments), or both null for "the event's whole stretch". Always sent on
@@ -31,6 +32,7 @@ class StagedAssignmentChange extends Equatable {
   final String baselineNotes;
   final String? baselineSemanticLabelId;
   final String? baselineAltPhone;
+  final String? baselineAltName;
 
   /// The stored hours when the slot was first touched. Set only by the seed and
   /// by [fromJson]; used by conflict detection to see hours changed underneath.
@@ -66,6 +68,7 @@ class StagedAssignmentChange extends Equatable {
     required this.desiredNotes,
     required this.desiredSemanticLabelId,
     required this.desiredAltPhone,
+    this.desiredAltName,
     required this.desiredCustomStartAt,
     required this.desiredCustomEndAt,
     required this.baselineAssignmentId,
@@ -73,6 +76,7 @@ class StagedAssignmentChange extends Equatable {
     required this.baselineNotes,
     required this.baselineSemanticLabelId,
     required this.baselineAltPhone,
+    this.baselineAltName,
     required this.baselineCustomStartAt,
     required this.baselineCustomEndAt,
     required this.desiredAssignmentId,
@@ -97,6 +101,7 @@ class StagedAssignmentChange extends Equatable {
       desiredNotes == baselineNotes &&
       desiredSemanticLabelId == baselineSemanticLabelId &&
       desiredAltPhone == baselineAltPhone &&
+      desiredAltName == baselineAltName &&
       desiredCustomStartAt == baselineCustomStartAt &&
       desiredCustomEndAt == baselineCustomEndAt &&
       approveConstraintIds.isEmpty;
@@ -106,6 +111,7 @@ class StagedAssignmentChange extends Equatable {
     String? desiredNotes,
     String? Function()? desiredSemanticLabelId,
     String? Function()? desiredAltPhone,
+    String? Function()? desiredAltName,
     String? Function()? desiredCustomStartAt,
     String? Function()? desiredCustomEndAt,
     String? Function()? baselineAssignmentId,
@@ -128,6 +134,8 @@ class StagedAssignmentChange extends Equatable {
           : this.desiredSemanticLabelId,
       desiredAltPhone:
           desiredAltPhone != null ? desiredAltPhone() : this.desiredAltPhone,
+      desiredAltName:
+          desiredAltName != null ? desiredAltName() : this.desiredAltName,
       desiredCustomStartAt: desiredCustomStartAt != null
           ? desiredCustomStartAt()
           : this.desiredCustomStartAt,
@@ -142,6 +150,7 @@ class StagedAssignmentChange extends Equatable {
       baselineNotes: baselineNotes,
       baselineSemanticLabelId: baselineSemanticLabelId,
       baselineAltPhone: baselineAltPhone,
+      baselineAltName: baselineAltName,
       baselineCustomStartAt: baselineCustomStartAt,
       baselineCustomEndAt: baselineCustomEndAt,
       desiredAssignmentId: desiredAssignmentId,
@@ -161,6 +170,7 @@ class StagedAssignmentChange extends Equatable {
         'desiredNotes': desiredNotes,
         'desiredSemanticLabelId': desiredSemanticLabelId,
         'desiredAltPhone': desiredAltPhone,
+        'desiredAltName': desiredAltName,
         'desiredCustomStartAt': desiredCustomStartAt,
         'desiredCustomEndAt': desiredCustomEndAt,
         'baselineAssignmentId': baselineAssignmentId,
@@ -168,6 +178,7 @@ class StagedAssignmentChange extends Equatable {
         'baselineNotes': baselineNotes,
         'baselineSemanticLabelId': baselineSemanticLabelId,
         'baselineAltPhone': baselineAltPhone,
+        'baselineAltName': baselineAltName,
         'baselineCustomStartAt': baselineCustomStartAt,
         'baselineCustomEndAt': baselineCustomEndAt,
         'desiredAssignmentId': desiredAssignmentId,
@@ -187,6 +198,7 @@ class StagedAssignmentChange extends Equatable {
         desiredNotes: (json['desiredNotes'] as String?) ?? '',
         desiredSemanticLabelId: json['desiredSemanticLabelId'] as String?,
         desiredAltPhone: json['desiredAltPhone'] as String?,
+        desiredAltName: json['desiredAltName'] as String?,
         // Caches written before custom hours have no hour keys: no hours.
         desiredCustomStartAt: json['desiredCustomStartAt'] as String?,
         desiredCustomEndAt: json['desiredCustomEndAt'] as String?,
@@ -195,6 +207,7 @@ class StagedAssignmentChange extends Equatable {
         baselineNotes: (json['baselineNotes'] as String?) ?? '',
         baselineSemanticLabelId: json['baselineSemanticLabelId'] as String?,
         baselineAltPhone: json['baselineAltPhone'] as String?,
+        baselineAltName: json['baselineAltName'] as String?,
         baselineCustomStartAt: json['baselineCustomStartAt'] as String?,
         baselineCustomEndAt: json['baselineCustomEndAt'] as String?,
         desiredAssignmentId: json['desiredAssignmentId'] as String,
@@ -216,6 +229,7 @@ class StagedAssignmentChange extends Equatable {
         desiredNotes,
         desiredSemanticLabelId,
         desiredAltPhone,
+        desiredAltName,
         desiredCustomStartAt,
         desiredCustomEndAt,
         baselineAssignmentId,
@@ -223,6 +237,7 @@ class StagedAssignmentChange extends Equatable {
         baselineNotes,
         baselineSemanticLabelId,
         baselineAltPhone,
+        baselineAltName,
         baselineCustomStartAt,
         baselineCustomEndAt,
         desiredAssignmentId,

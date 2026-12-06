@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../domain/entities/assignment.dart';
 import '../../domain/entities/role.dart';
 import '../bloc/assignment/assignment_bloc.dart';
@@ -17,6 +16,8 @@ import '../screens/event/widgets/event_assignments_fit_picture.dart';
 import '../screens/event/widgets/event_assignments_share_data_builder.dart';
 import '../screens/event/widgets/event_assignments_share_models.dart';
 import '../screens/event/widgets/event_assignments_share_preview_dialog.dart';
+import '../../core/utils/one_time_contact.dart';
+import 'call_confirm_dialog.dart';
 
 /// "מי איתי באירוע?": the event's assignments drawn as its export picture
 /// ("תמונת שיבוצים"), live, all of it on one screen, with a phone button per
@@ -269,49 +270,16 @@ class _EventTeamMembersDialogState extends State<EventTeamMembersDialog> {
   }
 
   /// A row of the shrunk picture is a small target, so a tap first names who
-  /// is about to be called; the call itself is one big button.
+  /// is about to be called (the one-time contact's name when the row calls
+  /// the assignment's one-time phone); the call itself is one big button.
   Future<void> _confirmCall(EventAssignmentsShareRow row) async {
     final phone = row.phoneNumber;
     if (phone == null) return;
     Logger.action('tap:callRow', {'memberId': row.memberId});
-    final call = await showDialog<bool>(
-      context: context,
-      builder: (context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          key: const Key('confirm-call'),
-          title: Text('להתקשר ל${row.memberName}?'),
-          content: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(phone, style: const TextStyle(fontSize: 18)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('ביטול'),
-            ),
-            FilledButton.icon(
-              key: const Key('confirm-call-button'),
-              onPressed: () => Navigator.of(context).pop(true),
-              icon: const Icon(Icons.phone),
-              label: const Text('התקשר'),
-            ),
-          ],
-        ),
-      ),
+    await confirmAndCall(
+      context,
+      [CallTarget(name: row.callName ?? row.memberName, phone: phone)],
+      logId: row.memberId,
     );
-    if (call != true) return;
-    Logger.action('tap:callPhone', {'memberId': row.memberId});
-    await _makePhoneCall(phone);
-  }
-
-  Future<void> _makePhoneCall(String phoneNumber) async {
-    final Uri launchUri = Uri(
-      scheme: 'tel',
-      path: phoneNumber,
-    );
-    if (await canLaunchUrl(launchUri)) {
-      await launchUrl(launchUri);
-    }
   }
 }

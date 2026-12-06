@@ -74,11 +74,16 @@ class EventAssignmentsShareRow {
   final String? memberId;
   final String? phoneNumber;
 
+  /// The name the call confirm shows when [phoneNumber] is the assignment's
+  /// one-time phone and it has a one-time name; null = [memberName].
+  final String? callName;
+
   const EventAssignmentsShareRow({
     required this.memberName,
     this.noteText,
     this.memberId,
     this.phoneNumber,
+    this.callName,
   });
 }
 

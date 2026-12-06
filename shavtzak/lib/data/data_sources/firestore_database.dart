@@ -1242,6 +1242,7 @@ class FirestoreDatabase implements DatabaseInterface {
     required String notes,
     String? semanticLabelId,
     String? alternativePhoneNumber,
+    String? alternativeContactName,
   }) async {
     try {
       await _invokeMutation(
@@ -1251,6 +1252,7 @@ class FirestoreDatabase implements DatabaseInterface {
           'notes': notes,
           'semanticLabelId': semanticLabelId,
           'alternativePhoneNumber': alternativePhoneNumber,
+          'alternativeContactName': alternativeContactName,
         },
       );
     } catch (e) {
