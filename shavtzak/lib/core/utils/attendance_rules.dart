@@ -28,10 +28,14 @@ bool isEventOnDay(Event event, DateTime now) {
 bool hasEventDayCome(Event event, DateTime now) =>
     !_day(now).isBefore(_day(event.startDate));
 
-/// The events open for marking at [now]: today is one of their days and they
-/// are not on hold. Earliest start first, then by name.
+/// The events open for marking at [now]: today is one of their days, they
+/// have not ended yet ([hasEventEnded], Omer msg 10146) and they are not on
+/// hold. Earliest start first, then by name.
 List<Event> attendanceEvents(List<Event> events, DateTime now) => events
-    .where((event) => !event.isDeactivated && isEventOnDay(event, now))
+    .where((event) =>
+        !event.isDeactivated &&
+        isEventOnDay(event, now) &&
+        !hasEventEnded(event, now))
     .toList()
   ..sort((a, b) {
     final byStart = a.startDate.compareTo(b.startDate);
@@ -49,10 +53,13 @@ bool isPastAttendanceEvent(Event event, DateTime now) {
   return last.isBefore(_day(now));
 }
 
-/// The past events (not on hold): the latest last day first, then the
-/// latest start, then by name.
+/// The past events (not on hold): those whose last day has passed and, since
+/// msg 10146, today's that already ended ([hasEventEnded]); the latest last
+/// day first, then the latest start, then by name.
 List<Event> pastAttendanceEvents(List<Event> events, DateTime now) => events
-    .where((event) => !event.isDeactivated && isPastAttendanceEvent(event, now))
+    .where((event) =>
+        !event.isDeactivated &&
+        (isPastAttendanceEvent(event, now) || hasEventEnded(event, now)))
     .toList()
   ..sort((a, b) {
     final byEnd = _day(b.endDate).compareTo(_day(a.endDate));
@@ -403,11 +410,20 @@ DateTime? nextSelfCheckInChange(Event event, DateTime nowWall) {
 /// then. The member's own hours do not count: the event is over for him with
 /// the team.
 bool hasEventEnded(Event event, DateTime nowWall) =>
-    !nowWall.isBefore(eventStretch(event).end);
+    !asWallFields(nowWall).isBefore(eventStretch(event).end);
+
+/// [moment]'s own fields as a `DateTime.utc`, the form [eventStretch] uses.
+/// A local `DateTime.now()` (the attendance list's clock) is compared by its
+/// fields, as [isEventOnDay] does; a UTC value is taken as is.
+DateTime asWallFields(DateTime moment) => moment.isUtc
+    ? moment
+    : DateTime.utc(moment.year, moment.month, moment.day, moment.hour,
+        moment.minute, moment.second, moment.millisecond);
 
 /// The next wall-clock moment after [nowWall] at which one of [events] ends
 /// ([hasEventEnded]); null when every one of them has already ended.
 DateTime? nextEventEnd(Iterable<Event> events, DateTime nowWall) {
+  nowWall = asWallFields(nowWall);
   DateTime? next;
   for (final event in events) {
     final end = eventStretch(event).end;

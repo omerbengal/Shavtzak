@@ -86,7 +86,7 @@ void main() {
     );
   });
 
-  Widget app() => MultiRepositoryProvider(
+  Widget app([DateTime Function()? now]) => MultiRepositoryProvider(
         providers: [
           RepositoryProvider(create: (_) => AssignmentRepository(db)),
           RepositoryProvider(create: (_) => EventRepository(db)),
@@ -94,7 +94,7 @@ void main() {
         child: BlocProvider<CategoryBloc>.value(
           value: categories,
           child: MaterialApp(
-            home: AttendanceEventsScreen(now: () => DateTime(2026, 12, 2, 7)),
+            home: AttendanceEventsScreen(now: now ?? () => DateTime(2026, 12, 2, 7)),
           ),
         ),
       );
@@ -182,5 +182,32 @@ void main() {
     expect(find.text('סיור צפון'), findsOneWidget);
     expect(find.text('סיור אתמול'), findsOneWidget);
     expect(find.text('מופע שעבר'), findsNothing);
+  });
+
+  testWidgets('an event that ended today moves to "אירועי עבר" (msg 10146)', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // 22:30: "סיור צפון" and "כנס" ended at 22:00 (no team end); "ערב הוקרה"
+    // runs to its team end, 23:00.
+    var now = DateTime(2026, 12, 2, 22, 30);
+    await tester.pumpWidget(app(() => now));
+    await tester.pumpAndSettle();
+    expect(find.text('ערב הוקרה'), findsOneWidget);
+    expect(find.text('סיור צפון'), findsNothing); // in the folded section
+    expect(find.text('29'), findsOneWidget);
+
+    // At 23:00 the open list moves "ערב הוקרה" too.
+    now = DateTime(2026, 12, 2, 23, 0, 1);
+    await tester.pump(const Duration(minutes: 31));
+    await tester.pumpAndSettle();
+    expect(find.text('ערב הוקרה'), findsNothing);
+    expect(find.text('אין היום אירועים'), findsOneWidget);
+    expect(find.text('30'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('attendance-past-header')));
+    await tester.pumpAndSettle();
+    expect(find.text('ערב הוקרה'), findsOneWidget);
+    expect(find.text('סיור צפון'), findsOneWidget);
   });
 }

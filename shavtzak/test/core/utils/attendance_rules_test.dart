@@ -387,4 +387,37 @@ void main() {
       expect(nextEventEnd([event], at(6, 17)), isNull);
     });
   });
+
+  group('the attendance list: an event that ended today is past (msg 10146)', () {
+    // Assembly 16:00, show end 22:00, no team end, on 02/12.
+    final today = buildEvent(id: 't', startDate: DateTime(2026, 12, 2));
+    final withTeamEnd = buildEvent(id: 'u', startDate: DateTime(2026, 12, 2))
+        .copyWith(teamEndTime: '23:00');
+
+    test('before its end it is today\'s, after it it is past', () {
+      final before = DateTime(2026, 12, 2, 21, 59);
+      expect(attendanceEvents([today], before), [today]);
+      expect(pastAttendanceEvents([today], before), isEmpty);
+      final after = DateTime(2026, 12, 2, 22);
+      expect(attendanceEvents([today], after), isEmpty);
+      expect(pastAttendanceEvents([today], after), [today]);
+    });
+
+    test('the team end wins over the show end', () {
+      final at = DateTime(2026, 12, 2, 22, 30);
+      expect(attendanceEvents([today, withTeamEnd], at), [withTeamEnd]);
+      expect(pastAttendanceEvents([today, withTeamEnd], at), [today]);
+    });
+
+    test('a local clock and a wall clock read the same', () {
+      expect(hasEventEnded(today, DateTime(2026, 12, 2, 22)), isTrue);
+      expect(hasEventEnded(today, DateTime.utc(2026, 12, 2, 22)), isTrue);
+      expect(hasEventEnded(today, DateTime(2026, 12, 2, 21, 59)), isFalse);
+    });
+
+    test('an event on hold is in neither list', () {
+      final onHold = today.copyWith(isDeactivated: true);
+      expect(pastAttendanceEvents([onHold], DateTime(2026, 12, 2, 23)), isEmpty);
+    });
+  });
 }
