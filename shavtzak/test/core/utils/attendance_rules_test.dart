@@ -342,4 +342,49 @@ void main() {
       expect(report1RowLine(split, role), 'תגבורת (חובש)');
     });
   });
+
+  group('an event leaves "אירועים קרובים" when it ends (msg 10143)', () {
+    DateTime at(int day, int hour, [int minute = 0]) => DateTime.utc(2026, 12, day, hour, minute);
+    // מדעטק, 06/12: assembly 08:30, show end 16:00, team end 17:00.
+    final event = buildEvent(startDate: DateTime(2026, 12, 6))
+        .copyWith(assemblyTime: '08:30', endTime: '16:00', teamEndTime: '17:00');
+
+    test('ends at the estimated team end, not at midnight', () {
+      expect(hasEventEnded(event, at(6, 16, 59)), isFalse);
+      expect(hasEventEnded(event, at(6, 17)), isTrue);
+      expect(hasEventEnded(event, at(6, 18, 58)), isTrue);
+    });
+
+    test('no team end: the show end', () {
+      final noTeamEnd = event.copyWith(teamEndTime: '');
+      expect(hasEventEnded(noTeamEnd, at(6, 15, 59)), isFalse);
+      expect(hasEventEnded(noTeamEnd, at(6, 16)), isTrue);
+    });
+
+    test('no end time at all: midnight after the last day, as before', () {
+      final noEnd = event.copyWith(teamEndTime: '', endTime: '');
+      expect(hasEventEnded(noEnd, at(6, 23, 59)), isFalse);
+      expect(hasEventEnded(noEnd, at(7, 0)), isTrue);
+    });
+
+    test('an end past midnight stays until then', () {
+      final late = event.copyWith(assemblyTime: '20:00', teamEndTime: '01:30');
+      expect(hasEventEnded(late, at(7, 0, 30)), isFalse);
+      expect(hasEventEnded(late, at(7, 1, 30)), isTrue);
+    });
+
+    test('a multi-day event ends on its last day', () {
+      final twoDays = buildEvent(startDate: DateTime(2026, 12, 6), endDate: DateTime(2026, 12, 7))
+          .copyWith(teamEndTime: '17:00');
+      expect(hasEventEnded(twoDays, at(6, 18)), isFalse);
+      expect(hasEventEnded(twoDays, at(7, 17)), isTrue);
+    });
+
+    test('the next end is the earliest one still ahead', () {
+      final later = buildEvent(id: 'e2', startDate: DateTime(2026, 12, 8)).copyWith(teamEndTime: '23:00');
+      expect(nextEventEnd([later, event], at(6, 12)), at(6, 17));
+      expect(nextEventEnd([later, event], at(6, 17)), at(8, 23));
+      expect(nextEventEnd([event], at(6, 17)), isNull);
+    });
+  });
 }

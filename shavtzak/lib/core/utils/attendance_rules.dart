@@ -392,6 +392,31 @@ DateTime? nextSelfCheckInChange(Event event, DateTime nowWall) {
   return null;
 }
 
+// ---- "האירועים שלי": an event leaves "אירועים קרובים" when it ends ----
+// (Omer msg 10143, 06/12/2026: an event that ended still showed until midnight.)
+
+/// Whether [event] is over at [nowWall] (Israel wall clock, a `DateTime.utc`
+/// holding its fields): its estimated team end, the end of [eventStretch],
+/// has come. The same moment the "סימון הגעה" button and the 👮🏻 square
+/// close. An event with no team end and no show end ends at midnight after
+/// its last day, as before; one whose end rolls past midnight stays until
+/// then. The member's own hours do not count: the event is over for him with
+/// the team.
+bool hasEventEnded(Event event, DateTime nowWall) =>
+    !nowWall.isBefore(eventStretch(event).end);
+
+/// The next wall-clock moment after [nowWall] at which one of [events] ends
+/// ([hasEventEnded]); null when every one of them has already ended.
+DateTime? nextEventEnd(Iterable<Event> events, DateTime nowWall) {
+  DateTime? next;
+  for (final event in events) {
+    final end = eventStretch(event).end;
+    if (!end.isAfter(nowWall)) continue;
+    if (next == null || end.isBefore(next)) next = end;
+  }
+  return next;
+}
+
 /// Whether the member marked [mark] himself (shown "(סימון עצמי)" to managers).
 bool isSelfMark(EventAttendance mark) =>
     mark.markedById.isNotEmpty && mark.markedById == mark.memberId;
