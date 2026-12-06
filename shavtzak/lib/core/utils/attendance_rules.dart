@@ -410,8 +410,9 @@ String report1RowLine(AttendanceRow row, String Function(String key) roleName) {
 
 /// The WhatsApp text "העתקה לדוח 1" copies: the event's [eventName] and
 /// [location] (as shown, may be empty), [now]'s date and time, then the
-/// [present] lines and the [absent] lines ("אין" for an empty list). `*`
-/// = bold in WhatsApp.
+/// [present] lines ("אין" when empty) and the [absent] lines; nobody absent
+/// = no absent section at all (Omer msg 9917). The location is written as
+/// is, without a "ב" before it (msg 9917). `*` = bold in WhatsApp.
 String report1Text({
   required String eventName,
   required String location,
@@ -422,7 +423,7 @@ String report1Text({
   String two(int v) => v.toString().padLeft(2, '0');
   final date = '${now.day}.${now.month}.${now.year}';
   final time = '${two(now.hour)}:${two(now.minute)}';
-  final where = location.trim().isEmpty ? '' : 'ב${location.trim()}, ';
+  final where = location.trim().isEmpty ? '' : '${location.trim()}, ';
   String list(List<String> lines) => lines.isEmpty ? 'אין' : lines.join('\n');
   return [
     '*דוח 1 - אירוע ${eventName.trim()}*',
@@ -434,10 +435,12 @@ String report1Text({
     list(present),
     '',
     report1Separator,
-    '',
-    '*לא נוכחים באירוע:*',
-    list(absent),
-    '',
-    report1Separator,
+    if (absent.isNotEmpty) ...[
+      '',
+      '*לא נוכחים באירוע:*',
+      list(absent),
+      '',
+      report1Separator,
+    ],
   ].join('\n');
 }

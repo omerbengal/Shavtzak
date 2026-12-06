@@ -353,7 +353,7 @@ void main() {
     await tester.tap(find.byKey(const Key('attendance-copy-report1')));
     await tester.pumpAndSettle();
     expect(copied, '*דוח 1 - אירוע ערב הוקרה*\n'
-        'בחיפה, 2.12.2026, נכון לשעה 09:05:\n'
+        'חיפה, 2.12.2026, נכון לשעה 09:05:\n'
         '\n'
         '———————\n'
         '\n'

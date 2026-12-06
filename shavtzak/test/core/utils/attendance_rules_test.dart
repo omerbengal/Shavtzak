@@ -279,7 +279,7 @@ void main() {
   });
 
   group('report1 (העתקה לדוח 1, msg 9908)', () {
-    test("Omer's format; an empty list reads אין; no location = no prefix", () {
+    test('nobody absent = no absent section (msg 9917); no location = the date first', () {
       final text = report1Text(
         eventName: 'ערב הוקרה',
         location: '',
@@ -298,9 +298,30 @@ void main() {
         'ב',
         '',
         report1Separator,
+      ]);
+    });
+
+    test('nobody present reads אין; the location has no ב before it (msg 9917)', () {
+      final text = report1Text(
+        eventName: 'ערב הוקרה',
+        location: 'היכל מנורה',
+        now: DateTime(2026, 12, 6, 17, 3),
+        present: const [],
+        absent: const ['ג'],
+      );
+      expect(text.split('\n'), [
+        '*דוח 1 - אירוע ערב הוקרה*',
+        'היכל מנורה, 6.12.2026, נכון לשעה 17:03:',
+        '',
+        report1Separator,
+        '',
+        '*נוכחים באירוע:*',
+        'אין',
+        '',
+        report1Separator,
         '',
         '*לא נוכחים באירוע:*',
-        'אין',
+        'ג',
         '',
         report1Separator,
       ]);
