@@ -238,6 +238,43 @@ void main() {
     });
   });
 
+  group('future events (read only, 06/12/2026)', () {
+    final now = DateTime(2026, 12, 3, 9);
+    final today = buildEvent(id: 't', name: 'היום', startDate: DateTime(2026, 12, 3));
+    final spanning = buildEvent(
+        id: 's', name: 'עד מחר', startDate: DateTime(2026, 12, 2), endDate: DateTime(2026, 12, 4));
+    final yesterday = buildEvent(id: 'y', name: 'אתמול', startDate: DateTime(2026, 12, 2));
+    final tomorrow = buildEvent(id: 'f1', name: 'מחר', startDate: DateTime(2026, 12, 4));
+    final tomorrowB = buildEvent(id: 'f0', name: 'א מחר', startDate: DateTime(2026, 12, 4));
+    final nextWeek = buildEvent(
+        id: 'f2', name: 'שבוע הבא', startDate: DateTime(2026, 12, 10), endDate: DateTime(2026, 12, 11));
+    final onHold = buildEvent(
+        id: 'h', name: 'בהמתנה', startDate: DateTime(2026, 12, 5), isDeactivated: true);
+
+    test('only events starting after today, nearest first, nothing on hold', () {
+      final future = futureAttendanceEvents(
+          [nextWeek, today, tomorrow, spanning, yesterday, onHold, tomorrowB], now);
+      expect(future.map((e) => e.id), ['f0', 'f1', 'f2']);
+    });
+
+    test("an event on its day (also one that started earlier) is today's, not future", () {
+      final at = DateTime(2026, 12, 3, 0, 0);
+      expect(futureAttendanceEvents([today, spanning], at), isEmpty);
+      expect(attendanceEvents([today, spanning], at).map((e) => e.id), ['s', 't']);
+    });
+
+    test('the list is judged again at midnight while future events wait', () {
+      final at = DateTime(2026, 12, 3, 23, 0);
+      // Today's event ended at 22:00, so only midnight is left.
+      expect(nextAttendanceListChange(const [], [tomorrow], at),
+          DateTime.utc(2026, 12, 4));
+      expect(nextAttendanceListChange([today], const [], at), isNull);
+      // 09:00: today's end (22:00) comes before midnight.
+      expect(nextAttendanceListChange([today], [tomorrow], now),
+          DateTime.utc(2026, 12, 3, 22));
+    });
+  });
+
   group('a "שיבוץ מרובה" member is a row per assignment (06/12/2026)', () {
     Assignment multi(String id, int slot, {String role = 'medic'}) =>
         _assign('p3', role: role, name: 'תגבורת').copyWith(

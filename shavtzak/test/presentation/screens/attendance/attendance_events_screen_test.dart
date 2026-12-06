@@ -43,6 +43,9 @@ class _FakeDb extends Fake implements DatabaseInterface {
     buildEvent(id: 'b', name: 'סיור צפון', startDate: today, categoryId: 'c2', location: 'צפת'),
     buildEvent(id: 'c', name: 'כנס', startDate: today, categoryId: null, location: 'תל אביב'),
     buildEvent(id: 'd', name: 'מחר', startDate: DateTime(2026, 12, 3), categoryId: 'c1'),
+    buildEvent(id: 'f2', name: 'סיור בשבוע הבא', startDate: DateTime(2026, 12, 9), categoryId: 'c2'),
+    buildEvent(
+        id: 'f3', name: 'עתידי בהמתנה', startDate: DateTime(2026, 12, 4), isDeactivated: true),
     buildEvent(id: 'p1', name: 'מופע שעבר', startDate: DateTime(2026, 11, 20), categoryId: 'c1'),
     buildEvent(id: 'p2', name: 'סיור אתמול', startDate: DateTime(2026, 12, 1), categoryId: 'c2'),
     buildEvent(
@@ -168,6 +171,67 @@ void main() {
         scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)));
     expect(find.text('ישן 0'), findsOneWidget);
     expect(find.textContaining('הצג עוד'), findsNothing);
+  });
+
+  testWidgets('"אירועים עתידיים": folded, above "אירועי עבר", nearest first', (tester) async {
+    tester.view.physicalSize = const Size(1000, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('אירועים עתידיים'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget); // not on hold
+    expect(
+      tester.getTopLeft(find.text('אירועים עתידיים')).dy,
+      lessThan(tester.getTopLeft(find.text('אירועי עבר')).dy),
+    );
+    expect(find.text('מחר'), findsNothing); // folded
+
+    await tester.tap(find.byKey(const Key('attendance-future-header')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('מחר')).dy,
+      lessThan(tester.getTopLeft(find.text('סיור בשבוע הבא')).dy),
+    );
+    expect(find.text('עתידי בהמתנה'), findsNothing);
+    expect(find.text('סיור אתמול'), findsNothing); // the past section stays folded
+    // Its own card shows the category, as a past event's.
+    expect(find.text('סיורים'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('attendance-future-header')));
+    await tester.pumpAndSettle();
+    expect(find.text('מחר'), findsNothing);
+  });
+
+  testWidgets('the search covers the future events too, and opens the section', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'שבוע הבא');
+    await tester.pumpAndSettle();
+    expect(find.text('סיור בשבוע הבא'), findsOneWidget);
+    expect(find.text('מחר'), findsNothing);
+    expect(find.text('לא נמצאו אירועי עבר'), findsOneWidget);
+  });
+
+  testWidgets("at midnight tomorrow's event moves from the future to today", (tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var now = DateTime(2026, 12, 2, 23, 30);
+    await tester.pumpWidget(app(() => now));
+    await tester.pumpAndSettle();
+    expect(find.text('מחר'), findsNothing); // folded in the future section
+
+    now = DateTime(2026, 12, 3, 0, 0, 2);
+    await tester.pump(const Duration(minutes: 31));
+    await tester.pumpAndSettle();
+    expect(find.text('מחר'), findsOneWidget); // today's, under "מופעים"
+    expect(find.text('1'), findsOneWidget); // one future event left
   });
 
   testWidgets('the search covers the past events too, and opens the section', (tester) async {
