@@ -196,6 +196,10 @@ void main() {
     expect(find.text('ערב הוקרה'), findsOneWidget);
     expect(find.text('סיור צפון'), findsNothing); // in the folded section
     expect(find.text('29'), findsOneWidget);
+    // The grouped view: a category whose events all ended has no section.
+    expect(find.text('מופעים'), findsOneWidget);
+    expect(find.text('סיורים'), findsNothing);
+    expect(find.text('אירועים ללא קטגוריה'), findsNothing);
 
     // At 23:00 the open list moves "ערב הוקרה" too.
     now = DateTime(2026, 12, 2, 23, 0, 1);
@@ -203,6 +207,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ערב הוקרה'), findsNothing);
     expect(find.text('אין היום אירועים'), findsOneWidget);
+    expect(find.text('מופעים'), findsNothing);
     expect(find.text('30'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('attendance-past-header')));
