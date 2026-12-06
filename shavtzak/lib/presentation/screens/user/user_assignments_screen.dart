@@ -34,11 +34,16 @@ import '../event/widgets/event_drive_files_section.dart';
 import '../../../data/repositories/assignment_repository.dart';
 import '../../../domain/entities/event_attendance.dart';
 import 'self_check_in_bar.dart';
+import '../../../core/utils/attendance_rules.dart' show hasEventEnded, nextEventEnd;
+import '../../../core/utils/israel_calendar.dart';
 import '../attendance/attendance_event_screen.dart' show showAttendanceCheckerDialog;
 
 /// Screen for non-admin users to view their event assignments
 class UserAssignmentsScreen extends StatefulWidget {
-  const UserAssignmentsScreen({super.key});
+  const UserAssignmentsScreen({super.key, this.wallNow});
+
+  /// The Israel wall clock now; tests inject it.
+  final DateTime Function()? wallNow;
 
   @override
   State<UserAssignmentsScreen> createState() => _UserAssignmentsScreenState();
@@ -56,6 +61,25 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
   StreamSubscription<List<EventAttendance>>? _attendanceSubscription;
   String? _attendanceMemberId;
 
+  /// Rebuilds when the next upcoming event ends, so it moves to "אירועים
+  /// שעברו" while the screen is open ([hasEventEnded]).
+  Timer? _endTimer;
+  DateTime? _endTimerAt;
+
+  DateTime _wallNow() =>
+      widget.wallNow?.call() ?? IsraelCalendar.wallClock(DateTime.now());
+
+  void _scheduleEndRefresh(DateTime? next, DateTime nowWall) {
+    if (next == _endTimerAt) return;
+    _endTimer?.cancel();
+    _endTimerAt = next;
+    if (next == null) return;
+    _endTimer = Timer(next.difference(nowWall) + const Duration(seconds: 1), () {
+      _endTimerAt = null;
+      if (mounted) setState(() {});
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +92,7 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
   @override
   void dispose() {
     _attendanceSubscription?.cancel();
+    _endTimer?.cancel();
     super.dispose();
   }
 
@@ -278,29 +303,19 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
       return eventAssignments;
     }).toList();
 
-    // Separate upcoming and past
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    final upcomingGroups = groupedAssignments.where((group) {
-      final event = group.first.event!;
-      final eventEndDate = DateTime(
-        event.endDate.year,
-        event.endDate.month,
-        event.endDate.day,
-      );
-      return !eventEndDate.isBefore(today);
-    }).toList();
-
-    final pastGroups = groupedAssignments.where((group) {
-      final event = group.first.event!;
-      final eventEndDate = DateTime(
-        event.endDate.year,
-        event.endDate.month,
-        event.endDate.day,
-      );
-      return eventEndDate.isBefore(today);
-    }).toList();
+    // Separate upcoming and past: an event moves to "אירועים שעברו" once its
+    // estimated team end has passed, not at midnight (Omer msg 10143).
+    final nowWall = _wallNow();
+    final upcomingGroups = groupedAssignments
+        .where((group) => !hasEventEnded(group.first.event!, nowWall))
+        .toList();
+    final pastGroups = groupedAssignments
+        .where((group) => hasEventEnded(group.first.event!, nowWall))
+        .toList();
+    _scheduleEndRefresh(
+      nextEventEnd(upcomingGroups.map((group) => group.first.event!), nowWall),
+      nowWall,
+    );
 
     // Sort upcoming by start date (soonest first)
     upcomingGroups.sort((a, b) {

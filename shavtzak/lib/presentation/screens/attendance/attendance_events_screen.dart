@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -25,8 +27,8 @@ import '../team_task/widgets/team_task_style.dart' show TeamTaskStyle;
 /// each card with its hours, location, what the event has and its
 /// "X מתוך Y הגיעו"; a search over the name, the category and the location
 /// (Omer, msg 8414). A tap opens the event's marking screen. At the bottom a
-/// folded "אירועי עבר" section (msg 8616): events whose last day has passed,
-/// newest first, [pastPageSize] at a time, opening the same screen read only.
+/// folded "אירועי עבר" section (msg 8616): events whose last day has passed
+/// or that ended today (their estimated team end, msg 10146), newest first, [pastPageSize] at a time, opening the same screen read only.
 class AttendanceEventsScreen extends StatefulWidget {
   const AttendanceEventsScreen({super.key, this.now});
 
@@ -47,6 +49,23 @@ class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
   int _pastShown = pastPageSize;
   late final Stream<List<Event>> _events;
 
+  /// Rebuilds when the next of today's events ends, so it moves to
+  /// "אירועי עבר" while the list is open (msg 10146).
+  Timer? _endTimer;
+  DateTime? _endTimerAt;
+
+  void _scheduleEndRefresh(DateTime? next, DateTime now) {
+    if (next == _endTimerAt) return;
+    _endTimer?.cancel();
+    _endTimerAt = next;
+    if (next == null) return;
+    _endTimer = Timer(
+        next.difference(asWallFields(now)) + const Duration(seconds: 1), () {
+      _endTimerAt = null;
+      if (mounted) setState(() {});
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +80,7 @@ class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _endTimer?.cancel();
     super.dispose();
   }
 
@@ -115,6 +135,7 @@ class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
                 final now = (widget.now ?? DateTime.now)();
                 final today = attendanceEvents(snapshot.data!, now);
                 final past = pastAttendanceEvents(snapshot.data!, now);
+                _scheduleEndRefresh(nextEventEnd(today, now), now);
                 if (today.isEmpty && past.isEmpty) return const _EmptyEvents();
                 bool matches(Event event) => attendanceEventMatches(
                       event,

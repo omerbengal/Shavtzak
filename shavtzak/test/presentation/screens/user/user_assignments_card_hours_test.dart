@@ -189,6 +189,7 @@ void main() {
     WidgetTester tester,
     List<Assignment> assignments, {
     List<EventAttendance> attendance = const [],
+    DateTime Function()? wallNow,
   }) async {
     whenListen(
       assignmentBloc,
@@ -209,7 +210,7 @@ void main() {
           ],
           child: RepositoryProvider<AssignmentRepository>.value(
             value: AssignmentRepository(_NoAttendanceDb(attendance)),
-            child: const UserAssignmentsScreen(),
+            child: UserAssignmentsScreen(wallNow: wallNow),
           ),
         ),
       ),
@@ -654,6 +655,48 @@ void main() {
 
       expect(rows.arrivalLine, 'שעת התייצבות: טרם נקבעה');
       expect(rows.departureLine, isNull);
+    });
+  });
+
+  group('an event that ended leaves "אירועים קרובים" (msg 10143)', () {
+    // A one-day event 20 days ahead: assembly 12:00, team end 17:00.
+    Event oneDay() => event(lastDayOffset: 0, teamEndTime: '17:00');
+    DateTime wallAt(int hour, [int minute = 0]) =>
+        DateTime.utc(day(0).year, day(0).month, day(0).day, hour, minute);
+
+    /// The counts next to "אירועים קרובים" and "אירועים שעברו".
+    (String, String) counts(WidgetTester tester) {
+      final texts = cardTexts(tester);
+      return (
+        texts[texts.indexOf('אירועים קרובים') + 1],
+        texts[texts.indexOf('אירועים שעברו') + 1],
+      );
+    }
+
+    testWidgets('before the team end it is upcoming', (tester) async {
+      await pumpScreen(tester, [assignment(oneDay())],
+          wallNow: () => wallAt(16, 59));
+      expect(counts(tester), ('1', '0'));
+      expect(find.text('כנס חורף'), findsOneWidget);
+    });
+
+    testWidgets('after the team end, the same day, it is past', (tester) async {
+      await pumpScreen(tester, [assignment(oneDay())],
+          wallNow: () => wallAt(18, 58));
+      expect(counts(tester), ('0', '1'));
+      // The past section is closed: the card is not on screen.
+      expect(find.text('כנס חורף'), findsNothing);
+      expect(find.text('אין אירועים קרובים כרגע'), findsOneWidget);
+    });
+
+    testWidgets('it moves at the team end while the screen is open',
+        (tester) async {
+      var now = wallAt(16, 59);
+      await pumpScreen(tester, [assignment(oneDay())], wallNow: () => now);
+      expect(counts(tester), ('1', '0'));
+      now = wallAt(17, 1);
+      await tester.pump(const Duration(minutes: 1, seconds: 2));
+      expect(counts(tester), ('0', '1'));
     });
   });
 }
