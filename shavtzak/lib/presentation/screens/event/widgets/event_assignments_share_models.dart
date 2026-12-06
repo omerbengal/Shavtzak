@@ -69,8 +69,9 @@ class EventAssignmentsShareRow {
   /// right under the name.
   final String? noteText;
 
-  /// Who this row is, and the number to call them on (their own phone, else
-  /// the assignment's alternative one). Only the "מי איתי" view uses them.
+  /// Who this row is, and the number to call them on (the assignment's
+  /// one-time phone, else their own, `assignmentCallTarget`). Only the
+  /// "מי איתי" view calls.
   final String? memberId;
   final String? phoneNumber;
 
@@ -78,12 +79,17 @@ class EventAssignmentsShareRow {
   /// one-time phone and it has a one-time name; null = [memberName].
   final String? callName;
 
+  /// The assignment's one-time contact, "name · phone" (06/12/2026), shown
+  /// under the name in every place the picture is drawn, the PNG included.
+  final String? contactText;
+
   const EventAssignmentsShareRow({
     required this.memberName,
     this.noteText,
     this.memberId,
     this.phoneNumber,
     this.callName,
+    this.contactText,
   });
 }
 

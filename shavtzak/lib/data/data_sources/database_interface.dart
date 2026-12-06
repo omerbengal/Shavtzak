@@ -625,6 +625,7 @@ abstract class DatabaseInterface {
     required String eventId,
     required String memberId,
     required bool arrived,
+    String? assignmentId,
   });
 
   // ========== The שמ"פ changes feed ("שינויים לשמ\"פ") ==========

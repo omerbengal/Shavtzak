@@ -52,6 +52,7 @@ import '../../../core/utils/rtl_text_field_utils.dart';
 import '../../../core/utils/search_utils.dart';
 import '../../../core/debug/search_action_logger.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/one_time_contact_card.dart';
 
 class AssignmentListScreen extends StatefulWidget {
   const AssignmentListScreen({super.key});
@@ -1205,52 +1206,10 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                   ],
                 ),
               ),
-            // Alternative phone card
+            // The one-time contact card
             if (hasAltPhone) ...[
               if (hasNotes) const SizedBox(height: 4),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.teal.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.teal.shade200),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.phone_android,
-                      size: 14,
-                      color: Colors.teal.shade700,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'איש קשר חד-פעמי לשיבוץ: ',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.teal.shade800,
-                              ),
-                            ),
-                            TextSpan(
-                              text: altContact,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.teal.shade900,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              OneTimeContactCard(text: altContact),
             ],
           ],
         ),

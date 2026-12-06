@@ -66,4 +66,20 @@ void main() {
       expect(memberCallTargets(null, const []), isEmpty);
     });
   });
+
+  group('assignmentCallTarget', () {
+    final member = buildMember(id: 'm1', name: 'רותי', phoneNumber: '0500000000');
+    test('the one-time phone first, named by its name or the member', () {
+      expect(assignmentCallTarget(_a('1', phone: '0521111111', name: 'דני')
+              .copyWith(teamMember: member)),
+          const CallTarget(name: 'דני', phone: '0521111111', oneTime: true));
+      expect(assignmentCallTarget(_a('1', phone: '0521111111').copyWith(teamMember: member)),
+          const CallTarget(name: 'רותי', phone: '0521111111', oneTime: true));
+    });
+    test('else the member, else nothing', () {
+      expect(assignmentCallTarget(_a('1', name: 'דני').copyWith(teamMember: member)),
+          const CallTarget(name: 'רותי', phone: '0500000000'));
+      expect(assignmentCallTarget(_a('1')), isNull);
+    });
+  });
 }

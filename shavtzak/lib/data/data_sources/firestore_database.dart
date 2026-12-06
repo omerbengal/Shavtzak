@@ -2700,11 +2700,13 @@ class FirestoreDatabase implements DatabaseInterface {
     required String eventId,
     required String memberId,
     required bool arrived,
+    String? assignmentId,
   }) async {
     await _invokeMutation('attendance.set', payload: {
       'eventId': eventId,
       'memberId': memberId,
       'arrived': arrived,
+      if (assignmentId != null) 'assignmentId': assignmentId,
     });
   }
 

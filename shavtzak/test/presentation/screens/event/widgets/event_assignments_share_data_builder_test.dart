@@ -28,7 +28,7 @@ final _catalogue = [
 
 void main() {
   group('EventAssignmentsShareDataBuilder', () {
-    test('a row calling the one-time phone is named by its one-time name',
+    test('the one-time contact comes first: called, named and shown',
         () {
       final now = DateTime(2026, 5, 4, 10);
       final data = EventAssignmentsShareDataBuilder.build(
@@ -59,9 +59,11 @@ void main() {
       final byName = {for (final row in rows) row.memberName: row};
       expect(byName['תגבורת']!.phoneNumber, '0521111111');
       expect(byName['תגבורת']!.callName, 'דני');
-      // The member's own phone still comes first there, so no one-time name.
-      expect(byName['רותי']!.phoneNumber, '0501111111');
-      expect(byName['רותי']!.callName, isNull);
+      expect(byName['תגבורת']!.contactText, 'דני · 0521111111');
+      // Even with a phone of her own, the one-time contact wins (06/12/2026).
+      expect(byName['רותי']!.phoneNumber, '0532222222');
+      expect(byName['רותי']!.callName, 'יוסי');
+      expect(byName['רותי']!.contactText, 'יוסי · 0532222222');
     });
 
     group('items and missing roles', () {

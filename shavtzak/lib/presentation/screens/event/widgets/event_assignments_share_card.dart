@@ -121,6 +121,10 @@ class EventAssignmentsShareCard extends StatelessWidget {
                 .where((row) => (row.noteText ?? '').trim().isNotEmpty)
                 .length *
             0.8 +
+        section.rows
+                .where((row) => (row.contactText ?? '').trim().isNotEmpty)
+                .length *
+            0.8 +
         section.children.fold<double>(0, (sum, child) => sum + weight(child));
     final n = sections.length;
     final k = columns.clamp(1, n);
@@ -426,7 +430,10 @@ class _ShareRow extends StatelessWidget {
       ],
     );
 
-    final content = note.isEmpty ? name : _withNote(name, note);
+    final contact = row.contactText?.trim() ?? '';
+    final content = note.isEmpty && contact.isEmpty
+        ? name
+        : _withNote(name, note, contact);
     if (call == null || isMe || row.phoneNumber == null) return content;
     return Material(
       color: Colors.transparent,
@@ -441,12 +448,44 @@ class _ShareRow extends StatelessWidget {
 
   /// The member's note (hours and/or the assignment note) sits right under
   /// their name.
-  Widget _withNote(Widget name, String note) {
+  ///
+  /// The assignment's one-time contact (06/12/2026) comes first, in teal, the
+  /// colour it has on the assignments screen.
+  Widget _withNote(Widget name, String note, String contact) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         name,
+        if (contact.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: compact ? 0 : 16),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
+                key: const Key('share-row-contact'),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.teal.shade50,
+                  border: Border.all(color: Colors.teal.shade200),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  contact,
+                  style: TextStyle(
+                    color: Colors.teal.shade900,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (note.isNotEmpty) ...[
         const SizedBox(height: 4),
         Padding(
           padding: EdgeInsetsDirectional.only(start: compact ? 0 : 16),
@@ -471,6 +510,7 @@ class _ShareRow extends StatelessWidget {
             ),
           ),
         ),
+        ],
       ],
     );
   }

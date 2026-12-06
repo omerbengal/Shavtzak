@@ -43,9 +43,13 @@ class AssignmentRepository {
     required String eventId,
     required String memberId,
     required bool arrived,
+    String? assignmentId,
   }) =>
       _database.setAttendance(
-          eventId: eventId, memberId: memberId, arrived: arrived);
+          eventId: eventId,
+          memberId: memberId,
+          arrived: arrived,
+          assignmentId: assignmentId);
 
   /// Every row of the שמ"פ changes feed, live.
   Stream<List<ShamapChange>> watchShamapChanges() =>

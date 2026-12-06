@@ -1474,6 +1474,7 @@ class LoggingDatabase implements DatabaseInterface {
     required String eventId,
     required String memberId,
     required bool arrived,
+    String? assignmentId,
   }) =>
       _runFuture(
         op: 'setAttendance',
@@ -1482,10 +1483,14 @@ class LoggingDatabase implements DatabaseInterface {
           'eventId': eventId,
           'memberId': memberId,
           'arrived': arrived,
+          if (assignmentId != null) 'assignmentId': assignmentId,
         },
         countOf: (_) => null,
         action: () => _inner.setAttendance(
-            eventId: eventId, memberId: memberId, arrived: arrived),
+            eventId: eventId,
+            memberId: memberId,
+            arrived: arrived,
+            assignmentId: assignmentId),
       );
 
   // ===== The שמ"פ changes feed =====

@@ -165,3 +165,33 @@ test('attendanceRole: managers first, then a permanent member, else nobody', () 
   assert.equal(attendanceRole(false, {isPermanent: false}), null);
   assert.equal(attendanceRole(false, {}), null);
 });
+
+// A "שיבוץ מרובה" member is ticked per assignment (06/12/2026).
+
+test('attendanceDocId adds the assignment for a per-assignment row', () => {
+  assert.equal(attendanceDocId('e1', 'p1', 'a7'), 'e1_p1_a7');
+});
+
+test('parseAttendanceMark reads an optional assignmentId', () => {
+  assert.deepEqual(
+    parseAttendanceMark({eventId: 'e1', memberId: 'p1', arrived: true, assignmentId: 'a7'}),
+    {eventId: 'e1', memberId: 'p1', arrived: true, assignmentId: 'a7'},
+  );
+  assert.throws(
+    () => parseAttendanceMark({eventId: 'e1', memberId: 'p1', arrived: true, assignmentId: 'a/b'}),
+    is400,
+  );
+});
+
+test('applyAttendanceMark keeps the assignment on its document', () => {
+  const doc = applyAttendanceMark(
+    null,
+    {eventId: 'e1', memberId: 'p1', arrived: true, assignmentId: 'a7'},
+    {id: 'x', name: 'דנה'},
+    Date.UTC(2026, 11, 6, 8),
+  );
+  assert.equal(doc?.assignmentId, 'a7');
+  const plain = applyAttendanceMark(null, {eventId: 'e1', memberId: 'p1', arrived: true},
+    {id: 'x', name: 'דנה'}, Date.UTC(2026, 11, 6, 8));
+  assert.equal(plain != null && 'assignmentId' in plain, false);
+});

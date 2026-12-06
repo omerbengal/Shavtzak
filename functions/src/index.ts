@@ -4228,12 +4228,22 @@ async function executeMutation(
           )) {
         throw new HttpError(409, 'האירוע לא מתקיים היום');
       }
-      const assigned = await db.collection(collections.assignments)
-        .where('eventId', '==', mark.eventId)
-        .where('teamMemberId', '==', mark.memberId)
-        .limit(1)
-        .get();
-      if (assigned.empty) throw new HttpError(400, 'חבר הצוות לא משובץ באירוע');
+      if (mark.assignmentId != null) {
+        // A "שיבוץ מרובה" row: that very assignment, of that member, here.
+        const row = await db.collection(collections.assignments).doc(mark.assignmentId).get();
+        const rowData = row.data() ?? {};
+        if (!row.exists || rowData['eventId'] !== mark.eventId ||
+            rowData['teamMemberId'] !== mark.memberId) {
+          throw new HttpError(400, 'השיבוץ לא נמצא באירוע');
+        }
+      } else {
+        const assigned = await db.collection(collections.assignments)
+          .where('eventId', '==', mark.eventId)
+          .where('teamMemberId', '==', mark.memberId)
+          .limit(1)
+          .get();
+        if (assigned.empty) throw new HttpError(400, 'חבר הצוות לא משובץ באירוע');
+      }
       if (role === 'checker') {
         const own = await db.collection(collections.assignments)
           .where('eventId', '==', mark.eventId)
@@ -4250,7 +4260,7 @@ async function executeMutation(
         name: typeof actor.member['name'] === 'string' ? actor.member['name'] : '',
       };
       const docRef = db.collection(collections.eventAttendance)
-        .doc(attendanceDocId(mark.eventId, mark.memberId));
+        .doc(attendanceDocId(mark.eventId, mark.memberId, mark.assignmentId));
       const changed = await db.runTransaction(async (transaction) => {
         const existing = await transaction.get(docRef);
         const next = applyAttendanceMark(

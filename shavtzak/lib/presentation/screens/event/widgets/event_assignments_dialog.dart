@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/role_types.dart';
 import '../../../../core/debug/logger.dart';
+import '../../../../core/utils/one_time_contact.dart';
 import '../../../../domain/entities/assignment.dart';
 import '../../../../domain/entities/assignment_label.dart';
 import '../../../../domain/entities/event.dart';
@@ -17,6 +17,8 @@ import '../../../bloc/role/role_bloc.dart';
 import '../../../bloc/role/role_state.dart';
 import '../../../widgets/assignment_hours_line.dart';
 import '../../../widgets/assignment_label_chip.dart';
+import '../../../widgets/call_confirm_dialog.dart';
+import '../../../widgets/one_time_contact_card.dart';
 import '../../../widgets/same_day_assignment_mark.dart';
 import 'event_assignments_share_data_builder.dart';
 import 'event_assignments_share_models.dart';
@@ -750,6 +752,10 @@ class _EventAssignmentsDialogState extends State<EventAssignmentsDialog> {
       return const SizedBox.shrink();
     }
 
+    // The assignment's one-time contact comes first (06/12/2026).
+    final callTarget = assignmentCallTarget(assignment);
+    final contact = oneTimeContactText(assignment);
+
     return Padding(
       padding: const EdgeInsets.only(right: 28, bottom: 6),
       child: Column(
@@ -777,20 +783,12 @@ class _EventAssignmentsDialogState extends State<EventAssignmentsDialog> {
                 ),
                 const SizedBox(width: 8),
               ],
-              if ((member.phoneNumber != null &&
-                      member.phoneNumber!.isNotEmpty) ||
-                  (assignment.alternativePhoneNumber != null &&
-                      assignment.alternativePhoneNumber!.isNotEmpty)) ...[
+              if (callTarget != null) ...[
                 InkWell(
+                  key: ValueKey('assignment-call-${assignment.id}'),
                   onTap: () {
-                    Logger.action(
-                        'tap:callPhone', {'memberId': member.id});
-                    _makePhoneCall(
-                      (member.phoneNumber != null &&
-                              member.phoneNumber!.isNotEmpty)
-                          ? member.phoneNumber!
-                          : assignment.alternativePhoneNumber!,
-                    );
+                    Logger.action('tap:callRow', {'memberId': member.id});
+                    confirmAndCall(context, [callTarget], logId: member.id);
                   },
                   child: Icon(
                     Icons.phone,
@@ -823,6 +821,11 @@ class _EventAssignmentsDialogState extends State<EventAssignmentsDialog> {
               ),
             ),
           AssignmentHoursLine(assignment: assignment, event: widget.event),
+          if (contact != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 26, top: 4),
+              child: OneTimeContactCard(text: contact, fontSize: 12),
+            ),
           if (assignment.notes.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 26, top: 4),
@@ -873,16 +876,6 @@ class _EventAssignmentsDialogState extends State<EventAssignmentsDialog> {
         ],
       ),
     );
-  }
-
-  Future<void> _makePhoneCall(String phoneNumber) async {
-    final Uri launchUri = Uri(
-      scheme: 'tel',
-      path: phoneNumber,
-    );
-    if (await canLaunchUrl(launchUri)) {
-      await launchUrl(launchUri);
-    }
   }
 
   Widget _buildStatusIndicator(AssignmentStatus status) {

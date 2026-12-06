@@ -36,6 +36,27 @@ class CallTarget extends Equatable {
   List<Object?> get props => [name, phone, oneTime];
 }
 
+/// Whom a call about [assignment] goes to, wherever the app calls for an
+/// assignment ("מי איתי", the event's assignments, the attendance screen):
+/// its one-time contact when it has a phone, named by its one-time name or
+/// else the member's (Omer, 06/12/2026: the one-time contact comes first
+/// everywhere), else the member's own phone. Null = nothing to call.
+CallTarget? assignmentCallTarget(Assignment assignment) {
+  final member = assignment.teamMember;
+  final memberName = member?.name ?? '';
+  final phone = assignment.alternativePhoneNumber?.trim() ?? '';
+  if (phone.isNotEmpty) {
+    final name = assignment.alternativeContactName?.trim() ?? '';
+    return CallTarget(
+      name: name.isEmpty ? memberName : name,
+      phone: phone,
+      oneTime: true,
+    );
+  }
+  final own = member?.phoneNumber?.trim() ?? '';
+  return own.isEmpty ? null : CallTarget(name: memberName, phone: own);
+}
+
 /// Whom a row of one member in one event calls ([assignments] = that member's
 /// assignments there). The one-time contacts come first, when any has a
 /// phone (Omer: "הטלפון החד פעמי, אם יש"): one per distinct number, in the

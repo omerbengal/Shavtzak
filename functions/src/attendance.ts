@@ -27,6 +27,8 @@ export type AttendanceLogEntry = {
 export type AttendanceDoc = {
   eventId: string;
   memberId: string;
+  /** Set only on a "שיבוץ מרובה" member's per-assignment mark. */
+  assignmentId?: string;
   arrived: boolean;
   markedAt: Timestamp;
   markedById: string;
@@ -36,10 +38,23 @@ export type AttendanceDoc = {
   updatedAt: Timestamp;
 };
 
-export type AttendanceMark = {eventId: string; memberId: string; arrived: boolean};
+/**
+ * A "שיבוץ מרובה" member (`allowMultipleAssignments`, one name standing for
+ * several people) holding several assignments in an event is ticked per
+ * assignment (Omer, 06/12/2026): [assignmentId] names the row. Everyone
+ * else is ticked once per event, without it.
+ */
+export type AttendanceMark = {
+  eventId: string;
+  memberId: string;
+  arrived: boolean;
+  assignmentId?: string;
+};
 
-export function attendanceDocId(eventId: string, memberId: string): string {
-  return `${eventId}_${memberId}`;
+export function attendanceDocId(eventId: string, memberId: string, assignmentId?: string): string {
+  return assignmentId == null
+    ? `${eventId}_${memberId}`
+    : `${eventId}_${memberId}_${assignmentId}`;
 }
 
 /** Who may mark: an admin, or a member with "גישה למסך נוכחות". */
@@ -133,7 +148,12 @@ export function parseAttendanceMark(payload: Record<string, unknown>): Attendanc
   if (typeof arrived !== 'boolean') {
     throw new TaskError(400, 'Missing or invalid arrived');
   }
-  return {eventId, memberId, arrived};
+  const assignmentId = payload['assignmentId'];
+  if (assignmentId == null) return {eventId, memberId, arrived};
+  if (typeof assignmentId !== 'string' || !ID_PATTERN.test(assignmentId)) {
+    throw new TaskError(400, 'Missing or invalid assignmentId');
+  }
+  return {eventId, memberId, arrived, assignmentId};
 }
 
 /**
@@ -165,6 +185,7 @@ export function applyAttendanceMark(
   return {
     eventId: mark.eventId,
     memberId: mark.memberId,
+    ...(mark.assignmentId == null ? {} : {assignmentId: mark.assignmentId}),
     arrived: mark.arrived,
     markedAt: now,
     markedById: actor.id,

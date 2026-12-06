@@ -11,6 +11,7 @@ import 'package:shavtzak/data/repositories/event_repository.dart';
 import 'package:shavtzak/domain/entities/assignment.dart';
 import 'package:shavtzak/domain/entities/event.dart';
 import 'package:shavtzak/domain/entities/event_attendance.dart';
+import 'package:shavtzak/domain/entities/team_member.dart';
 import 'package:shavtzak/presentation/bloc/role/role_bloc.dart';
 import 'package:shavtzak/presentation/bloc/role/role_event.dart';
 import 'package:shavtzak/presentation/bloc/role/role_state.dart';
@@ -64,9 +65,13 @@ class _FakeDb extends Fake implements DatabaseInterface {
     required String eventId,
     required String memberId,
     required bool arrived,
+    String? assignmentId,
   }) async {
     sets.add((memberId, arrived));
+    setAssignmentIds.add(assignmentId);
   }
+
+  final setAssignmentIds = <String?>[];
 }
 
 void main() {
@@ -146,14 +151,14 @@ void main() {
     expect(find.byKey(const Key('confirm-call')), findsNothing);
   });
 
-  testWidgets('different one-time contacts on one member = a list to pick from',
+  testWidgets('a regular member with different one-time contacts = a list to pick from',
       (tester) async {
     db.assignments = [
-      db._assign('p2', 'תגבורת').copyWith(
+      db._assign('p2', 'אבי כהן').copyWith(
         alternativePhoneNumber: () => '0521111111',
         alternativeContactName: () => 'דני',
       ),
-      db._assign('p2', 'תגבורת', role: 'driver').copyWith(
+      db._assign('p2', 'אבי כהן', role: 'driver').copyWith(
         alternativePhoneNumber: () => '0532222222',
         alternativeContactName: () => 'רותי',
       ),
@@ -166,6 +171,43 @@ void main() {
     expect(find.text('למי להתקשר?'), findsOneWidget);
     expect(find.text('דני'), findsOneWidget);
     expect(find.text('רותי'), findsOneWidget);
+  });
+
+  testWidgets('a "שיבוץ מרובה" member: a row per assignment, ticked on its own (06/12/2026)',
+      (tester) async {
+    TeamMember multi() => buildMember(id: 'p3', name: 'תגבורת חתומכ"א')
+        .copyWith(allowMultipleAssignments: true);
+    Assignment row(String id, String role, int slot, String name, String phone) =>
+        db._assign('p3', 'x', role: role).copyWith(
+          id: id,
+          slotIndex: slot,
+          teamMember: multi(),
+          alternativeContactName: () => name,
+          alternativePhoneNumber: () => phone,
+        );
+    db.assignments = [
+      row('a1', 'medic', 0, 'דני', '0521111111'),
+      row('a2', 'medic', 1, 'רותי', '0532222222'),
+    ];
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 מתוך 2 הגיעו'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNWidgets(2));
+    expect(find.textContaining('דני · 0521111111', findRichText: true), findsOneWidget);
+    expect(find.textContaining('רותי · 0532222222', findRichText: true), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-call-p3_a1')));
+    await tester.pumpAndSettle();
+    expect(find.text('להתקשר לדני?'), findsOneWidget);
+    await tester.tap(find.text('ביטול'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('attendance-row-p3_a2')));
+    await tester.pump();
+    expect(db.sets, [('p3', true)]);
+    expect(db.setAssignmentIds, ['a2']);
+    expect(find.text('1 מתוך 2 הגיעו'), findsOneWidget);
   });
 
   testWidgets('a member who marked himself shows "(סימון עצמי)"', (tester) async {

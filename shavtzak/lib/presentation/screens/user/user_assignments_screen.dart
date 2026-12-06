@@ -88,7 +88,12 @@ class _UserAssignmentsScreenState extends State<UserAssignmentsScreen> {
         .listen(
       (marks) {
         if (!mounted) return;
-        setState(() => _myAttendance = {for (final m in marks) m.eventId: m});
+        // Only the member's own whole-event mark: a "שיבוץ מרובה" row's
+        // per-assignment mark is not theirs to show.
+        setState(() => _myAttendance = {
+              for (final m in marks)
+                if (m.assignmentId == null) m.eventId: m,
+            });
       },
       // A read refusal or a dropped stream only hides the arrived line.
       onError: (Object _) {},

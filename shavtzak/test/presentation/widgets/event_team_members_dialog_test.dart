@@ -291,7 +291,11 @@ void main() {
     expect(find.byKey(const ValueKey('call-tm1')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('call-tm2')));
     await tester.pumpAndSettle();
-    expect(find.text('0529999999'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('confirm-call')),
+            matching: find.text('0529999999')),
+        findsOneWidget);
   });
 
   testWidgets('a big event fits on one phone screen, no scrolling',
