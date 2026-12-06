@@ -29,6 +29,8 @@ import '../team_task/widgets/team_task_style.dart' show TeamTaskStyle;
 /// (Omer, msg 8414). A tap opens the event's marking screen. At the bottom a
 /// folded "אירועי עבר" section (msg 8616): events whose last day has passed
 /// or that ended today (their estimated team end, msg 10146), newest first, [pastPageSize] at a time, opening the same screen read only.
+/// Above it, the same folded section for "אירועים עתידיים" (Omer,
+/// 06/12/2026): events whose first day is after today, the nearest first.
 class AttendanceEventsScreen extends StatefulWidget {
   const AttendanceEventsScreen({super.key, this.now});
 
@@ -39,18 +41,18 @@ class AttendanceEventsScreen extends StatefulWidget {
   State<AttendanceEventsScreen> createState() => _AttendanceEventsScreenState();
 }
 
-/// How many past events the section shows before "הצג עוד".
+/// How many events a folded section ("אירועי עבר", "אירועים עתידיים") shows
+/// before "הצג עוד".
 const int pastPageSize = 20;
 
 class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
   final _searchController = TextEditingController();
   String _query = '';
-  bool _pastExpanded = false;
-  int _pastShown = pastPageSize;
   late final Stream<List<Event>> _events;
 
   /// Rebuilds when the next of today's events ends, so it moves to
-  /// "אירועי עבר" while the list is open (msg 10146).
+  /// "אירועי עבר" while the list is open (msg 10146), and at midnight, when
+  /// the nearest future events become today's.
   Timer? _endTimer;
   DateTime? _endTimerAt;
 
@@ -135,8 +137,12 @@ class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
                 final now = (widget.now ?? DateTime.now)();
                 final today = attendanceEvents(snapshot.data!, now);
                 final past = pastAttendanceEvents(snapshot.data!, now);
-                _scheduleEndRefresh(nextEventEnd(today, now), now);
-                if (today.isEmpty && past.isEmpty) return const _EmptyEvents();
+                final future = futureAttendanceEvents(snapshot.data!, now);
+                _scheduleEndRefresh(
+                    nextAttendanceListChange(today, future, now), now);
+                if (today.isEmpty && past.isEmpty && future.isEmpty) {
+                  return const _EmptyEvents();
+                }
                 bool matches(Event event) => attendanceEventMatches(
                       event,
                       query: _query,
@@ -145,11 +151,7 @@ class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
                     );
                 final groups =
                     groupAttendanceEvents(today.where(matches).toList(), active);
-                final pastShown = past.where(matches).toList();
                 final searching = _query.trim().isNotEmpty;
-                // A search opens the section, so its matches are seen.
-                final pastOpen = _pastExpanded || searching;
-                final pastVisible = pastShown.take(_pastShown).toList();
                 return Column(
                   children: [
                     Padding(
@@ -178,52 +180,25 @@ class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
                                   'attendance-category-${group.category?.id ?? 'none'}'),
                               group: group,
                             ),
+                          if (future.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            _FoldedEventsSection(
+                              key: const ValueKey('attendance-future'),
+                              kind: _FoldedKind.future,
+                              events: future.where(matches).toList(),
+                              searching: searching,
+                              categoryName: categoryName,
+                            ),
+                          ],
                           if (past.isNotEmpty) ...[
                             const SizedBox(height: 8),
-                            _PastHeader(
-                              count: pastShown.length,
-                              expanded: pastOpen,
-                              onToggle: searching
-                                  ? null
-                                  : () {
-                                      Logger.action('toggle:attendancePast',
-                                          {'on': !_pastExpanded});
-                                      setState(() => _pastExpanded = !_pastExpanded);
-                                    },
+                            _FoldedEventsSection(
+                              key: const ValueKey('attendance-past'),
+                              kind: _FoldedKind.past,
+                              events: past.where(matches).toList(),
+                              searching: searching,
+                              categoryName: categoryName,
                             ),
-                            if (pastOpen) ...[
-                              const SizedBox(height: 8),
-                              if (pastShown.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Center(
-                                    child: Text('לא נמצאו אירועי עבר',
-                                        style: TextStyle(
-                                            color: Colors.grey.shade700)),
-                                  ),
-                                ),
-                              for (final event in pastVisible)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: _EventCard(
-                                    key: ValueKey('past-${event.id}'),
-                                    event: event,
-                                    categoryName: categoryName(event.categoryId),
-                                  ),
-                                ),
-                              if (pastShown.length > pastVisible.length)
-                                Center(
-                                  child: TextButton.icon(
-                                    onPressed: () {
-                                      Logger.action('tap:attendancePastMore');
-                                      setState(() => _pastShown += pastPageSize);
-                                    },
-                                    icon: const Icon(Icons.expand_more),
-                                    label: Text(
-                                        'הצג עוד (${pastShown.length - pastVisible.length})'),
-                                  ),
-                                ),
-                            ],
                           ],
                         ],
                       ),
@@ -239,15 +214,116 @@ class _AttendanceEventsScreenState extends State<AttendanceEventsScreen> {
   }
 }
 
-/// The folded "אירועי עבר" header, as "אירועים שעברו" on the member's
+/// The two folded sections under today's events, alike in everything but
+/// their words and keys.
+enum _FoldedKind {
+  future('אירועים עתידיים', 'לא נמצאו אירועים עתידיים', 'Future'),
+  past('אירועי עבר', 'לא נמצאו אירועי עבר', 'Past');
+
+  const _FoldedKind(this.title, this.noMatch, this.logName);
+
+  final String title;
+  final String noMatch;
+
+  /// In the keys and the log: `attendance-past-header`, `toggle:attendancePast`.
+  final String logName;
+
+  String get keyName => logName.toLowerCase();
+}
+
+/// A folded section of [events] (already matched to the search and in list
+/// order): closed by default, [pastPageSize] at a time, a card each with its
+/// category. A search holds it open, so its matches are seen.
+class _FoldedEventsSection extends StatefulWidget {
+  const _FoldedEventsSection({
+    super.key,
+    required this.kind,
+    required this.events,
+    required this.searching,
+    required this.categoryName,
+  });
+
+  final _FoldedKind kind;
+  final List<Event> events;
+  final bool searching;
+  final String? Function(String? categoryId) categoryName;
+
+  @override
+  State<_FoldedEventsSection> createState() => _FoldedEventsSectionState();
+}
+
+class _FoldedEventsSectionState extends State<_FoldedEventsSection> {
+  bool _expanded = false;
+  int _shown = pastPageSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = widget.kind;
+    final events = widget.events;
+    final open = _expanded || widget.searching;
+    final visible = events.take(_shown).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FoldedHeader(
+          kind: kind,
+          count: events.length,
+          expanded: open,
+          onToggle: widget.searching
+              ? null
+              : () {
+                  Logger.action('toggle:attendance${kind.logName}',
+                      {'on': !_expanded});
+                  setState(() => _expanded = !_expanded);
+                },
+        ),
+        if (open) ...[
+          const SizedBox(height: 8),
+          if (events.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: Text(kind.noMatch,
+                    style: TextStyle(color: Colors.grey.shade700)),
+              ),
+            ),
+          for (final event in visible)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _EventCard(
+                key: ValueKey('${kind.keyName}-${event.id}'),
+                event: event,
+                categoryName: widget.categoryName(event.categoryId),
+              ),
+            ),
+          if (events.length > visible.length)
+            Center(
+              child: TextButton.icon(
+                onPressed: () {
+                  Logger.action('tap:attendance${kind.logName}More');
+                  setState(() => _shown += pastPageSize);
+                },
+                icon: const Icon(Icons.expand_more),
+                label: Text('הצג עוד (${events.length - visible.length})'),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A folded section's header, as "אירועים שעברו" on the member's
 /// assignments screen. [onToggle] null = held open (a search is on).
-class _PastHeader extends StatelessWidget {
-  const _PastHeader({
+class _FoldedHeader extends StatelessWidget {
+  const _FoldedHeader({
+    required this.kind,
     required this.count,
     required this.expanded,
     required this.onToggle,
   });
 
+  final _FoldedKind kind;
   final int count;
   final bool expanded;
   final VoidCallback? onToggle;
@@ -259,7 +335,7 @@ class _PastHeader extends StatelessWidget {
       color: Colors.grey.shade100,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
-        key: const Key('attendance-past-header'),
+        key: Key('attendance-${kind.keyName}-header'),
         borderRadius: BorderRadius.circular(8),
         onTap: onToggle,
         child: Padding(
@@ -267,7 +343,7 @@ class _PastHeader extends StatelessWidget {
           child: Row(
             children: [
               Text(
-                'אירועי עבר',
+                kind.title,
                 style: TextStyle(
                     fontSize: 16, fontWeight: FontWeight.w600, color: color),
               ),
@@ -400,7 +476,8 @@ class _EventCard extends StatelessWidget {
 
   final Event event;
 
-  /// Shown on a past event's card, which is not under a category header.
+  /// Shown on a past or future event's card, which is not under a category
+  /// header.
   final String? categoryName;
 
   Widget _field(String label, String value) => Padding(

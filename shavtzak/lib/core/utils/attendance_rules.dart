@@ -68,6 +68,34 @@ List<Event> pastAttendanceEvents(List<Event> events, DateTime now) => events
     return byStart != 0 ? byStart : a.name.compareTo(b.name);
   });
 
+/// The future events (not on hold): those whose first day is after [now]'s
+/// day ("אירועים עתידיים", read only, Omer 06/12/2026). An event already on
+/// one of its days is today's, not future. The nearest first: the earliest
+/// start, then the earliest start time, then by name.
+List<Event> futureAttendanceEvents(List<Event> events, DateTime now) => events
+    .where((event) =>
+        !event.isDeactivated && _day(event.startDate).isAfter(_day(now)))
+    .toList()
+  ..sort((a, b) {
+    final byDay = _day(a.startDate).compareTo(_day(b.startDate));
+    if (byDay != 0) return byDay;
+    final byTime = a.startTime.compareTo(b.startTime);
+    return byTime != 0 ? byTime : a.name.compareTo(b.name);
+  });
+
+/// When the open list must be judged again after [now]: the next end of one
+/// of [today]'s events ([nextEventEnd]) or, with [future] events, the next
+/// midnight, when the nearest of them becomes today's. Wall-clock fields
+/// (see [asWallFields]); null = nothing will move.
+DateTime? nextAttendanceListChange(
+    Iterable<Event> today, Iterable<Event> future, DateTime now) {
+  final end = nextEventEnd(today, now);
+  if (future.isEmpty) return end;
+  final wall = asWallFields(now);
+  final midnight = DateTime.utc(wall.year, wall.month, wall.day + 1);
+  return end == null || midnight.isBefore(end) ? midnight : end;
+}
+
 /// "X מתוך Y": [arrived] of the [total] distinct assigned members.
 class AttendanceCount extends Equatable {
   final int arrived;
