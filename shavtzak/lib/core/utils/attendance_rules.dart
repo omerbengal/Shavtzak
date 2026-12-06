@@ -361,24 +361,33 @@ enum SelfCheckInState {
   arrived,
 }
 
+/// How long before the event's assembly the "סימון הגעה" button and the 👮🏻
+/// square appear (Omer, 06/12/2026: two hours). Twin of
+/// `SELF_CHECK_IN_LEAD_MINUTES` in `functions/src/attendance.ts`.
+const selfCheckInLead = Duration(hours: 2);
+
 /// The card's arrival state at [nowWall] (Israel wall clock, a `DateTime.utc`
-/// holding its fields, see `event_stretch.dart`). The button is open from the
-/// event's assembly up to its estimated team end, its [eventStretch], also for
-/// a member with hours of their own (Omer's choice, button selfatt_hours:event).
-/// A member cannot unmark, so a mark shows from then on.
+/// holding its fields, see `event_stretch.dart`). The button is open from
+/// [selfCheckInLead] before the event's assembly up to its estimated team
+/// end, its [eventStretch], also for a member with hours of their own (Omer's
+/// choice, button selfatt_hours:event). A member cannot unmark, so a mark
+/// shows from then on.
 SelfCheckInState selfCheckInState(Event event, EventAttendance? mark, DateTime nowWall) {
   if (mark?.arrived == true) return SelfCheckInState.arrived;
   if (event.isDeactivated) return SelfCheckInState.hidden;
   final stretch = eventStretch(event);
-  final open = !nowWall.isBefore(stretch.start) && nowWall.isBefore(stretch.end);
+  final opensAt = stretch.start.subtract(selfCheckInLead);
+  final open = !nowWall.isBefore(opensAt) && nowWall.isBefore(stretch.end);
   return open ? SelfCheckInState.open : SelfCheckInState.hidden;
 }
 
 /// The next wall-clock moment after [nowWall] at which the button appears
-/// (the assembly) or goes (the team end); null once the window is over.
+/// ([selfCheckInLead] before the assembly) or goes (the team end); null once
+/// the window is over.
 DateTime? nextSelfCheckInChange(Event event, DateTime nowWall) {
   final stretch = eventStretch(event);
-  if (nowWall.isBefore(stretch.start)) return stretch.start;
+  final opensAt = stretch.start.subtract(selfCheckInLead);
+  if (nowWall.isBefore(opensAt)) return opensAt;
   if (nowWall.isBefore(stretch.end)) return stretch.end;
   return null;
 }

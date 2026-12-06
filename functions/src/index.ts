@@ -4221,11 +4221,15 @@ async function executeMutation(
       if (!eventSnap.exists) throw new HttpError(400, 'אירוע לא נמצא');
       const eventData = eventSnap.data() ?? {};
       const startMillis = timestampMillis(eventData['startDate']);
+      // A checker's window opens two hours before the assembly, which can be
+      // the evening before an early-morning event: inside it counts as today.
+      const checkerWindowOpen = role === 'checker' &&
+        isSelfCheckInOpen(eventStretchFromData(eventData), israelWallMinutes(Date.now()));
       if (eventData['isDeactivated'] === true || startMillis == null ||
-          !isEventDayToday(
+          (!checkerWindowOpen && !isEventDayToday(
             eventLocalDays(startMillis, timestampMillis(eventData['endDate'])),
             israelToday(Date.now()),
-          )) {
+          ))) {
         throw new HttpError(409, 'האירוע לא מתקיים היום');
       }
       if (mark.assignmentId != null) {
@@ -4252,7 +4256,7 @@ async function executeMutation(
           .get();
         if (own.empty) throw new HttpError(403, 'לא שובצת לאירוע הזה');
         if (!isSelfCheckInOpen(eventStretchFromData(eventData), israelWallMinutes(Date.now()))) {
-          throw new HttpError(409, 'אפשר לסמן נוכחות רק משעת ההתייצבות ועד סיום הצוות המשוער');
+          throw new HttpError(409, 'אפשר לסמן נוכחות רק משעתיים לפני ההתייצבות ועד סיום הצוות המשוער');
         }
       }
       const attendanceActor = {
@@ -4279,7 +4283,7 @@ async function executeMutation(
     case 'attendance.selfMark': {
       // Self check-in (03/12/2026, Omer msg 8581): a member marks only
       // themself as arrived, only at an event they are assigned to, only from
-      // its assembly up to its estimated team end (the event's stretch, also
+      // two hours before its assembly (06/12/2026) up to its estimated team end (the event's stretch, also
       // for a member with hours of their own), on the Israel clock. No unmark:
       // that stays with attendance.set (admins / "גישה למסך נוכחות").
       const {eventId} = parseSelfMark(payload);
@@ -4296,7 +4300,7 @@ async function executeMutation(
         .get();
       if (assigned.empty) throw new HttpError(403, 'לא שובצת לאירוע הזה');
       if (!isSelfCheckInOpen(eventStretchFromData(eventData), israelWallMinutes(Date.now()))) {
-        throw new HttpError(409, 'אפשר לסמן הגעה רק משעת ההתייצבות ועד סיום הצוות המשוער');
+        throw new HttpError(409, 'אפשר לסמן הגעה רק משעתיים לפני ההתייצבות ועד סיום הצוות המשוער');
       }
       const selfActor = {
         id: actor.memberId,

@@ -88,12 +88,12 @@ void main() {
     expect(find.text('הסימון לא נשמר, נסו שוב'), findsOneWidget);
   });
 
-  testWidgets('before assembly nothing shows, and the button appears at assembly', (tester) async {
-    now = DateTime.utc(2026, 12, 3, 15, 59);
+  testWidgets('nothing shows until two hours before assembly, then the button appears (06/12/2026)', (tester) async {
+    now = DateTime.utc(2026, 12, 3, 13, 59);
     await tester.pumpWidget(app());
     expect(find.text('סימון הגעה'), findsNothing);
 
-    now = DateTime.utc(2026, 12, 3, 16, 0, 1);
+    now = DateTime.utc(2026, 12, 3, 14, 0, 1);
     await tester.pump(const Duration(minutes: 1, seconds: 2));
     expect(find.text('סימון הגעה'), findsOneWidget);
   });

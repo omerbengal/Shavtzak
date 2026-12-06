@@ -117,12 +117,21 @@ export function israelWallMinutes(nowMillis: number): number {
 }
 
 /**
- * Self check-in ("סימון הגעה" in השיבוצים שלי, 03/12/2026): open from the
- * event's assembly up to its estimated team end, i.e. its stretch (also for a
- * member with hours of their own, Omer's choice), half-open.
+ * How long before the event's assembly the self check-in and the 👮🏻 marking
+ * open (Omer, 06/12/2026: two hours). Twin of `selfCheckInLead` in
+ * `attendance_rules.dart`.
+ */
+export const SELF_CHECK_IN_LEAD_MINUTES = 120;
+
+/**
+ * Self check-in ("סימון הגעה" in השיבוצים שלי, 03/12/2026) and the 👮🏻
+ * marking: open from [SELF_CHECK_IN_LEAD_MINUTES] before the event's assembly
+ * up to its estimated team end (the stretch, also for a member with hours of
+ * their own, Omer's choice), half-open.
  */
 export function isSelfCheckInOpen(stretch: WallInterval, nowWallMinutes: number): boolean {
-  return stretch.start <= nowWallMinutes && nowWallMinutes < stretch.end;
+  return stretch.start - SELF_CHECK_IN_LEAD_MINUTES <= nowWallMinutes &&
+    nowWallMinutes < stretch.end;
 }
 
 /** The `attendance.selfMark` payload, checked: the event only (the member is the caller). */
