@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rxdart/rxdart.dart';
@@ -85,6 +86,10 @@ class _AttendanceEventScreenState extends State<AttendanceEventScreen> {
                         key: ValueKey(event.id),
                         event: event,
                         readOnly: !isEventOnDay(event, now),
+                        // The route is for admins and "גישה למסך נוכחות"
+                        // only, so everyone here may copy the report.
+                        showReport1Button: true,
+                        now: widget.now,
                         readOnlyNote: isPastAttendanceEvent(event, now)
                             ? 'האירוע הסתיים, לצפייה בלבד'
                             : 'האירוע עוד לא התחיל, לצפייה בלבד',
@@ -106,9 +111,18 @@ class AttendanceMarkingPanel extends StatefulWidget {
     required this.event,
     this.readOnly = false,
     this.readOnlyNote = '',
+    this.showReport1Button = false,
+    this.now,
   });
 
   final Event event;
+
+  /// The "העתקה לדוח 1" button on top: the attendance event screen only
+  /// (admins and "גישה למסך נוכחות"), never the "פקח" dialog.
+  final bool showReport1Button;
+
+  /// Tests only: the report's moment.
+  final DateTime Function()? now;
 
   /// Who arrived, no ticks; [readOnlyNote] in a grey bar on top.
   final bool readOnly;
@@ -209,6 +223,28 @@ class _AttendanceMarkingPanelState extends State<AttendanceMarkingPanel> {
     }
   }
 
+  Future<void> _copyReport1(
+      Event event, List<AttendanceRow> rows, bool Function(AttendanceRow) shown) async {
+    String line(AttendanceRow row) => report1RowLine(row, _roleName);
+    final text = report1Text(
+      eventName: event.name,
+      location: displayLocation(event.location),
+      now: (widget.now ?? DateTime.now)(),
+      present: [for (final row in rows) if (shown(row)) line(row)],
+      absent: [for (final row in rows) if (!shown(row)) line(row)],
+    );
+    Logger.action('tap:copyReport1', {'eventId': _eventId, 'rows': rows.length});
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      messenger.showSnackBar(
+          const SnackBar(content: Text('דוח 1 הועתק, אפשר להדביק בוואטסאפ')));
+    } catch (_) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('ההעתקה נכשלה, נסו שוב')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<_Data>(
@@ -260,6 +296,19 @@ class _AttendanceMarkingPanelState extends State<AttendanceMarkingPanel> {
                   ),
                 ),
               ],
+            ),
+          ),
+        if (widget.showReport1Button)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const Key('attendance-copy-report1'),
+                onPressed: () => _copyReport1(event, rows, shown),
+                icon: const Icon(Icons.copy, size: 18),
+                label: const Text('העתקה לדוח 1'),
+              ),
             ),
           ),
         Padding(

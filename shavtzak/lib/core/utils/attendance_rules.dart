@@ -395,3 +395,49 @@ DateTime? nextSelfCheckInChange(Event event, DateTime nowWall) {
 /// Whether the member marked [mark] himself (shown "(סימון עצמי)" to managers).
 bool isSelfMark(EventAttendance mark) =>
     mark.markedById.isNotEmpty && mark.markedById == mark.memberId;
+
+// ---- "העתקה לדוח 1" (06/12/2026, Omer msg 9908) ----
+
+/// The separator line of the report, as Omer wrote it.
+const report1Separator = '———————';
+
+/// A row's line in the report: the name, and for a "שיבוץ מרובה" member's
+/// per-assignment row also its role ([roleName]), so the lines tell apart.
+String report1RowLine(AttendanceRow row, String Function(String key) roleName) {
+  if (row.assignmentId == null || row.roleKeys.isEmpty) return row.name;
+  return '${row.name} (${row.roleKeys.map(roleName).join(', ')})';
+}
+
+/// The WhatsApp text "העתקה לדוח 1" copies: the event's [eventName] and
+/// [location] (as shown, may be empty), [now]'s date and time, then the
+/// [present] lines and the [absent] lines ("אין" for an empty list). `*`
+/// = bold in WhatsApp.
+String report1Text({
+  required String eventName,
+  required String location,
+  required DateTime now,
+  required List<String> present,
+  required List<String> absent,
+}) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  final date = '${now.day}.${now.month}.${now.year}';
+  final time = '${two(now.hour)}:${two(now.minute)}';
+  final where = location.trim().isEmpty ? '' : 'ב${location.trim()}, ';
+  String list(List<String> lines) => lines.isEmpty ? 'אין' : lines.join('\n');
+  return [
+    '*דוח 1 - אירוע ${eventName.trim()}*',
+    '$where$date, נכון לשעה $time:',
+    '',
+    report1Separator,
+    '',
+    '*נוכחים באירוע:*',
+    list(present),
+    '',
+    report1Separator,
+    '',
+    '*לא נוכחים באירוע:*',
+    list(absent),
+    '',
+    report1Separator,
+  ].join('\n');
+}

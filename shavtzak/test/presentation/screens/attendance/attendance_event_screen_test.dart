@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shavtzak/core/constants/role_types.dart';
@@ -318,6 +319,8 @@ void main() {
     expect(find.text('ערב הוקרה'), findsOneWidget); // its title
     expect(find.text('0 מתוך 2 הגיעו'), findsOneWidget);
     expect(find.byIcon(Icons.verified_user), findsOneWidget);
+    // "העתקה לדוח 1" is for the attendance screen only.
+    expect(find.byKey(const Key('attendance-copy-report1')), findsNothing);
 
     await tester.tap(find.text('אבי כהן'));
     await tester.pump();
@@ -326,5 +329,43 @@ void main() {
     await tester.tap(find.byTooltip('סגירה'));
     await tester.pumpAndSettle();
     expect(find.text('0 מתוך 2 הגיעו'), findsNothing);
+  });
+
+  testWidgets('"העתקה לדוח 1" copies the report with who arrived and who did not (msg 9908)',
+      (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    db.current = [
+      EventAttendance(eventId: 'e1', memberId: 'p2', arrived: true),
+    ];
+    now = DateTime(2026, 12, 2, 9, 5);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('attendance-copy-report1')));
+    await tester.pumpAndSettle();
+    expect(copied, '*דוח 1 - אירוע ערב הוקרה*\n'
+        'בחיפה, 2.12.2026, נכון לשעה 09:05:\n'
+        '\n'
+        '———————\n'
+        '\n'
+        '*נוכחים באירוע:*\n'
+        'אבי כהן\n'
+        '\n'
+        '———————\n'
+        '\n'
+        '*לא נוכחים באירוע:*\n'
+        'רון לוי\n'
+        '\n'
+        '———————');
+    expect(find.text('דוח 1 הועתק, אפשר להדביק בוואטסאפ'), findsOneWidget);
   });
 }

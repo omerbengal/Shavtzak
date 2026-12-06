@@ -277,4 +277,48 @@ void main() {
       expect(counts['e1']!.total, 3);
     });
   });
+
+  group('report1 (העתקה לדוח 1, msg 9908)', () {
+    test("Omer's format; an empty list reads אין; no location = no prefix", () {
+      final text = report1Text(
+        eventName: 'ערב הוקרה',
+        location: '',
+        now: DateTime(2026, 12, 6, 17, 3),
+        present: const ['א', 'ב'],
+        absent: const [],
+      );
+      expect(text.split('\n'), [
+        '*דוח 1 - אירוע ערב הוקרה*',
+        '6.12.2026, נכון לשעה 17:03:',
+        '',
+        report1Separator,
+        '',
+        '*נוכחים באירוע:*',
+        'א',
+        'ב',
+        '',
+        report1Separator,
+        '',
+        '*לא נוכחים באירוע:*',
+        'אין',
+        '',
+        report1Separator,
+      ]);
+    });
+
+    test('a "שיבוץ מרובה" row carries its role, a regular row only the name', () {
+      String role(String key) => key == 'medic' ? 'חובש' : key;
+      final regular = AttendanceRow(
+          memberId: 'p1',
+          member: buildMember(id: 'p1', name: 'רון לוי'),
+          roleKeys: const ['medic', 'driver']);
+      final split = AttendanceRow(
+          memberId: 'p3',
+          member: buildMember(id: 'p3', name: 'תגבורת'),
+          roleKeys: const ['medic'],
+          assignmentId: 'a1');
+      expect(report1RowLine(regular, role), 'רון לוי');
+      expect(report1RowLine(split, role), 'תגבורת (חובש)');
+    });
+  });
 }
