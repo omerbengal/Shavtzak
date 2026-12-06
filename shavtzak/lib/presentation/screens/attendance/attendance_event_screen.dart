@@ -417,6 +417,28 @@ class _AttendanceTile extends StatelessWidget {
                         child: OneTimeContactCard(
                             text: row.contactName!, fontSize: 12),
                       ),
+                    if (row.notes != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 2),
+                        child: Container(
+                          key: ValueKey('attendance-notes-${row.key}'),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.purple.shade50,
+                            border: Border.all(color: Colors.purple.shade200),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            row.notes!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.purple.shade900,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
                     if (window != null)
                       Text(
                         'שעות מותאמות: ${formatCustomHoursByWeekday(window, event)}',

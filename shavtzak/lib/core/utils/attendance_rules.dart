@@ -107,6 +107,10 @@ class AttendanceRow extends Equatable {
   /// joined by " | ".
   final String? contactName;
 
+  /// The assignment's notes (הערות לשיבוץ), shown in the row as on "מי איתי"
+  /// (Omer, 06/12/2026); a member's several assignments are joined by " | ".
+  final String? notes;
+
   const AttendanceRow({
     required this.memberId,
     required this.member,
@@ -116,6 +120,7 @@ class AttendanceRow extends Equatable {
     this.attendance,
     this.callTargets = const [],
     this.contactName,
+    this.notes,
   });
 
   /// Unique on the screen: the member, plus the assignment on a
@@ -135,6 +140,7 @@ class AttendanceRow extends Equatable {
         attendance,
         callTargets,
         contactName,
+        notes,
       ];
 }
 
@@ -186,6 +192,7 @@ List<AttendanceRow> attendanceRows(
           attendance: marks[attendanceRowKey(id, assignment.id)],
           callTargets: target == null ? const [] : List.unmodifiable([target]),
           contactName: oneTimeContactName(assignment),
+          notes: assignment.notes.trim().isEmpty ? null : assignment.notes.trim(),
         ));
       }
       continue;
@@ -199,6 +206,11 @@ List<AttendanceRow> attendanceRows(
       final text = oneTimeContactName(a);
       if (text != null && !contacts.contains(text)) contacts.add(text);
     }
+    final notes = <String>[];
+    for (final a in list) {
+      final note = a.notes.trim();
+      if (note.isNotEmpty && !notes.contains(note)) notes.add(note);
+    }
     rows.add(AttendanceRow(
       memberId: id,
       member: member,
@@ -209,6 +221,7 @@ List<AttendanceRow> attendanceRows(
       attendance: marks[id],
       callTargets: List.unmodifiable(memberCallTargets(member, list)),
       contactName: contacts.isEmpty ? null : contacts.join(' | '),
+      notes: notes.isEmpty ? null : notes.join(' | '),
     ));
   }
   // Stable: a member's per-assignment rows keep their role order.

@@ -228,7 +228,7 @@ void main() {
         withHours: [_assignment('a1', dana)],
       );
 
-      expect(inCard('m1', '3.11 14:00–23:00'), findsOneWidget);
+      expect(inCard('m1', '\u20663.11 14:00–23:00\u2069'), findsOneWidget);
     });
 
     testWidgets('an earlier event shifts back, and the bulk label says so',
@@ -294,7 +294,7 @@ void main() {
       );
 
       expect(inCard('m1', follow), findsOneWidget);
-      expect(inCard('m1', '27.10 11:00–18:00'), findsOneWidget);
+      expect(inCard('m1', '\u206627.10 11:00–18:00\u2069'), findsOneWidget);
       expect(inCard('m2', follow), findsNothing);
       expect(find.textContaining('סומן מראש'), findsOneWidget);
       expect(find.text('נשאר 1 לבחירה'), findsOneWidget);

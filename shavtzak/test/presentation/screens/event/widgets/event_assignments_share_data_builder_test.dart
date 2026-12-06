@@ -329,7 +329,7 @@ void main() {
         ]);
 
         expect(data.sections.single.rows.single.noteText,
-            'שעות 14:00–23:00 · מביא ציוד');
+            'שעות \u206614:00–23:00\u2069 · מביא ציוד');
       });
 
       test('a member with hours but no notes still gets a note', () {
@@ -344,7 +344,7 @@ void main() {
           ),
         ]);
 
-        expect(data.sections.single.rows.single.noteText, 'שעות 14:00–02:00');
+        expect(data.sections.single.rows.single.noteText, 'שעות \u206614:00–02:00\u2069');
       });
 
       test(
@@ -377,7 +377,7 @@ void main() {
         expect(
           data.sections.single.rows
               .map((row) => '${row.memberName}:${row.noteText}'),
-          ['אורי ברק:מגיע מוקדם', 'גל לוי:null', 'דנה כהן:שעות 14:00–23:00'],
+          ['אורי ברק:מגיע מוקדם', 'גל לוי:null', 'דנה כהן:שעות \u206614:00–23:00\u2069'],
         );
       });
 

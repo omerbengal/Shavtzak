@@ -244,7 +244,7 @@ void main() {
           '17:00');
       expect(tester.widget<TextFormField>(hoursTimeField(1)).controller!.text,
           '22:00');
-      expect(find.text('שעות האירוע: 1.7 17:00–22:00'), findsOneWidget);
+      expect(find.text('שעות האירוע: \u20661.7 17:00–22:00\u2069'), findsOneWidget);
     });
 
     testWidgets('an assignment with hours opens with them filled in',
@@ -619,7 +619,7 @@ void main() {
         ),
       );
 
-      final line = find.text('שעות מותאמות: 1.7 18:30–21:00');
+      final line = find.text('שעות מותאמות: \u20661.7 18:30–21:00\u2069');
       expect(line, findsOneWidget);
       final style = tester.widget<Text>(line).style!;
       expect(style.fontSize, 11);
@@ -640,7 +640,7 @@ void main() {
         ),
       );
 
-      expect(find.text('שעות מותאמות: 1.7 18:30 – 2.7 02:00'),
+      expect(find.text('שעות מותאמות: \u20661.7 18:30 – 2.7 02:00\u2069'),
           findsOneWidget);
     });
 

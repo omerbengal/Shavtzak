@@ -10,6 +10,18 @@ import 'same_day_assignments.dart';
 
 const String _dash = '–';
 
+/// The hours read left to right wherever they sit (Omer, 06/12/2026: the
+/// start on the LEFT, the end on the RIGHT, in every screen). In a Hebrew
+/// line the bidi algorithm put "20:00–00:00" as 00:00 on the left; a
+/// left-to-right isolate (LRI … PDI) keeps the range's own order and leaves
+/// the text around it (a "שעות מותאמות: " label) right to left.
+String ltrHours(String hours) => '\u2066$hours\u2069';
+
+/// One end of a range that carries a Hebrew weekday ("יום ג' 22:00"), kept
+/// whole and right to left (RLI … PDI) inside the range's left-to-right
+/// isolate: without it the weekdays pull the whole range right to left again.
+String _rtlEnd(String end) => '\u2067$end\u2069';
+
 String _two(int value) => value.toString().padLeft(2, '0');
 
 /// A day as d.M, '27.10'. Reads the fields as they are, so it serves a wall
@@ -20,7 +32,7 @@ String formatWallDay(DateTime moment) => '${moment.day}.${moment.month}';
 String formatWallTime(DateTime moment) =>
     '${_two(moment.hour)}:${_two(moment.minute)}';
 
-/// A window as the admin reads it:
+/// A window as the admin reads it, left to right ([ltrHours]):
 /// - '27.10 14:00–23:00' when the start and the end fall on the same day;
 /// - '27.10 14:00 – 28.10 02:00' otherwise.
 ///
@@ -32,11 +44,11 @@ String formatCustomHours(WallInterval window) {
   final sameDay =
       start.year == end.year && start.month == end.month && start.day == end.day;
   if (sameDay) {
-    return '${formatWallDay(start)} ${formatWallTime(start)}$_dash'
-        '${formatWallTime(end)}';
+    return ltrHours('${formatWallDay(start)} ${formatWallTime(start)}$_dash'
+        '${formatWallTime(end)}');
   }
-  return '${formatWallDay(start)} ${formatWallTime(start)} $_dash '
-      '${formatWallDay(end)} ${formatWallTime(end)}';
+  return ltrHours('${formatWallDay(start)} ${formatWallTime(start)} $_dash '
+      '${formatWallDay(end)} ${formatWallTime(end)}');
 }
 
 /// A window as the team reads it on [event]'s picture, days by weekday name:
@@ -56,7 +68,7 @@ String formatCustomHoursByWeekday(WallInterval window, Event event) {
   if (oneDayEvent &&
       calendarDaysBetween(eventDay, start) == 0 &&
       calendarDaysBetween(eventDay, windowDays(window).last) <= 1) {
-    return '${formatWallTime(start)}$_dash${formatWallTime(end)}';
+    return ltrHours('${formatWallTime(start)}$_dash${formatWallTime(end)}');
   }
 
   final withDate = calendarDaysBetween(eventDay, event.endDate) >= 7;
@@ -66,10 +78,12 @@ String formatCustomHoursByWeekday(WallInterval window, Event event) {
   final sameDay =
       start.year == end.year && start.month == end.month && start.day == end.day;
   if (sameDay) {
-    return '${day(start)} ${formatWallTime(start)}$_dash${formatWallTime(end)}';
+    // The weekday stays in the Hebrew flow, the times read left to right.
+    return '${day(start)} '
+        '${ltrHours('${formatWallTime(start)}$_dash${formatWallTime(end)}')}';
   }
-  return '${day(start)} ${formatWallTime(start)} $_dash '
-      '${day(end)} ${formatWallTime(end)}';
+  return ltrHours('${_rtlEnd('${day(start)} ${formatWallTime(start)}')} $_dash '
+      '${_rtlEnd('${day(end)} ${formatWallTime(end)}')}');
 }
 
 /// "יום א'" to "יום ו'", and 'שבת'.

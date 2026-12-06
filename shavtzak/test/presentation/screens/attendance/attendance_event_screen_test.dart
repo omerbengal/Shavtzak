@@ -181,6 +181,7 @@ void main() {
         db._assign('p3', 'x', role: role).copyWith(
           id: id,
           slotIndex: slot,
+          notes: 'הערה ${name == 'דני' ? 'א' : 'ב'}',
           teamMember: multi(),
           alternativeContactName: () => name,
           alternativePhoneNumber: () => phone,
@@ -198,6 +199,9 @@ void main() {
     expect(find.textContaining('דני', findRichText: true), findsOneWidget);
     expect(find.textContaining('רותי', findRichText: true), findsOneWidget);
     expect(find.textContaining('0521111111', findRichText: true), findsNothing);
+    // Each row shows its own assignment's notes (06/12/2026).
+    expect(find.text('הערה א'), findsOneWidget);
+    expect(find.text('הערה ב'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('attendance-call-p3_a1')));
     await tester.pumpAndSettle();
