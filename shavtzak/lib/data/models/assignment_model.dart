@@ -17,6 +17,7 @@ class AssignmentModel {
   final String notes;
   final String? semanticLabelId;
   final String? alternativePhoneNumber;
+  final String? alternativeContactName;
   final String? customStartAt; // Custom hours: 'yyyy-MM-ddTHH:mm', Israel wall clock
   final String? customEndAt;
   final DateTime createdAt;
@@ -32,6 +33,7 @@ class AssignmentModel {
     required this.notes,
     this.semanticLabelId,
     this.alternativePhoneNumber,
+    this.alternativeContactName,
     this.customStartAt,
     this.customEndAt,
     required this.createdAt,
@@ -50,6 +52,7 @@ class AssignmentModel {
       notes: entity.notes,
       semanticLabelId: entity.semanticLabelId,
       alternativePhoneNumber: entity.alternativePhoneNumber,
+      alternativeContactName: entity.alternativeContactName,
       customStartAt: entity.customStartAt,
       customEndAt: entity.customEndAt,
       createdAt: entity.createdAt,
@@ -69,6 +72,7 @@ class AssignmentModel {
       notes: notes,
       semanticLabelId: semanticLabelId,
       alternativePhoneNumber: alternativePhoneNumber,
+      alternativeContactName: alternativeContactName,
       customStartAt: customStartAt,
       customEndAt: customEndAt,
       createdAt: createdAt,
@@ -90,6 +94,7 @@ class AssignmentModel {
       notes: data['notes'] as String? ?? '',
       semanticLabelId: data['semanticLabelId'] as String?,
       alternativePhoneNumber: data['alternativePhoneNumber'] as String?,
+      alternativeContactName: data['alternativeContactName'] as String?,
       customStartAt: _hoursText(data['customStartAt']),
       customEndAt: _hoursText(data['customEndAt']),
       createdAt: (data['createdAt'] as Timestamp).toDate(),
@@ -109,6 +114,7 @@ class AssignmentModel {
       'notes': notes,
       'semanticLabelId': semanticLabelId,
       'alternativePhoneNumber': alternativePhoneNumber ?? FieldValue.delete(),
+      'alternativeContactName': alternativeContactName ?? FieldValue.delete(),
       'customStartAt': customStartAt ?? FieldValue.delete(),
       'customEndAt': customEndAt ?? FieldValue.delete(),
       'createdAt': Timestamp.fromDate(createdAt),
@@ -128,6 +134,7 @@ class AssignmentModel {
       notes: json['notes'] as String? ?? '',
       semanticLabelId: json['semanticLabelId'] as String?,
       alternativePhoneNumber: json['alternativePhoneNumber'] as String?,
+      alternativeContactName: json['alternativeContactName'] as String?,
       customStartAt: _hoursText(json['customStartAt']),
       customEndAt: _hoursText(json['customEndAt']),
       createdAt: DateTime.parse(json['createdAt'] as String),
@@ -147,6 +154,9 @@ class AssignmentModel {
       'notes': notes,
       'semanticLabelId': semanticLabelId,
       if (alternativePhoneNumber != null) 'alternativePhoneNumber': alternativePhoneNumber,
+      // Always sent, null included: the backend keeps a stored name when the
+      // key is absent (an old build) and clears it on null.
+      'alternativeContactName': alternativeContactName,
       // Both keys are always sent, null included: the backend keeps stored
       // hours when a key is absent (an old build) and clears them on null.
       'customStartAt': customStartAt,

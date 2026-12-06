@@ -1242,6 +1242,7 @@ class FirestoreDatabase implements DatabaseInterface {
     required String notes,
     String? semanticLabelId,
     String? alternativePhoneNumber,
+    String? alternativeContactName,
   }) async {
     try {
       await _invokeMutation(
@@ -1251,6 +1252,7 @@ class FirestoreDatabase implements DatabaseInterface {
           'notes': notes,
           'semanticLabelId': semanticLabelId,
           'alternativePhoneNumber': alternativePhoneNumber,
+          'alternativeContactName': alternativeContactName,
         },
       );
     } catch (e) {
@@ -2698,11 +2700,13 @@ class FirestoreDatabase implements DatabaseInterface {
     required String eventId,
     required String memberId,
     required bool arrived,
+    String? assignmentId,
   }) async {
     await _invokeMutation('attendance.set', payload: {
       'eventId': eventId,
       'memberId': memberId,
       'arrived': arrived,
+      if (assignmentId != null) 'assignmentId': assignmentId,
     });
   }
 

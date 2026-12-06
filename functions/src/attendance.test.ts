@@ -109,9 +109,10 @@ test('israelWallMinutes reads the Israel wall clock, in winter and in summer', (
 
 const wall = (moment: string) => Date.parse(`${moment}:00Z`) / 60000;
 
-test('isSelfCheckInOpen: from assembly up to the team end, not before, not after', () => {
+test('isSelfCheckInOpen: from two hours before the assembly up to the team end', () => {
   const window = {start: wall('2026-12-03T07:00'), end: wall('2026-12-03T17:00')};
-  assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T06:59')), false);
+  assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T04:59')), false);
+  assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T05:00')), true);
   assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T07:00')), true);
   assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T12:00')), true);
   assert.equal(isSelfCheckInOpen(window, wall('2026-12-03T17:00')), false);
@@ -123,7 +124,7 @@ test('parseSelfMark takes only the event id', () => {
   assert.throws(() => parseSelfMark({eventId: 'a/b'}), is400);
 });
 
-test('the self check-in window on a real event document: assembly to team end, Israel time', async () => {
+test('the self check-in window on a real event document: two hours before assembly to team end, Israel time', async () => {
   const {__testEventStretchFromData: stretchOf} = await import('./index');
   // 03/12/2026 (winter, UTC+2), stored as Israel midnight.
   const event = {
@@ -135,7 +136,8 @@ test('the self check-in window on a real event document: assembly to team end, I
     teamEndTime: '17:00',
   };
   const at = (utc: string) => isSelfCheckInOpen(stretchOf(event), israelWallMinutes(Date.parse(utc)));
-  assert.equal(at('2026-12-03T04:59:00Z'), false); // 06:59
+  assert.equal(at('2026-12-03T02:59:00Z'), false); // 04:59
+  assert.equal(at('2026-12-03T03:00:00Z'), true); // 05:00, two hours before
   assert.equal(at('2026-12-03T05:00:00Z'), true); // 07:00 assembly
   assert.equal(at('2026-12-03T14:59:00Z'), true); // 16:59
   assert.equal(at('2026-12-03T15:00:00Z'), false); // 17:00 team end
@@ -150,7 +152,8 @@ test('a multi-day event stays open through the nights, to the last day team end'
     teamEndTime: '12:00',
   };
   const at = (utc: string) => isSelfCheckInOpen(stretchOf(event), israelWallMinutes(Date.parse(utc)));
-  assert.equal(at('2026-12-03T15:59:00Z'), false); // 03/12 17:59
+  assert.equal(at('2026-12-03T13:59:00Z'), false); // 03/12 15:59
+  assert.equal(at('2026-12-03T14:00:00Z'), true); // 03/12 16:00, two hours before
   assert.equal(at('2026-12-03T23:30:00Z'), true); // 04/12 01:30
   assert.equal(at('2026-12-04T09:59:00Z'), true); // 04/12 11:59
   assert.equal(at('2026-12-04T10:00:00Z'), false); // 04/12 12:00
@@ -164,4 +167,34 @@ test('attendanceRole: managers first, then a permanent member, else nobody', () 
   assert.equal(attendanceRole(false, {isPermanent: true}), 'checker');
   assert.equal(attendanceRole(false, {isPermanent: false}), null);
   assert.equal(attendanceRole(false, {}), null);
+});
+
+// A "שיבוץ מרובה" member is ticked per assignment (06/12/2026).
+
+test('attendanceDocId adds the assignment for a per-assignment row', () => {
+  assert.equal(attendanceDocId('e1', 'p1', 'a7'), 'e1_p1_a7');
+});
+
+test('parseAttendanceMark reads an optional assignmentId', () => {
+  assert.deepEqual(
+    parseAttendanceMark({eventId: 'e1', memberId: 'p1', arrived: true, assignmentId: 'a7'}),
+    {eventId: 'e1', memberId: 'p1', arrived: true, assignmentId: 'a7'},
+  );
+  assert.throws(
+    () => parseAttendanceMark({eventId: 'e1', memberId: 'p1', arrived: true, assignmentId: 'a/b'}),
+    is400,
+  );
+});
+
+test('applyAttendanceMark keeps the assignment on its document', () => {
+  const doc = applyAttendanceMark(
+    null,
+    {eventId: 'e1', memberId: 'p1', arrived: true, assignmentId: 'a7'},
+    {id: 'x', name: 'דנה'},
+    Date.UTC(2026, 11, 6, 8),
+  );
+  assert.equal(doc?.assignmentId, 'a7');
+  const plain = applyAttendanceMark(null, {eventId: 'e1', memberId: 'p1', arrived: true},
+    {id: 'x', name: 'דנה'}, Date.UTC(2026, 11, 6, 8));
+  assert.equal(plain != null && 'assignmentId' in plain, false);
 });

@@ -27,6 +27,8 @@ export type AttendanceLogEntry = {
 export type AttendanceDoc = {
   eventId: string;
   memberId: string;
+  /** Set only on a "שיבוץ מרובה" member's per-assignment mark. */
+  assignmentId?: string;
   arrived: boolean;
   markedAt: Timestamp;
   markedById: string;
@@ -36,10 +38,23 @@ export type AttendanceDoc = {
   updatedAt: Timestamp;
 };
 
-export type AttendanceMark = {eventId: string; memberId: string; arrived: boolean};
+/**
+ * A "שיבוץ מרובה" member (`allowMultipleAssignments`, one name standing for
+ * several people) holding several assignments in an event is ticked per
+ * assignment (Omer, 06/12/2026): [assignmentId] names the row. Everyone
+ * else is ticked once per event, without it.
+ */
+export type AttendanceMark = {
+  eventId: string;
+  memberId: string;
+  arrived: boolean;
+  assignmentId?: string;
+};
 
-export function attendanceDocId(eventId: string, memberId: string): string {
-  return `${eventId}_${memberId}`;
+export function attendanceDocId(eventId: string, memberId: string, assignmentId?: string): string {
+  return assignmentId == null
+    ? `${eventId}_${memberId}`
+    : `${eventId}_${memberId}_${assignmentId}`;
 }
 
 /** Who may mark: an admin, or a member with "גישה למסך נוכחות". */
@@ -102,12 +117,21 @@ export function israelWallMinutes(nowMillis: number): number {
 }
 
 /**
- * Self check-in ("סימון הגעה" in השיבוצים שלי, 03/12/2026): open from the
- * event's assembly up to its estimated team end, i.e. its stretch (also for a
- * member with hours of their own, Omer's choice), half-open.
+ * How long before the event's assembly the self check-in and the 👮🏻 marking
+ * open (Omer, 06/12/2026: two hours). Twin of `selfCheckInLead` in
+ * `attendance_rules.dart`.
+ */
+export const SELF_CHECK_IN_LEAD_MINUTES = 120;
+
+/**
+ * Self check-in ("סימון הגעה" in השיבוצים שלי, 03/12/2026) and the 👮🏻
+ * marking: open from [SELF_CHECK_IN_LEAD_MINUTES] before the event's assembly
+ * up to its estimated team end (the stretch, also for a member with hours of
+ * their own, Omer's choice), half-open.
  */
 export function isSelfCheckInOpen(stretch: WallInterval, nowWallMinutes: number): boolean {
-  return stretch.start <= nowWallMinutes && nowWallMinutes < stretch.end;
+  return stretch.start - SELF_CHECK_IN_LEAD_MINUTES <= nowWallMinutes &&
+    nowWallMinutes < stretch.end;
 }
 
 /** The `attendance.selfMark` payload, checked: the event only (the member is the caller). */
@@ -133,7 +157,12 @@ export function parseAttendanceMark(payload: Record<string, unknown>): Attendanc
   if (typeof arrived !== 'boolean') {
     throw new TaskError(400, 'Missing or invalid arrived');
   }
-  return {eventId, memberId, arrived};
+  const assignmentId = payload['assignmentId'];
+  if (assignmentId == null) return {eventId, memberId, arrived};
+  if (typeof assignmentId !== 'string' || !ID_PATTERN.test(assignmentId)) {
+    throw new TaskError(400, 'Missing or invalid assignmentId');
+  }
+  return {eventId, memberId, arrived, assignmentId};
 }
 
 /**
@@ -165,6 +194,7 @@ export function applyAttendanceMark(
   return {
     eventId: mark.eventId,
     memberId: mark.memberId,
+    ...(mark.assignmentId == null ? {} : {assignmentId: mark.assignmentId}),
     arrived: mark.arrived,
     markedAt: now,
     markedById: actor.id,

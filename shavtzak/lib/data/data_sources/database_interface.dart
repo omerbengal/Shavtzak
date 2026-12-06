@@ -209,6 +209,7 @@ abstract class DatabaseInterface {
     required String notes,
     String? semanticLabelId,
     String? alternativePhoneNumber,
+    String? alternativeContactName,
   });
 
   /// Delete an assignment
@@ -624,6 +625,7 @@ abstract class DatabaseInterface {
     required String eventId,
     required String memberId,
     required bool arrived,
+    String? assignmentId,
   });
 
   // ========== The שמ"פ changes feed ("שינויים לשמ\"פ") ==========

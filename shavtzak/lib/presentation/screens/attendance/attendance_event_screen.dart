@@ -17,6 +17,8 @@ import '../../bloc/role/role_bloc.dart';
 import '../../bloc/role/role_event.dart';
 import '../../bloc/role/role_state.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/call_confirm_dialog.dart';
+import '../../widgets/one_time_contact_card.dart';
 import '../team_task/widgets/team_task_style.dart' show PermanentMemberMark;
 import 'attendance_events_screen.dart';
 
@@ -187,17 +189,20 @@ class _AttendanceMarkingPanelState extends State<AttendanceMarkingPanel> {
       if (confirmed != true || !mounted) return;
     }
     Logger.action('toggle:attendance',
-        {'eventId': _eventId, 'memberId': row.memberId, 'arrived': next});
-    setState(() => _pending[row.memberId] = next);
+        {'eventId': _eventId, 'memberId': row.memberId,
+         if (row.assignmentId != null) 'assignmentId': row.assignmentId,
+         'arrived': next});
+    setState(() => _pending[row.key] = next);
     try {
       await context.read<AssignmentRepository>().setAttendance(
             eventId: _eventId,
             memberId: row.memberId,
             arrived: next,
+            assignmentId: row.assignmentId,
           );
     } catch (error) {
       if (!mounted) return;
-      setState(() => _pending.remove(row.memberId));
+      setState(() => _pending.remove(row.key));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('הסימון של ${row.name} לא נשמר, נסו שוב')),
       );
@@ -224,8 +229,8 @@ class _AttendanceMarkingPanelState extends State<AttendanceMarkingPanel> {
     final rows = attendanceRows(data.assignments, data.attendance);
     // A tick the stream has brought back is no longer pending.
     _pending.removeWhere((id, value) =>
-        rows.any((row) => row.memberId == id && row.arrived == value));
-    bool shown(AttendanceRow row) => _pending[row.memberId] ?? row.arrived;
+        rows.any((row) => row.key == id && row.arrived == value));
+    bool shown(AttendanceRow row) => _pending[row.key] ?? row.arrived;
     final count = AttendanceCount(
       arrived: rows.where(shown).length,
       total: rows.length,
@@ -321,11 +326,11 @@ class _AttendanceMarkingPanelState extends State<AttendanceMarkingPanel> {
                       itemBuilder: (context, index) {
                         final row = visible[index];
                         return _AttendanceTile(
-                          key: ValueKey('attendance-row-${row.memberId}'),
+                          key: ValueKey('attendance-row-${row.key}'),
                           row: row,
                           event: event,
                           arrived: shown(row),
-                          pending: _pending.containsKey(row.memberId),
+                          pending: _pending.containsKey(row.key),
                           roles: row.roleKeys.map(_roleName).join(', '),
                           onTap: readOnly
                               ? null
@@ -406,6 +411,34 @@ class _AttendanceTile extends StatelessWidget {
                       Text(roles,
                           style: TextStyle(
                               fontSize: 13, color: Colors.grey.shade700)),
+                    if (row.contactName != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 2),
+                        child: OneTimeContactCard(
+                            text: row.contactName!, fontSize: 12),
+                      ),
+                    if (row.notes != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 2),
+                        child: Container(
+                          key: ValueKey('attendance-notes-${row.key}'),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.purple.shade50,
+                            border: Border.all(color: Colors.purple.shade200),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            row.notes!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.purple.shade900,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
                     if (window != null)
                       Text(
                         'שעות מותאמות: ${formatCustomHoursByWeekday(window, event)}',
@@ -434,6 +467,22 @@ class _AttendanceTile extends StatelessWidget {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
+                ),
+              // Call (06/12/2026): the assignment's one-time contact when it
+              // has a phone, else the member's own. Also in read only.
+              if (row.callTargets.isNotEmpty)
+                IconButton(
+                  key: ValueKey('attendance-call-${row.key}'),
+                  tooltip: 'התקשרות',
+                  icon: Icon(Icons.phone, size: 22, color: Colors.blue.shade700),
+                  onPressed: () {
+                    Logger.action('tap:attendanceCall', {
+                      'memberId': row.memberId,
+                      'targets': row.callTargets.length,
+                    });
+                    confirmAndCall(context, row.callTargets,
+                        logId: row.memberId);
+                  },
                 ),
             ],
           ),

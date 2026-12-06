@@ -65,6 +65,19 @@ test('assignmentDocFromJson: valid strings are copied verbatim', () => {
   assert.equal(doc['customEndAt'], '2026-12-02T01:00');
 });
 
+// The one-time contact's name: only a present key reaches the doc.
+
+test('assignmentDocFromJson: no contact-name key gives a doc without it', () => {
+  const doc = assignmentDocFromJson({...base});
+  assert.equal('alternativeContactName' in doc, false);
+});
+
+test('assignmentDocFromJson: contact name is trimmed, empty or null clears it', () => {
+  assert.equal(assignmentDocFromJson({...base, alternativeContactName: '  דני  '})['alternativeContactName'], 'דני');
+  assert.equal(assignmentDocFromJson({...base, alternativeContactName: '  '})['alternativeContactName'], null);
+  assert.equal(assignmentDocFromJson({...base, alternativeContactName: null})['alternativeContactName'], null);
+});
+
 // requireValidCustomHours: the payload's shape, checked only when a key is present.
 
 test('requireValidCustomHours: no keys, or both null, pass', () => {

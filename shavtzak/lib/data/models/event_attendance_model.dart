@@ -9,6 +9,7 @@ abstract final class EventAttendanceModel {
     return EventAttendance(
       eventId: data['eventId'] as String? ?? '',
       memberId: data['memberId'] as String? ?? '',
+      assignmentId: data['assignmentId'] as String?,
       arrived: data['arrived'] == true,
       markedAt: markedAt is Timestamp ? markedAt.toDate() : null,
       markedById: data['markedById'] as String? ?? '',

@@ -1499,6 +1499,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       desiredNotes: db?.notes ?? '',
       desiredSemanticLabelId: db?.semanticLabelId,
       desiredAltPhone: db?.alternativePhoneNumber,
+      desiredAltName: db?.alternativeContactName,
       // The hours go with the slot's occupant: desired starts as what is stored,
       // so a Save that did not touch them sends back exactly that. A new
       // occupant gets the hours chosen for them, or none
@@ -1510,6 +1511,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       baselineNotes: db?.notes ?? '',
       baselineSemanticLabelId: db?.semanticLabelId,
       baselineAltPhone: db?.alternativePhoneNumber,
+      baselineAltName: db?.alternativeContactName,
       baselineCustomStartAt: db?.customStartAt,
       baselineCustomEndAt: db?.customEndAt,
       desiredAssignmentId: db?.id ?? const Uuid().v4(),
@@ -1768,7 +1770,8 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
     AssignmentSlot slot,
     String notes,
     String? labelId,
-    String? altPhone, {
+    String? altPhone,
+    String? altName, {
     required bool setsHours,
     String? customStartAt,
     String? customEndAt,
@@ -1783,6 +1786,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       desiredNotes: notes,
       desiredSemanticLabelId: () => labelId,
       desiredAltPhone: () => altPhone,
+      desiredAltName: () => altName,
     );
     if (setsHours) {
       next = next.copyWith(
@@ -1916,6 +1920,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
           notes: c.desiredNotes,
           semanticLabelId: c.desiredSemanticLabelId,
           alternativePhoneNumber: c.desiredAltPhone,
+          alternativeContactName: c.desiredAltName,
           customStartAt: c.desiredCustomStartAt,
           customEndAt: c.desiredCustomEndAt,
           createdAt: DateTime.fromMillisecondsSinceEpoch(c.stagedAtMillis),
@@ -1967,6 +1972,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
         notes: c.desiredNotes,
         semanticLabelId: c.desiredSemanticLabelId,
         alternativePhoneNumber: c.desiredAltPhone,
+        alternativeContactName: c.desiredAltName,
         customStartAt: c.desiredCustomStartAt,
         customEndAt: c.desiredCustomEndAt,
         createdAt: DateTime.fromMillisecondsSinceEpoch(c.stagedAtMillis),
@@ -2060,6 +2066,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       event.notes,
       event.semanticLabelId,
       event.alternativePhoneNumber,
+      event.alternativeContactName,
       setsHours: event.setsCustomHours,
       customStartAt: event.customStartAt,
       customEndAt: event.customEndAt,
@@ -2203,6 +2210,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
         desiredNotes: c.desiredNotes,
         desiredSemanticLabelId: c.desiredSemanticLabelId,
         desiredAltPhone: c.desiredAltPhone,
+        desiredAltName: c.desiredAltName,
         desiredCustomStartAt: c.desiredCustomStartAt,
         desiredCustomEndAt: c.desiredCustomEndAt,
         baselineAssignmentId: c.baselineAssignmentId,
@@ -2210,6 +2218,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
         baselineNotes: c.baselineNotes,
         baselineSemanticLabelId: c.baselineSemanticLabelId,
         baselineAltPhone: c.baselineAltPhone,
+        baselineAltName: c.baselineAltName,
         baselineCustomStartAt: c.baselineCustomStartAt,
         baselineCustomEndAt: c.baselineCustomEndAt,
         desiredAssignmentId: c.desiredAssignmentId,
@@ -2293,6 +2302,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       slotKey: key, eventId: eventId, roleType: role, slotIndex: slotIndex,
       desiredMemberId: event.member.id, desiredNotes: '',
       desiredSemanticLabelId: null, desiredAltPhone: null,
+      desiredAltName: null,
       desiredCustomStartAt:
           inherited == null ? null : formatWallMoment(inherited.start),
       desiredCustomEndAt:
@@ -2300,6 +2310,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       // A new slot has no stored hours.
       baselineAssignmentId: null, baselineMemberId: null, baselineNotes: '',
       baselineSemanticLabelId: null, baselineAltPhone: null,
+      baselineAltName: null,
       baselineCustomStartAt: null, baselineCustomEndAt: null,
       desiredAssignmentId: const Uuid().v4(),
       stagedAtMillis: DateTime.now().millisecondsSinceEpoch,
@@ -2804,6 +2815,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       final dbNotes = dbAssignment?.notes ?? '';
       final dbLabel = dbAssignment?.semanticLabelId;
       final dbAltPhone = dbAssignment?.alternativePhoneNumber;
+      final dbAltName = dbAssignment?.alternativeContactName;
       final baselineMember = c.baselineMemberId;
 
       // No divergence from baseline (member + notes + label + altPhone +
@@ -2815,6 +2827,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       final notesDiverged = dbNotes != c.baselineNotes;
       final labelDiverged = dbLabel != c.baselineSemanticLabelId;
       final altPhoneDiverged = dbAltPhone != c.baselineAltPhone;
+      final altNameDiverged = dbAltName != c.baselineAltName;
       final hoursDiverged =
           dbAssignment?.customStartAt != c.baselineCustomStartAt ||
               dbAssignment?.customEndAt != c.baselineCustomEndAt;
@@ -2822,6 +2835,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
           !notesDiverged &&
           !labelDiverged &&
           !altPhoneDiverged &&
+          !altNameDiverged &&
           !hoursDiverged) {
         return;
       }
@@ -2868,7 +2882,10 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       final String fDescription;
       if (!hoursDiverged) {
         fDescription = 'ההערות/הלייבל של השיבוץ שונו בינתיים ב-DB.';
-      } else if (notesDiverged || labelDiverged || altPhoneDiverged) {
+      } else if (notesDiverged ||
+          labelDiverged ||
+          altPhoneDiverged ||
+          altNameDiverged) {
         fDescription = 'ההערות/הלייבל/השעות של השיבוץ שונו בינתיים ב-DB.';
       } else {
         fDescription = 'השעות של השיבוץ שונו בינתיים ב-DB.';
@@ -3607,6 +3624,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
       notes: c.desiredNotes,
       semanticLabelId: c.desiredSemanticLabelId,
       alternativePhoneNumber: c.desiredAltPhone,
+      alternativeContactName: c.desiredAltName,
       customStartAt: c.desiredCustomStartAt,
       customEndAt: c.desiredCustomEndAt,
       createdAt: createdAt ?? now,
@@ -4844,6 +4862,7 @@ class AssignmentBloc extends Bloc<AssignmentEvent, AssignmentState> {
         event.id,
         event.notes,
         alternativePhoneNumber: event.alternativePhoneNumber,
+        alternativeContactName: event.alternativeContactName,
         semanticLabelId: event.semanticLabelId,
       );
       if (_extraPastEventsMap.isNotEmpty) {

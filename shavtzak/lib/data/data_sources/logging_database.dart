@@ -555,6 +555,7 @@ class LoggingDatabase implements DatabaseInterface {
     required String notes,
     String? semanticLabelId,
     String? alternativePhoneNumber,
+    String? alternativeContactName,
   }) =>
       _runFuture(
         op: 'updateAssignmentMetadata',
@@ -565,6 +566,8 @@ class LoggingDatabase implements DatabaseInterface {
           if (semanticLabelId != null) 'semanticLabelId': semanticLabelId,
           if (alternativePhoneNumber != null)
             'alternativePhoneNumber': Logger.redact(alternativePhoneNumber),
+          if (alternativeContactName != null)
+            'alternativeContactName': Logger.redact(alternativeContactName),
         },
         countOf: (_) => null,
         action: () => _inner.updateAssignmentMetadata(
@@ -572,6 +575,7 @@ class LoggingDatabase implements DatabaseInterface {
           notes: notes,
           semanticLabelId: semanticLabelId,
           alternativePhoneNumber: alternativePhoneNumber,
+          alternativeContactName: alternativeContactName,
         ),
       );
 
@@ -1470,6 +1474,7 @@ class LoggingDatabase implements DatabaseInterface {
     required String eventId,
     required String memberId,
     required bool arrived,
+    String? assignmentId,
   }) =>
       _runFuture(
         op: 'setAttendance',
@@ -1478,10 +1483,14 @@ class LoggingDatabase implements DatabaseInterface {
           'eventId': eventId,
           'memberId': memberId,
           'arrived': arrived,
+          if (assignmentId != null) 'assignmentId': assignmentId,
         },
         countOf: (_) => null,
         action: () => _inner.setAttendance(
-            eventId: eventId, memberId: memberId, arrived: arrived),
+            eventId: eventId,
+            memberId: memberId,
+            arrived: arrived,
+            assignmentId: assignmentId),
       );
 
   // ===== The שמ"פ changes feed =====

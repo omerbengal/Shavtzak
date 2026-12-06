@@ -28,6 +28,44 @@ final _catalogue = [
 
 void main() {
   group('EventAssignmentsShareDataBuilder', () {
+    test('the one-time contact comes first: called, named and shown',
+        () {
+      final now = DateTime(2026, 5, 4, 10);
+      final data = EventAssignmentsShareDataBuilder.build(
+        event: _event(now),
+        assignments: [
+          _assignment(
+            id: 'a1',
+            roleType: 'medic',
+            slotIndex: 0,
+            member: _member('m1', 'תגבורת'),
+            alternativePhoneNumber: '0521111111',
+            alternativeContactName: 'דני',
+          ),
+          _assignment(
+            id: 'a2',
+            roleType: 'medic',
+            slotIndex: 1,
+            member: _member('m2', 'רותי', phoneNumber: '0501111111'),
+            alternativePhoneNumber: '0532222222',
+            alternativeContactName: 'יוסי',
+          ),
+        ],
+        activeRoles: [_role('medic', 'חובשים', 0)],
+        labels: const [],
+        groupingMode: EventAssignmentsGroupingMode.role,
+      );
+      final rows = data.sections.single.rows;
+      final byName = {for (final row in rows) row.memberName: row};
+      expect(byName['תגבורת']!.phoneNumber, '0521111111');
+      expect(byName['תגבורת']!.callName, 'דני');
+      expect(byName['תגבורת']!.contactName, 'דני'); // no number: the icon calls it
+      // Even with a phone of her own, the one-time contact wins (06/12/2026).
+      expect(byName['רותי']!.phoneNumber, '0532222222');
+      expect(byName['רותי']!.callName, 'יוסי');
+      expect(byName['רותי']!.contactName, 'יוסי');
+    });
+
     group('items and missing roles', () {
       final roles = [
         _role('commander', 'מפקד אירוע', 0),
@@ -291,7 +329,7 @@ void main() {
         ]);
 
         expect(data.sections.single.rows.single.noteText,
-            'שעות 14:00–23:00 · מביא ציוד');
+            'שעות \u206614:00–23:00\u2069 · מביא ציוד');
       });
 
       test('a member with hours but no notes still gets a note', () {
@@ -306,7 +344,7 @@ void main() {
           ),
         ]);
 
-        expect(data.sections.single.rows.single.noteText, 'שעות 14:00–02:00');
+        expect(data.sections.single.rows.single.noteText, 'שעות \u206614:00–02:00\u2069');
       });
 
       test(
@@ -339,7 +377,7 @@ void main() {
         expect(
           data.sections.single.rows
               .map((row) => '${row.memberName}:${row.noteText}'),
-          ['אורי ברק:מגיע מוקדם', 'גל לוי:null', 'דנה כהן:שעות 14:00–23:00'],
+          ['אורי ברק:מגיע מוקדם', 'גל לוי:null', 'דנה כהן:שעות \u206614:00–23:00\u2069'],
         );
       });
 
@@ -438,6 +476,7 @@ Assignment _assignment({
   String notes = '',
   String? semanticLabelId,
   String? alternativePhoneNumber,
+  String? alternativeContactName,
   String? customStartAt,
   String? customEndAt,
   AssignmentStatus status = AssignmentStatus.confirmed,
@@ -453,6 +492,7 @@ Assignment _assignment({
     notes: notes,
     semanticLabelId: semanticLabelId,
     alternativePhoneNumber: alternativePhoneNumber,
+    alternativeContactName: alternativeContactName,
     customStartAt: customStartAt,
     customEndAt: customEndAt,
     createdAt: now,

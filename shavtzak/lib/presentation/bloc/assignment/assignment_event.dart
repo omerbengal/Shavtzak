@@ -270,6 +270,7 @@ class UpdateAssignmentNotes extends AssignmentEvent {
   final String notes;
   final String? semanticLabelId;
   final String? alternativePhoneNumber;
+  final String? alternativeContactName;
   final CrudActionCompleter? completion;
 
   const UpdateAssignmentNotes(
@@ -277,11 +278,13 @@ class UpdateAssignmentNotes extends AssignmentEvent {
     this.notes, {
     this.semanticLabelId,
     this.alternativePhoneNumber,
+    this.alternativeContactName,
     this.completion,
   });
 
   @override
-  List<Object?> get props => [id, notes, semanticLabelId, alternativePhoneNumber];
+  List<Object?> get props =>
+      [id, notes, semanticLabelId, alternativePhoneNumber, alternativeContactName];
 }
 
 /// Base class for optimistic assignment operations
@@ -433,6 +436,7 @@ class StageNotesChange extends AssignmentEvent {
   final String notes;
   final String? semanticLabelId;
   final String? alternativePhoneNumber;
+  final String? alternativeContactName;
   final String? customStartAt;
   final String? customEndAt;
   final bool setsCustomHours;
@@ -441,6 +445,7 @@ class StageNotesChange extends AssignmentEvent {
     required this.notes,
     this.semanticLabelId,
     this.alternativePhoneNumber,
+    this.alternativeContactName,
     this.customStartAt,
     this.customEndAt,
     bool? setsCustomHours,
@@ -456,6 +461,7 @@ class StageNotesChange extends AssignmentEvent {
         notes,
         semanticLabelId,
         alternativePhoneNumber,
+        alternativeContactName,
         customStartAt,
         customEndAt,
         setsCustomHours,

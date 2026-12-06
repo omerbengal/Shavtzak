@@ -7,6 +7,11 @@ import 'package:equatable/equatable.dart';
 class EventAttendance extends Equatable {
   final String eventId;
   final String memberId;
+
+  /// Set only on a "שיבוץ מרובה" member's per-assignment mark (06/12/2026):
+  /// such a member holding several assignments in the event is ticked once
+  /// per assignment. Null = the member's own, whole-event mark.
+  final String? assignmentId;
   final bool arrived;
 
   /// The last mark or unmark: when and by whom.
@@ -17,6 +22,7 @@ class EventAttendance extends Equatable {
   const EventAttendance({
     required this.eventId,
     required this.memberId,
+    this.assignmentId,
     required this.arrived,
     this.markedAt,
     this.markedById = '',
@@ -25,5 +31,5 @@ class EventAttendance extends Equatable {
 
   @override
   List<Object?> get props =>
-      [eventId, memberId, arrived, markedAt, markedById, markedByName];
+      [eventId, memberId, assignmentId, arrived, markedAt, markedById, markedByName];
 }

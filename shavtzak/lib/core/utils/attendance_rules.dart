@@ -9,6 +9,7 @@ import '../../domain/entities/event.dart';
 import '../../domain/entities/event_attendance.dart';
 import '../../domain/entities/team_member.dart';
 import 'event_stretch.dart';
+import 'one_time_contact.dart';
 import 'search_utils.dart';
 
 DateTime _day(DateTime moment) => DateTime(moment.year, moment.month, moment.day);
@@ -76,68 +77,160 @@ class AttendanceCount extends Equatable {
   List<Object?> get props => [arrived, total];
 }
 
-/// One assigned member on the attendance screen: a member assigned twice
-/// (שיבוץ מרובה) is one row, with every role they hold.
+/// One row of the attendance screen: an assigned member, once per event with
+/// every role they hold. A "שיבוץ מרובה" member (`allowMultipleAssignments`,
+/// one name standing for several people) holding several assignments gets a
+/// row per assignment instead (Omer, 06/12/2026), each ticked on its own
+/// ([assignmentId]).
 class AttendanceRow extends Equatable {
   final String memberId;
   final TeamMember? member;
   final List<String> roleKeys;
 
+  /// The assignment this row stands for: set only on a "שיבוץ מרובה"
+  /// member's per-assignment row.
+  final String? assignmentId;
+
   /// The member's own hours in the event, when set on any of their
-  /// assignments (one set per member per event, see `assignment_hours.ts`).
+  /// assignments (one set per member per event, see `assignment_hours.ts`);
+  /// a per-assignment row's own.
   final WallInterval? customWindow;
 
   final EventAttendance? attendance;
+
+  /// Whom the row's call button calls (see [memberCallTargets]): the
+  /// assignments' one-time contacts, else the member. Empty = no button.
+  final List<CallTarget> callTargets;
+
+  /// The row's one-time contact name(s), shown under it next to the call
+  /// button (its number is not written: the button calls it); several are
+  /// joined by " | ".
+  final String? contactName;
+
+  /// The assignment's notes (הערות לשיבוץ), shown in the row as on "מי איתי"
+  /// (Omer, 06/12/2026); a member's several assignments are joined by " | ".
+  final String? notes;
 
   const AttendanceRow({
     required this.memberId,
     required this.member,
     required this.roleKeys,
+    this.assignmentId,
     this.customWindow,
     this.attendance,
+    this.callTargets = const [],
+    this.contactName,
+    this.notes,
   });
+
+  /// Unique on the screen: the member, plus the assignment on a
+  /// per-assignment row.
+  String get key => attendanceRowKey(memberId, assignmentId);
 
   String get name => member?.name ?? '';
   bool get arrived => attendance?.arrived == true;
 
   @override
-  List<Object?> get props => [memberId, member, roleKeys, customWindow, attendance];
+  List<Object?> get props => [
+        memberId,
+        member,
+        roleKeys,
+        assignmentId,
+        customWindow,
+        attendance,
+        callTargets,
+        contactName,
+        notes,
+      ];
 }
 
-/// One row per member assigned in [assignments] (one event's), joined with
-/// that event's [attendance], by name. Attendance of a member no longer
-/// assigned is left out.
+/// A row's key, and the key an attendance document answers to.
+String attendanceRowKey(String memberId, String? assignmentId) =>
+    assignmentId == null ? memberId : '${memberId}_$assignmentId';
+
+/// Whether [member], holding [count] assignments in one event, is shown (and
+/// ticked) per assignment.
+bool splitsAttendanceRows(TeamMember? member, int count) =>
+    count > 1 && member?.allowMultipleAssignments == true;
+
+/// One row per member assigned in [assignments] (one event's), or per
+/// assignment for a "שיבוץ מרובה" member ([splitsAttendanceRows]), joined with
+/// that event's [attendance], by name (then role, then slot). Attendance of a
+/// member no longer assigned is left out.
 List<AttendanceRow> attendanceRows(
   List<Assignment> assignments,
   List<EventAttendance> attendance,
 ) {
-  final byMember = {for (final a in attendance) a.memberId: a};
+  final marks = {
+    for (final a in attendance) attendanceRowKey(a.memberId, a.assignmentId): a,
+  };
   final order = <String>[];
-  final roles = <String, List<String>>{};
-  final members = <String, TeamMember?>{};
-  final windows = <String, WallInterval?>{};
+  final own = <String, List<Assignment>>{};
   for (final assignment in assignments) {
     final id = assignment.teamMemberId;
-    if (!roles.containsKey(id)) {
-      order.add(id);
-      roles[id] = [];
-    }
-    if (!roles[id]!.contains(assignment.roleType)) roles[id]!.add(assignment.roleType);
-    members[id] ??= assignment.teamMember;
-    windows[id] ??= assignment.customWindow;
+    if (!own.containsKey(id)) order.add(id);
+    own.putIfAbsent(id, () => []).add(assignment);
   }
-  final rows = [
-    for (final id in order)
-      AttendanceRow(
-        memberId: id,
-        member: members[id],
-        roleKeys: List.unmodifiable(roles[id]!),
-        customWindow: windows[id],
-        attendance: byMember[id],
-      ),
-  ];
-  rows.sort((a, b) => a.name.compareTo(b.name));
-  return rows;
+  final rows = <AttendanceRow>[];
+  for (final id in order) {
+    final list = own[id]!;
+    final member =
+        list.map((a) => a.teamMember).firstWhere((m) => m != null, orElse: () => null);
+    if (splitsAttendanceRows(member, list.length)) {
+      final sorted = [...list]..sort((a, b) {
+          final byRole = a.roleType.compareTo(b.roleType);
+          return byRole != 0 ? byRole : a.slotIndex.compareTo(b.slotIndex);
+        });
+      for (final assignment in sorted) {
+        final target = assignmentCallTarget(assignment);
+        rows.add(AttendanceRow(
+          memberId: id,
+          member: member,
+          roleKeys: List.unmodifiable([assignment.roleType]),
+          assignmentId: assignment.id,
+          customWindow: assignment.customWindow,
+          attendance: marks[attendanceRowKey(id, assignment.id)],
+          callTargets: target == null ? const [] : List.unmodifiable([target]),
+          contactName: oneTimeContactName(assignment),
+          notes: assignment.notes.trim().isEmpty ? null : assignment.notes.trim(),
+        ));
+      }
+      continue;
+    }
+    final roles = <String>[];
+    for (final a in list) {
+      if (!roles.contains(a.roleType)) roles.add(a.roleType);
+    }
+    final contacts = <String>[];
+    for (final a in list) {
+      final text = oneTimeContactName(a);
+      if (text != null && !contacts.contains(text)) contacts.add(text);
+    }
+    final notes = <String>[];
+    for (final a in list) {
+      final note = a.notes.trim();
+      if (note.isNotEmpty && !notes.contains(note)) notes.add(note);
+    }
+    rows.add(AttendanceRow(
+      memberId: id,
+      member: member,
+      roleKeys: List.unmodifiable(roles),
+      customWindow: list
+          .map((a) => a.customWindow)
+          .firstWhere((w) => w != null, orElse: () => null),
+      attendance: marks[id],
+      callTargets: List.unmodifiable(memberCallTargets(member, list)),
+      contactName: contacts.isEmpty ? null : contacts.join(' | '),
+      notes: notes.isEmpty ? null : notes.join(' | '),
+    ));
+  }
+  // Stable: a member's per-assignment rows keep their role order.
+  final indexed = rows.indexed.toList()
+    ..sort((a, b) {
+      final byName = a.$2.name.compareTo(b.$2.name);
+      return byName != 0 ? byName : a.$1.compareTo(b.$1);
+    });
+  return [for (final entry in indexed) entry.$2];
 }
 
 /// The counts of [rows].
@@ -147,25 +240,51 @@ AttendanceCount countRows(List<AttendanceRow> rows) => AttendanceCount(
     );
 
 /// "X מתוך Y" per event id, from every assignment and every attendance
-/// document: Y = distinct members assigned, X = those of them marked arrived.
+/// document: Y = the event's attendance rows (a member, or a "שיבוץ מרובה"
+/// member's assignment, see [attendanceRows]), X = those of them marked
+/// arrived.
 Map<String, AttendanceCount> attendanceByEvent(
   List<Assignment> assignments,
   List<EventAttendance> attendance,
 ) {
-  final assigned = <String, Set<String>>{};
+  final byEvent = <String, List<Assignment>>{};
   for (final assignment in assignments) {
-    assigned.putIfAbsent(assignment.eventId, () => {}).add(assignment.teamMemberId);
+    byEvent.putIfAbsent(assignment.eventId, () => []).add(assignment);
   }
   final arrived = <String, Set<String>>{};
   for (final mark in attendance) {
-    if (mark.arrived) arrived.putIfAbsent(mark.eventId, () => {}).add(mark.memberId);
+    if (mark.arrived) {
+      arrived
+          .putIfAbsent(mark.eventId, () => {})
+          .add(attendanceRowKey(mark.memberId, mark.assignmentId));
+    }
   }
   return {
-    for (final entry in assigned.entries)
-      entry.key: AttendanceCount(
-        arrived: entry.value.intersection(arrived[entry.key] ?? const {}).length,
-        total: entry.value.length,
-      ),
+    for (final entry in byEvent.entries)
+      entry.key: () {
+        final keys = <String>{};
+        final byMember = <String, List<Assignment>>{};
+        for (final a in entry.value) {
+          byMember.putIfAbsent(a.teamMemberId, () => []).add(a);
+        }
+        for (final member in byMember.entries) {
+          final list = member.value;
+          final teamMember = list
+              .map((a) => a.teamMember)
+              .firstWhere((m) => m != null, orElse: () => null);
+          if (splitsAttendanceRows(teamMember, list.length)) {
+            for (final a in list) {
+              keys.add(attendanceRowKey(member.key, a.id));
+            }
+          } else {
+            keys.add(member.key);
+          }
+        }
+        return AttendanceCount(
+          arrived: keys.intersection(arrived[entry.key] ?? const {}).length,
+          total: keys.length,
+        );
+      }(),
   };
 }
 
@@ -242,24 +361,33 @@ enum SelfCheckInState {
   arrived,
 }
 
+/// How long before the event's assembly the "סימון הגעה" button and the 👮🏻
+/// square appear (Omer, 06/12/2026: two hours). Twin of
+/// `SELF_CHECK_IN_LEAD_MINUTES` in `functions/src/attendance.ts`.
+const selfCheckInLead = Duration(hours: 2);
+
 /// The card's arrival state at [nowWall] (Israel wall clock, a `DateTime.utc`
-/// holding its fields, see `event_stretch.dart`). The button is open from the
-/// event's assembly up to its estimated team end, its [eventStretch], also for
-/// a member with hours of their own (Omer's choice, button selfatt_hours:event).
-/// A member cannot unmark, so a mark shows from then on.
+/// holding its fields, see `event_stretch.dart`). The button is open from
+/// [selfCheckInLead] before the event's assembly up to its estimated team
+/// end, its [eventStretch], also for a member with hours of their own (Omer's
+/// choice, button selfatt_hours:event). A member cannot unmark, so a mark
+/// shows from then on.
 SelfCheckInState selfCheckInState(Event event, EventAttendance? mark, DateTime nowWall) {
   if (mark?.arrived == true) return SelfCheckInState.arrived;
   if (event.isDeactivated) return SelfCheckInState.hidden;
   final stretch = eventStretch(event);
-  final open = !nowWall.isBefore(stretch.start) && nowWall.isBefore(stretch.end);
+  final opensAt = stretch.start.subtract(selfCheckInLead);
+  final open = !nowWall.isBefore(opensAt) && nowWall.isBefore(stretch.end);
   return open ? SelfCheckInState.open : SelfCheckInState.hidden;
 }
 
 /// The next wall-clock moment after [nowWall] at which the button appears
-/// (the assembly) or goes (the team end); null once the window is over.
+/// ([selfCheckInLead] before the assembly) or goes (the team end); null once
+/// the window is over.
 DateTime? nextSelfCheckInChange(Event event, DateTime nowWall) {
   final stretch = eventStretch(event);
-  if (nowWall.isBefore(stretch.start)) return stretch.start;
+  final opensAt = stretch.start.subtract(selfCheckInLead);
+  if (nowWall.isBefore(opensAt)) return opensAt;
   if (nowWall.isBefore(stretch.end)) return stretch.end;
   return null;
 }

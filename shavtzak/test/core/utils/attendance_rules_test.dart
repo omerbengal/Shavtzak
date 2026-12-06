@@ -166,8 +166,9 @@ void main() {
     final event = buildEvent(startDate: DateTime(2026, 12, 3)).copyWith(teamEndTime: '23:00');
     DateTime at(int day, int hour, [int minute = 0]) => DateTime.utc(2026, 12, day, hour, minute);
 
-    test('the button is there only from assembly up to the team end', () {
-      expect(selfCheckInState(event, null, at(3, 15, 59)), SelfCheckInState.hidden);
+    test('the button is there from two hours before assembly up to the team end', () {
+      expect(selfCheckInState(event, null, at(3, 13, 59)), SelfCheckInState.hidden);
+      expect(selfCheckInState(event, null, at(3, 14)), SelfCheckInState.open);
       expect(selfCheckInState(event, null, at(3, 16)), SelfCheckInState.open);
       expect(selfCheckInState(event, null, at(3, 22, 59)), SelfCheckInState.open);
       expect(selfCheckInState(event, null, at(3, 23)), SelfCheckInState.hidden);
@@ -197,7 +198,8 @@ void main() {
     });
 
     test('the next moment the button appears or goes', () {
-      expect(nextSelfCheckInChange(event, at(3, 10)), at(3, 16));
+      expect(nextSelfCheckInChange(event, at(3, 10)), at(3, 14));
+      expect(nextSelfCheckInChange(event, at(3, 14)), at(3, 23));
       expect(nextSelfCheckInChange(event, at(3, 17)), at(3, 23));
       expect(nextSelfCheckInChange(event, at(3, 23)), isNull);
     });
@@ -233,6 +235,46 @@ void main() {
       expect(isPastAttendanceEvent(yesterday, now), isTrue);
       expect(isPastAttendanceEvent(spanning, now), isFalse);
       expect(isPastAttendanceEvent(future, now), isFalse);
+    });
+  });
+
+  group('a "שיבוץ מרובה" member is a row per assignment (06/12/2026)', () {
+    Assignment multi(String id, int slot, {String role = 'medic'}) =>
+        _assign('p3', role: role, name: 'תגבורת').copyWith(
+          id: id,
+          slotIndex: slot,
+          teamMember: buildMember(id: 'p3', name: 'תגבורת')
+              .copyWith(allowMultipleAssignments: true),
+        );
+
+    test('several assignments split; one stays a single row', () {
+      final rows = attendanceRows([
+        multi('a2', 1),
+        multi('a1', 0),
+        _assign('p1', name: 'אבי'),
+        _assign('p1', name: 'אבי', role: 'driver'),
+      ], [
+        const EventAttendance(eventId: 'e1', memberId: 'p3', assignmentId: 'a1', arrived: true),
+        // The member's whole-event mark does not tick a split row.
+        const EventAttendance(eventId: 'e1', memberId: 'p3', arrived: true),
+      ]);
+      expect(rows.map((r) => r.key), ['p1', 'p3_a1', 'p3_a2']);
+      expect(rows[0].roleKeys, ['medic', 'driver']); // a regular member: one row
+      expect(rows[1].arrived, isTrue);
+      expect(rows[2].arrived, isFalse);
+      expect(attendanceRows([multi('a1', 0)], const []).single.key, 'p3');
+    });
+
+    test('the managers screen counts the same rows', () {
+      final counts = attendanceByEvent(
+        [multi('a1', 0), multi('a2', 1), _assign('p1')],
+        const [
+          EventAttendance(eventId: 'e1', memberId: 'p3', assignmentId: 'a2', arrived: true),
+          EventAttendance(eventId: 'e1', memberId: 'p1', arrived: true),
+        ],
+      );
+      expect(counts['e1']!.arrived, 2);
+      expect(counts['e1']!.total, 3);
     });
   });
 }

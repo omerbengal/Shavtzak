@@ -278,6 +278,24 @@ void main() {
     expect(find.byKey(const Key('confirm-call')), findsNothing);
   });
 
+  testWidgets('a one-time contact: its name under the member, no number, and the icon calls it (msg 9798)',
+      (tester) async {
+    await pumpDialog(tester);
+    await tester.pump();
+    await emitAssignments(tester, [
+      assignmentFor('a1', memberFor('tm1', 'תגבורת')).copyWith(
+        alternativePhoneNumber: () => '0529999999',
+        alternativeContactName: () => 'רועי',
+      ),
+    ]);
+
+    expect(find.text('רועי'), findsOneWidget);
+    expect(find.text('0529999999'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('call-tm1')));
+    await tester.pumpAndSettle();
+    expect(find.text('להתקשר לרועי?'), findsOneWidget);
+  });
+
   testWidgets('a member with no phone (and no alternative) is not tappable',
       (tester) async {
     await pumpDialog(tester);
@@ -291,7 +309,11 @@ void main() {
     expect(find.byKey(const ValueKey('call-tm1')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('call-tm2')));
     await tester.pumpAndSettle();
-    expect(find.text('0529999999'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('confirm-call')),
+            matching: find.text('0529999999')),
+        findsOneWidget);
   });
 
   testWidgets('a big event fits on one phone screen, no scrolling',

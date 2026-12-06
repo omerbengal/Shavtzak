@@ -1,4 +1,5 @@
 import '../../../../core/utils/custom_hours.dart';
+import '../../../../core/utils/one_time_contact.dart';
 import '../../../../domain/entities/assignment.dart';
 import '../../../../domain/entities/assignment_label.dart';
 import '../../../../domain/entities/event.dart';
@@ -19,15 +20,16 @@ class EventAssignmentsShareDataBuilder {
   }) {
     EventAssignmentsShareRow buildRow(Assignment assignment) {
       final member = assignment.teamMember!;
-      final ownPhone = member.phoneNumber?.trim() ?? '';
-      final altPhone = assignment.alternativePhoneNumber?.trim() ?? '';
+      final target = assignmentCallTarget(assignment);
       return EventAssignmentsShareRow(
         memberName: member.name,
         noteText: _noteText(assignment, event),
         memberId: member.id,
-        phoneNumber: ownPhone.isNotEmpty
-            ? ownPhone
-            : (altPhone.isNotEmpty ? altPhone : null),
+        phoneNumber: target?.phone,
+        callName: target != null && target.oneTime && target.name != member.name
+            ? target.name
+            : null,
+        contactName: oneTimeContactName(assignment),
       );
     }
 

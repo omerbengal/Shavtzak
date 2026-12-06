@@ -66,6 +66,14 @@ class _FakeAssignmentLabelRepository extends Mock
 
 class _MockAssignmentRepository extends Mock implements AssignmentRepository {}
 
+/// The one-time contact section (name + phone) sits above the switch, so on
+/// the test screen the switch may be below the dialog's fold: scroll to it.
+Future<void> _tapHoursSwitch(WidgetTester tester) async {
+  await tester.ensureVisible(find.byType(SwitchListTile));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byType(SwitchListTile));
+}
+
 void main() {
   final now = DateTime(2026, 7, 1);
 
@@ -227,7 +235,7 @@ void main() {
       await pumpScreen(tester, assignment: assignmentFor(memberWith()));
       await openNotesDialog(tester);
 
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
 
       expect(switchValue(tester), isTrue);
@@ -236,7 +244,7 @@ void main() {
           '17:00');
       expect(tester.widget<TextFormField>(hoursTimeField(1)).controller!.text,
           '22:00');
-      expect(find.text('שעות האירוע: 1.7 17:00–22:00'), findsOneWidget);
+      expect(find.text('שעות האירוע: \u20661.7 17:00–22:00\u2069'), findsOneWidget);
     });
 
     testWidgets('an assignment with hours opens with them filled in',
@@ -271,7 +279,7 @@ void main() {
       await openNotesDialog(tester);
 
       expect(switchValue(tester), isFalse);
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
       expect(tester.widget<TextFormField>(hoursTimeField(0)).controller!.text,
           '17:00');
@@ -316,12 +324,33 @@ void main() {
       expect(find.text('הערות לשיבוץ'), findsNothing);
     });
 
+    testWidgets('the one-time contact: titled section, name and phone staged',
+        (tester) async {
+      final bloc = await pumpScreen(tester,
+          assignment: assignmentFor(memberWith()).copyWith(
+            alternativePhoneNumber: () => '050-1234567',
+            alternativeContactName: () => 'דני',
+          ));
+      await openNotesDialog(tester);
+
+      expect(find.text('פרטי איש קשר חד-פעמי לשיבוץ'), findsOneWidget);
+      expect(find.text('דני'), findsOneWidget); // the name field, filled in
+      await tester.enterText(
+          find.byKey(const ValueKey('altContactNameField')), '  רותי  ');
+      await tester.pump();
+      await tapSave(tester);
+
+      final staged = bloc.staged.single;
+      expect(staged.alternativeContactName, 'רותי');
+      expect(staged.alternativePhoneNumber, '050-1234567');
+    });
+
     testWidgets('with the switch on stages the hours as wall moments',
         (tester) async {
       final bloc =
           await pumpScreen(tester, assignment: assignmentFor(memberWith()));
       await openNotesDialog(tester);
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
 
       await tester.enterText(hoursTimeField(0), '1830');
@@ -346,7 +375,7 @@ void main() {
       );
       await openNotesDialog(tester);
 
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
       expect(find.byType(CustomHoursFields), findsNothing);
       await tapSave(tester);
@@ -362,7 +391,7 @@ void main() {
       final bloc =
           await pumpScreen(tester, assignment: assignmentFor(memberWith()));
       await openNotesDialog(tester);
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
 
       await tester.enterText(hoursTimeField(1), '1600');
@@ -378,7 +407,7 @@ void main() {
       final bloc =
           await pumpScreen(tester, assignment: assignmentFor(memberWith()));
       await openNotesDialog(tester);
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
 
       await tester.enterText(hoursTimeField(1), '21:');
@@ -408,7 +437,7 @@ void main() {
         ),
       );
       await openNotesDialog(tester);
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
 
       await tapSave(tester);
@@ -442,7 +471,7 @@ void main() {
         ),
       );
       await openNotesDialog(tester);
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
 
       await tapSave(tester);
@@ -490,9 +519,9 @@ void main() {
           await pumpScreen(tester, assignment: hoursOverlappingConstraint());
       await openNotesDialog(tester);
 
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
       await tapSave(tester);
 
@@ -523,7 +552,7 @@ void main() {
           await pumpScreen(tester, assignment: hoursOverlappingConstraint());
       await openNotesDialog(tester);
 
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
       await tapSave(tester);
 
@@ -567,7 +596,7 @@ void main() {
         ),
       );
       await openNotesDialog(tester);
-      await tester.tap(find.byType(SwitchListTile));
+      await _tapHoursSwitch(tester);
       await tester.pumpAndSettle();
 
       await tapSave(tester);
@@ -590,7 +619,7 @@ void main() {
         ),
       );
 
-      final line = find.text('שעות מותאמות: 1.7 18:30–21:00');
+      final line = find.text('שעות מותאמות: \u20661.7 18:30–21:00\u2069');
       expect(line, findsOneWidget);
       final style = tester.widget<Text>(line).style!;
       expect(style.fontSize, 11);
@@ -611,7 +640,7 @@ void main() {
         ),
       );
 
-      expect(find.text('שעות מותאמות: 1.7 18:30 – 2.7 02:00'),
+      expect(find.text('שעות מותאמות: \u20661.7 18:30 – 2.7 02:00\u2069'),
           findsOneWidget);
     });
 

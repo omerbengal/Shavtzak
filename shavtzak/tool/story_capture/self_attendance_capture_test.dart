@@ -162,6 +162,7 @@ class _Db extends Fake implements DatabaseInterface {
     required String eventId,
     required String memberId,
     required bool arrived,
+    String? assignmentId,
   }) async =>
       _put(memberId, _dana);
 }
