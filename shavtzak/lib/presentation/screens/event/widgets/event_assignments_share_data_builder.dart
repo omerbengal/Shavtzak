@@ -29,7 +29,7 @@ class EventAssignmentsShareDataBuilder {
         callName: target != null && target.oneTime && target.name != member.name
             ? target.name
             : null,
-        contactText: oneTimeContactText(assignment),
+        contactName: oneTimeContactName(assignment),
       );
     }
 

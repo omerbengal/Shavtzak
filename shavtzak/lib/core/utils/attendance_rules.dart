@@ -102,9 +102,10 @@ class AttendanceRow extends Equatable {
   /// assignments' one-time contacts, else the member. Empty = no button.
   final List<CallTarget> callTargets;
 
-  /// The row's one-time contact ("name · phone"), shown under it; several
-  /// are joined by " | ".
-  final String? contactText;
+  /// The row's one-time contact name(s), shown under it next to the call
+  /// button (its number is not written: the button calls it); several are
+  /// joined by " | ".
+  final String? contactName;
 
   const AttendanceRow({
     required this.memberId,
@@ -114,7 +115,7 @@ class AttendanceRow extends Equatable {
     this.customWindow,
     this.attendance,
     this.callTargets = const [],
-    this.contactText,
+    this.contactName,
   });
 
   /// Unique on the screen: the member, plus the assignment on a
@@ -133,7 +134,7 @@ class AttendanceRow extends Equatable {
         customWindow,
         attendance,
         callTargets,
-        contactText,
+        contactName,
       ];
 }
 
@@ -184,7 +185,7 @@ List<AttendanceRow> attendanceRows(
           customWindow: assignment.customWindow,
           attendance: marks[attendanceRowKey(id, assignment.id)],
           callTargets: target == null ? const [] : List.unmodifiable([target]),
-          contactText: oneTimeContactText(assignment),
+          contactName: oneTimeContactName(assignment),
         ));
       }
       continue;
@@ -195,7 +196,7 @@ List<AttendanceRow> attendanceRows(
     }
     final contacts = <String>[];
     for (final a in list) {
-      final text = oneTimeContactText(a);
+      final text = oneTimeContactName(a);
       if (text != null && !contacts.contains(text)) contacts.add(text);
     }
     rows.add(AttendanceRow(
@@ -207,7 +208,7 @@ List<AttendanceRow> attendanceRows(
           .firstWhere((w) => w != null, orElse: () => null),
       attendance: marks[id],
       callTargets: List.unmodifiable(memberCallTargets(member, list)),
-      contactText: contacts.isEmpty ? null : contacts.join(' | '),
+      contactName: contacts.isEmpty ? null : contacts.join(' | '),
     ));
   }
   // Stable: a member's per-assignment rows keep their role order.

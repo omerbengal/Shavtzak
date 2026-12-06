@@ -79,9 +79,10 @@ class EventAssignmentsShareRow {
   /// one-time phone and it has a one-time name; null = [memberName].
   final String? callName;
 
-  /// The assignment's one-time contact, "name · phone" (06/12/2026), shown
-  /// under the name in every place the picture is drawn, the PNG included.
-  final String? contactText;
+  /// The assignment's one-time contact's name (06/12/2026), shown under the
+  /// member's name in every place the picture is drawn, the PNG included.
+  /// Its number is never written: on screen the row's call icon calls it.
+  final String? contactName;
 
   const EventAssignmentsShareRow({
     required this.memberName,
@@ -89,7 +90,7 @@ class EventAssignmentsShareRow {
     this.memberId,
     this.phoneNumber,
     this.callName,
-    this.contactText,
+    this.contactName,
   });
 }
 

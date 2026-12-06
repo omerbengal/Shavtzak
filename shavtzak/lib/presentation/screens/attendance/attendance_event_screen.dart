@@ -411,11 +411,11 @@ class _AttendanceTile extends StatelessWidget {
                       Text(roles,
                           style: TextStyle(
                               fontSize: 13, color: Colors.grey.shade700)),
-                    if (row.contactText != null)
+                    if (row.contactName != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 2, bottom: 2),
                         child: OneTimeContactCard(
-                            text: row.contactText!, fontSize: 12),
+                            text: row.contactName!, fontSize: 12),
                       ),
                     if (window != null)
                       Text(

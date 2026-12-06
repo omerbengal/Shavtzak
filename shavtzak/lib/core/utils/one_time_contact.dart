@@ -18,6 +18,14 @@ String? oneTimeContactText(Assignment assignment) {
   return '$name · $phone';
 }
 
+/// The one-time contact's name alone, for screens with a call button
+/// (Omer, 06/12/2026: the call icon calls the one-time phone, so its number
+/// is not written, only the name, when there is one). Null = none.
+String? oneTimeContactName(Assignment assignment) {
+  final name = assignment.alternativeContactName?.trim() ?? '';
+  return name.isEmpty ? null : name;
+}
+
 /// Someone to call from a row: the name the confirm shows and the number.
 class CallTarget extends Equatable {
   final String name;

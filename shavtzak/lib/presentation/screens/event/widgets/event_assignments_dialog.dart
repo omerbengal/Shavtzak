@@ -754,7 +754,7 @@ class _EventAssignmentsDialogState extends State<EventAssignmentsDialog> {
 
     // The assignment's one-time contact comes first (06/12/2026).
     final callTarget = assignmentCallTarget(assignment);
-    final contact = oneTimeContactText(assignment);
+    final contact = oneTimeContactName(assignment);
 
     return Padding(
       padding: const EdgeInsets.only(right: 28, bottom: 6),

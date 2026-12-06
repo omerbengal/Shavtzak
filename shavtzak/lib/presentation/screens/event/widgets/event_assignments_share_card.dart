@@ -122,7 +122,7 @@ class EventAssignmentsShareCard extends StatelessWidget {
                 .length *
             0.8 +
         section.rows
-                .where((row) => (row.contactText ?? '').trim().isNotEmpty)
+                .where((row) => (row.contactName ?? '').trim().isNotEmpty)
                 .length *
             0.8 +
         section.children.fold<double>(0, (sum, child) => sum + weight(child));
@@ -430,7 +430,7 @@ class _ShareRow extends StatelessWidget {
       ],
     );
 
-    final contact = row.contactText?.trim() ?? '';
+    final contact = row.contactName?.trim() ?? '';
     final content = note.isEmpty && contact.isEmpty
         ? name
         : _withNote(name, note, contact);

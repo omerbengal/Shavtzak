@@ -194,8 +194,10 @@ void main() {
 
     expect(find.text('0 מתוך 2 הגיעו'), findsOneWidget);
     expect(find.byType(Checkbox), findsNWidgets(2));
-    expect(find.textContaining('דני · 0521111111', findRichText: true), findsOneWidget);
-    expect(find.textContaining('רותי · 0532222222', findRichText: true), findsOneWidget);
+    // The one-time name is written, its number is not (the icon calls it).
+    expect(find.textContaining('דני', findRichText: true), findsOneWidget);
+    expect(find.textContaining('רותי', findRichText: true), findsOneWidget);
+    expect(find.textContaining('0521111111', findRichText: true), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('attendance-call-p3_a1')));
     await tester.pumpAndSettle();

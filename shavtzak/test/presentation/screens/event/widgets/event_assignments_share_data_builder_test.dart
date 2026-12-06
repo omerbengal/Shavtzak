@@ -59,11 +59,11 @@ void main() {
       final byName = {for (final row in rows) row.memberName: row};
       expect(byName['תגבורת']!.phoneNumber, '0521111111');
       expect(byName['תגבורת']!.callName, 'דני');
-      expect(byName['תגבורת']!.contactText, 'דני · 0521111111');
+      expect(byName['תגבורת']!.contactName, 'דני'); // no number: the icon calls it
       // Even with a phone of her own, the one-time contact wins (06/12/2026).
       expect(byName['רותי']!.phoneNumber, '0532222222');
       expect(byName['רותי']!.callName, 'יוסי');
-      expect(byName['רותי']!.contactText, 'יוסי · 0532222222');
+      expect(byName['רותי']!.contactName, 'יוסי');
     });
 
     group('items and missing roles', () {

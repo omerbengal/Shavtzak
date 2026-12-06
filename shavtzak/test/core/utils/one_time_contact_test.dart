@@ -82,4 +82,9 @@ void main() {
       expect(assignmentCallTarget(_a('1')), isNull);
     });
   });
+
+  test('oneTimeContactName: the name alone, or null', () {
+    expect(oneTimeContactName(_a('1', phone: '0521111111', name: ' דני ')), 'דני');
+    expect(oneTimeContactName(_a('1', phone: '0521111111')), isNull);
+  });
 }
