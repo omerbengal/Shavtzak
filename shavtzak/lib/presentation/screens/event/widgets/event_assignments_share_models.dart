@@ -75,6 +75,10 @@ class EventAssignmentsShareRow {
   final String? memberId;
   final String? phoneNumber;
 
+  /// The assignment this row stands for: a "שיבוץ מרובה" member's
+  /// attendance is marked per assignment (see `isRowArrived`).
+  final String? assignmentId;
+
   /// The name the call confirm shows when [phoneNumber] is the assignment's
   /// one-time phone and it has a one-time name; null = [memberName].
   final String? callName;
@@ -89,6 +93,7 @@ class EventAssignmentsShareRow {
     this.noteText,
     this.memberId,
     this.phoneNumber,
+    this.assignmentId,
     this.callName,
     this.contactName,
   });

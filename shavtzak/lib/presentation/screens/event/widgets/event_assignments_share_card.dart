@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/attendance_rules.dart';
 import 'event_assignments_share_models.dart';
 
 class EventAssignmentsShareCard extends StatelessWidget {
@@ -17,6 +18,11 @@ class EventAssignmentsShareCard extends StatelessWidget {
   final String? currentMemberId;
   final void Function(EventAssignmentsShareRow row)? onCall;
 
+  /// A past event's attendance ([arrivedRowKeys], Omer 07/12/2026): every
+  /// row gets a mark before the name, a green tick on who was marked
+  /// present. Null = no marks (the export, "מי איתי").
+  final Set<String>? arrived;
+
   /// 1 = the export's single column of role cards; 2 = two side by side
   /// (the "מי איתי" view, so the whole picture fits a phone at a readable
   /// size). The header and missing-roles line stay full width.
@@ -28,6 +34,7 @@ class EventAssignmentsShareCard extends StatelessWidget {
     this.width = captureWidth,
     this.currentMemberId,
     this.onCall,
+    this.arrived,
     this.columns = 1,
   });
 
@@ -81,6 +88,7 @@ class EventAssignmentsShareCard extends StatelessWidget {
               compact: compact,
               currentMemberId: currentMemberId,
               onCall: onCall,
+              arrived: arrived,
             ),
             SizedBox(height: compact ? 12 : 18),
           ],
@@ -301,6 +309,7 @@ class _ShareSection extends StatelessWidget {
   final bool compact;
   final String? currentMemberId;
   final void Function(EventAssignmentsShareRow row)? onCall;
+  final Set<String>? arrived;
 
   const _ShareSection({
     required this.section,
@@ -308,6 +317,7 @@ class _ShareSection extends StatelessWidget {
     this.compact = false,
     this.currentMemberId,
     this.onCall,
+    this.arrived,
   });
 
   @override
@@ -352,6 +362,11 @@ class _ShareSection extends StatelessWidget {
                   isMe: currentMemberId != null &&
                       row.memberId == currentMemberId,
                   onCall: onCall,
+                  arrived: switch (arrived) {
+                    null => null,
+                    final keys =>
+                      isRowArrived(keys, row.memberId, row.assignmentId),
+                  },
                 ),
               ),
           ],
@@ -364,6 +379,7 @@ class _ShareSection extends StatelessWidget {
                 compact: compact,
                 currentMemberId: currentMemberId,
                 onCall: onCall,
+                arrived: arrived,
               ),
               const SizedBox(height: 12),
             ],
@@ -382,11 +398,17 @@ class _ShareRow extends StatelessWidget {
   /// Narrow columns: no bullet.
   final bool compact;
 
+  /// A past event's attendance: true = marked present (a green tick before
+  /// the name), false = not (an empty space of the same width, so the names
+  /// stay in line), null = no attendance shown.
+  final bool? arrived;
+
   const _ShareRow({
     required this.row,
     this.isMe = false,
     this.onCall,
     this.compact = false,
+    this.arrived,
   });
 
   static const _me = Color(0xFF15803D);
@@ -409,6 +431,20 @@ class _ShareRow extends StatelessWidget {
     final name = Row(
       mainAxisSize: call == null ? MainAxisSize.min : MainAxisSize.max,
       children: [
+        if (arrived != null) ...[
+          SizedBox(
+            width: 24,
+            child: arrived!
+                ? Icon(
+                    Icons.check_circle,
+                    key: ValueKey('arrived-${row.memberId}'),
+                    size: 22,
+                    color: Colors.green.shade600,
+                  )
+                : null,
+          ),
+          const SizedBox(width: 4),
+        ],
         if (!compact) ...[
           const Text(
             '•',
