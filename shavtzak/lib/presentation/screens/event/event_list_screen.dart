@@ -3,7 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/utils/admin_event_order.dart';
 import '../../../core/utils/event_assignment_status.dart';
+import '../../../data/repositories/assignment_label_repository.dart';
+import '../../../data/repositories/assignment_repository.dart';
+import '../../bloc/event_item/event_item_bloc.dart';
+import '../../bloc/event_item/event_item_state.dart';
+import '../../widgets/event_team_members_dialog.dart';
 import '../../../core/utils/filter_persistence.dart';
 import '../../../core/utils/crud_action_result.dart';
 import '../../../core/utils/search_utils.dart';
@@ -513,14 +519,30 @@ class _EventListScreenState extends State<EventListScreen> {
       }).toList();
     }
 
-    // Sort by startDate ascending, then by name ascending
-    result.sort((a, b) {
-      final dateCompare = a.startDate.compareTo(b.startDate);
-      if (dateCompare != 0) return dateCompare;
-      return a.name.compareTo(b.name);
-    });
+    // Earliest start first; on "עברו" the event that ended last is on top
+    // (Omer 07/12/2026).
+    return sortAdminEvents(result, latestFirst: filterIndex == 2);
+  }
 
-    return result;
+  /// A past event's assignments as the live "תמונת שיבוצים" picture, the
+  /// managers screen's 👥 window, with who was marked present ticked.
+  Future<void> _showPastEventAssignments(Event event) async {
+    Logger.action('open:pastEventAssignments', {'eventId': event.id});
+    final userState = context.read<UserSelectionBloc>().state;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => EventTeamMembersDialog(
+        event: event,
+        currentUserId: userState is UserAuthenticated ? userState.user.id : '',
+        labels: context.read<AssignmentLabelRepository>().watchAssignmentLabels(),
+        eventItems: context.read<EventItemBloc>().state.catalogue,
+        title: 'שיבוצים ל${event.name}',
+        canShare: true,
+        emptyText: 'לא היו שיבוצים באירוע',
+        attendance:
+            context.read<AssignmentRepository>().watchEventAttendance(event.id),
+      ),
+    );
   }
 
   /// Get background color for event card based on assignment status.
@@ -705,6 +727,15 @@ class _EventListScreenState extends State<EventListScreen> {
                         Icons.event_busy,
                         color: Colors.orange.shade800,
                       ),
+                    ),
+                  // A past event: who was assigned and who was marked present,
+                  // the managers screen's 👥 window (Omer 07/12/2026).
+                  if (isAdminPastEvent(event, DateTime.now()))
+                    IconButton(
+                      key: Key('past-event-assignments-${event.id}'),
+                      tooltip: 'שיבוצים ונוכחות',
+                      onPressed: () => _showPastEventAssignments(event),
+                      icon: const Icon(Icons.people_outline),
                     ),
                   IconButton(
                     tooltip: 'מגבלות של אנשי צוות קבועים שמתנגשות עם האירוע',

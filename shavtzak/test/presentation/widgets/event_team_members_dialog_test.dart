@@ -34,6 +34,7 @@ import 'package:shavtzak/data/repositories/role_repository.dart';
 import 'package:shavtzak/data/repositories/team_repository.dart';
 import 'package:shavtzak/domain/entities/assignment.dart';
 import 'package:shavtzak/domain/entities/event.dart';
+import 'package:shavtzak/domain/entities/event_attendance.dart';
 import 'package:shavtzak/domain/entities/role.dart';
 import 'package:shavtzak/domain/entities/team_member.dart';
 import 'package:shavtzak/presentation/bloc/assignment/assignment_bloc.dart';
@@ -154,6 +155,7 @@ void main() {
     Size size = const Size(390, 844),
     String? title,
     bool canShare = false,
+    Stream<List<EventAttendance>>? attendance,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -168,6 +170,7 @@ void main() {
             assignmentBloc: assignmentBloc,
             title: title ?? 'מי איתי באירוע?',
             canShare: canShare,
+            attendance: attendance,
           ),
         ),
       ),
@@ -383,5 +386,44 @@ void main() {
     await emitAssignments(tester, [assignmentFor('a1', memberFor('tm1', 'דני'))]);
     expect(find.text('מי איתי באירוע?'), findsOneWidget);
     expect(find.byKey(const Key('event-team-members-share')), findsNothing);
+  });
+
+  group('a past event\'s attendance (admin events, Omer 07/12/2026)', () {
+    EventAttendance mark(String memberId, {bool arrived = true}) =>
+        EventAttendance(eventId: eventId, memberId: memberId, arrived: arrived);
+
+    testWidgets('ticks who was marked present and counts them', (tester) async {
+      await pumpDialog(tester,
+          attendance: Stream.value([mark('tm1'), mark('tm2', arrived: false)]));
+      await emitAssignments(tester, [
+        assignmentFor('a1', memberFor('tm1', 'דני')),
+        assignmentFor('a2', memberFor('tm2', 'רותי')),
+      ]);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('arrived-tm1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('arrived-tm2')), findsNothing);
+      expect(find.text('1 מתוך 2 נוכחים'), findsOneWidget);
+    });
+
+    testWidgets('nobody marked: says so, no ticks', (tester) async {
+      await pumpDialog(tester, attendance: Stream.value(const []));
+      await emitAssignments(
+          tester, [assignmentFor('a1', memberFor('tm1', 'דני'))]);
+      await tester.pump();
+      expect(find.text('לא סומנה נוכחות באירוע'), findsOneWidget);
+      expect(find.byKey(const ValueKey('arrived-tm1')), findsNothing);
+      expect(find.text('דני'), findsOneWidget);
+    });
+
+    testWidgets('no attendance stream: no line and no ticks ("מי איתי")',
+        (tester) async {
+      await pumpDialog(tester);
+      await emitAssignments(
+          tester, [assignmentFor('a1', memberFor('tm1', 'דני'))]);
+      expect(find.text('לא סומנה נוכחות באירוע'), findsNothing);
+      expect(find.byKey(const Key('event-team-members-attendance')),
+          findsNothing);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+    });
   });
 }

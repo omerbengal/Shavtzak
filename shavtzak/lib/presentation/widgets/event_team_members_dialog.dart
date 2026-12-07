@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:rxdart/rxdart.dart';
 import '../../domain/entities/assignment.dart';
 import '../../domain/entities/role.dart';
 import '../bloc/assignment/assignment_bloc.dart';
@@ -17,6 +18,9 @@ import '../screens/event/widgets/event_assignments_share_data_builder.dart';
 import '../screens/event/widgets/event_assignments_share_models.dart';
 import '../screens/event/widgets/event_assignments_share_preview_dialog.dart';
 import '../../core/utils/one_time_contact.dart';
+import '../../core/utils/attendance_rules.dart';
+import '../../domain/entities/event_attendance.dart';
+import '../screens/attendance/attendance_events_screen.dart' show AttendanceMeter;
 import 'call_confirm_dialog.dart';
 
 /// "מי איתי באירוע?": the event's assignments drawn as its export picture
@@ -43,6 +47,11 @@ class EventTeamMembersDialog extends StatefulWidget {
   /// What an event with nobody else shows.
   final String emptyText;
 
+  /// A past event's attendance (admin events screen, "עברו", Omer
+  /// 07/12/2026): "X מתוך Y נוכחים" above the picture and a green tick on
+  /// each row marked present. Null = no attendance shown.
+  final Stream<List<EventAttendance>>? attendance;
+
   static const double _inset = 6;
   static const double _maxWidth = 620;
 
@@ -60,6 +69,7 @@ class EventTeamMembersDialog extends StatefulWidget {
     this.title = 'מי איתי באירוע?',
     this.canShare = false,
     this.emptyText = 'אין חברי צוות נוספים באירוע',
+    this.attendance,
   });
 
   String get eventId => event.id;
@@ -73,6 +83,10 @@ class _EventTeamMembersDialogState extends State<EventTeamMembersDialog> {
   late final bool _ownsBloc;
   late final Stream<List<AssignmentLabel>> _labels =
       widget.labels ?? Stream.value(const []);
+
+  /// One subscription for the dialog's life (the builders rebuild).
+  late final Stream<List<EventAttendance>>? _attendance =
+      widget.attendance?.shareReplay(maxSize: 1);
 
   /// The picture last drawn, for the share button.
   EventAssignmentsShareData? _shown;
@@ -246,15 +260,61 @@ class _EventTeamMembersDialogState extends State<EventTeamMembersDialog> {
             );
             if (data.sections.isEmpty) return _buildEmptyState();
             _shown = data;
-            return EventAssignmentsFitPicture(
-              pictureKey: const Key('who-is-with-me-picture'),
-              data: data,
-              currentMemberId: widget.currentUserId,
-              onCall: _confirmCall,
+            final attendance = _attendance;
+            if (attendance == null) {
+              return EventAssignmentsFitPicture(
+                pictureKey: const Key('who-is-with-me-picture'),
+                data: data,
+                currentMemberId: widget.currentUserId,
+                onCall: _confirmCall,
+              );
+            }
+            return StreamBuilder<List<EventAttendance>>(
+              stream: attendance,
+              builder: (context, snap) {
+                final marks = snap.data;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                      child: _attendanceLine(assignments, marks),
+                    ),
+                    Expanded(
+                      child: EventAssignmentsFitPicture(
+                        pictureKey: const Key('who-is-with-me-picture'),
+                        data: data,
+                        currentMemberId: widget.currentUserId,
+                        onCall: _confirmCall,
+                        arrived: arrivedRowKeys(marks ?? const []),
+                      ),
+                    ),
+                  ],
+                );
+              },
             );
           },
         );
       },
+    );
+  }
+
+  /// "X מתוך Y נוכחים", counted as the attendance screen counts; an event
+  /// nobody marked says so instead of "0 מתוך Y".
+  Widget _attendanceLine(
+      List<Assignment> assignments, List<EventAttendance>? marks) {
+    if (marks == null) return const AttendanceMeter(count: null, label: '');
+    if (marks.isEmpty) {
+      return Text(
+        'לא סומנה נוכחות באירוע',
+        key: const Key('event-team-members-no-attendance'),
+        style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+      );
+    }
+    return AttendanceMeter(
+      key: const Key('event-team-members-attendance'),
+      count: countRows(attendanceRows(assignments, marks)),
+      label: 'נוכחים',
     );
   }
 

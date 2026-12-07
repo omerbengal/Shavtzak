@@ -18,12 +18,17 @@ class EventAssignmentsFitPicture extends StatelessWidget {
     this.pictureKey,
     this.currentMemberId,
     this.onCall,
+    this.arrived,
   });
 
   final EventAssignmentsShareData data;
   final Key? pictureKey;
   final String? currentMemberId;
   final void Function(EventAssignmentsShareRow row)? onCall;
+
+  /// Who was marked present, ticked on the rows (see
+  /// [EventAssignmentsShareCard.arrived]).
+  final Set<String>? arrived;
 
   /// A column of role cards is at least this wide on screen (px).
   static const double minColumnWidth = 112;
@@ -68,6 +73,7 @@ class EventAssignmentsFitPicture extends StatelessWidget {
               columns: layout.columns,
               currentMemberId: currentMemberId,
               onCall: onCall,
+              arrived: arrived,
             ),
           ),
         ),

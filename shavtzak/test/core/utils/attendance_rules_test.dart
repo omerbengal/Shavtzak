@@ -457,4 +457,25 @@ void main() {
       expect(pastAttendanceEvents([onHold], DateTime(2026, 12, 2, 23)), isEmpty);
     });
   });
+
+  group('the past event picture ticks (Omer 07/12/2026)', () {
+    test('arrivedRowKeys keeps only the marked-present', () {
+      final keys = arrivedRowKeys(const [
+        EventAttendance(eventId: 'e1', memberId: 'p1', arrived: true),
+        EventAttendance(eventId: 'e1', memberId: 'p2', arrived: false),
+        EventAttendance(
+            eventId: 'e1', memberId: 'p3', assignmentId: 'x', arrived: true),
+      ]);
+      expect(keys, {'p1', 'p3_x'});
+    });
+
+    test('isRowArrived: the whole-event mark, or that assignment mark', () {
+      final keys = {'p1', 'p3_x'};
+      expect(isRowArrived(keys, 'p1', 'any'), isTrue);
+      expect(isRowArrived(keys, 'p3', 'x'), isTrue);
+      expect(isRowArrived(keys, 'p3', 'y'), isFalse);
+      expect(isRowArrived(keys, 'p2', 'a'), isFalse);
+      expect(isRowArrived(keys, null, 'x'), isFalse);
+    });
+  });
 }

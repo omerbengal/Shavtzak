@@ -513,3 +513,21 @@ String report1Text({
     ],
   ].join('\n');
 }
+
+/// The row keys ([attendanceRowKey]) of [attendance] marked arrived: what the
+/// assignments picture of a past event ticks (admin events screen, "עברו",
+/// Omer 07/12/2026).
+Set<String> arrivedRowKeys(List<EventAttendance> attendance) => {
+      for (final a in attendance)
+        if (a.arrived) attendanceRowKey(a.memberId, a.assignmentId),
+    };
+
+/// Whether the assignments picture's row of [memberId] (holding
+/// [assignmentId]) is ticked by [arrived] ([arrivedRowKeys]): the member's
+/// whole-event mark, or a "שיבוץ מרובה" member's mark of that assignment.
+bool isRowArrived(Set<String> arrived, String? memberId, String? assignmentId) {
+  if (memberId == null) return false;
+  if (arrived.contains(memberId)) return true;
+  return assignmentId != null &&
+      arrived.contains(attendanceRowKey(memberId, assignmentId));
+}

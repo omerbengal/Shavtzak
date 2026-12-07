@@ -26,6 +26,7 @@ class EventAssignmentsShareDataBuilder {
         noteText: _noteText(assignment, event),
         memberId: member.id,
         phoneNumber: target?.phone,
+        assignmentId: assignment.id,
         callName: target != null && target.oneTime && target.name != member.name
             ? target.name
             : null,
