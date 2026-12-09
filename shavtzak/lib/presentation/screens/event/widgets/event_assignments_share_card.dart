@@ -81,6 +81,10 @@ class EventAssignmentsShareCard extends StatelessWidget {
 
   List<Widget> _buildSections(List<EventAssignmentsShareSection> sections) {
     final compact = columns > 1;
+    // Grouped by label, each label's card holds role cards: a wider gap
+    // between the label cards keeps them apart (Omer, 09/12/2026).
+    final byLabel = sections.any((section) => section.hasChildren);
+    final gap = byLabel ? 24.0 : (compact ? 12.0 : 18.0);
     List<Widget> stack(Iterable<EventAssignmentsShareSection> part) => [
           for (final section in part) ...[
             _ShareSection(
@@ -90,7 +94,7 @@ class EventAssignmentsShareCard extends StatelessWidget {
               onCall: onCall,
               arrived: arrived,
             ),
-            SizedBox(height: compact ? 12 : 18),
+            SizedBox(height: gap),
           ],
         ];
     if (columns < 2 || sections.length < 2) return stack(sections);
@@ -103,7 +107,7 @@ class EventAssignmentsShareCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final (index, part) in parts.indexed) ...[
-            if (index > 0) const SizedBox(width: 10),
+            if (index > 0) SizedBox(width: byLabel ? 16 : 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -320,24 +324,45 @@ class _ShareSection extends StatelessWidget {
     this.arrived,
   });
 
+  /// "#RRGGBB" (or "AARRGGBB") → Color; null or unreadable = null.
+  static Color? _colorFromHex(String? hex) {
+    if (hex == null) return null;
+    final normalized = hex.replaceAll('#', '').trim();
+    final argb = normalized.length == 6 ? 'FF$normalized' : normalized;
+    final value = int.tryParse(argb, radix: 16);
+    return value == null ? null : Color(value);
+  }
+
   @override
   Widget build(BuildContext context) {
+    // A label's card (it holds role cards) gets a thin dark frame, so each
+    // label reads as one block next to its neighbours (Omer, 09/12/2026).
+    final labelGroup = !isChild && section.hasChildren;
+    // The label's own colour paints its frame and its title; "ללא לייבל"
+    // has none and keeps the dark grey (Omer, 09/12/2026).
+    final labelColor = labelGroup ? _colorFromHex(section.colorHex) : null;
     return Container(
       padding: EdgeInsets.all(compact ? 10 : (isChild ? 14 : 18)),
       decoration: BoxDecoration(
         color: isChild ? const Color(0xFFF8FAFC) : const Color(0xFFF1F5F9),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        borderRadius: BorderRadius.circular(8),
+        border: labelGroup
+            ? Border.all(
+                color: labelColor ?? const Color(0xFF64748B), width: 2)
+            : Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(labelGroup ? 12 : 8),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // A label's title is centred and 2 pt bigger, so it reads as the
+          // group's heading above its role cards (Omer, 09/12/2026).
           Text(
             section.title,
+            textAlign: labelGroup ? TextAlign.center : null,
             style: TextStyle(
-              color: const Color(0xFF0F172A),
-              fontSize: isChild ? 21 : 24,
+              color: labelColor ?? const Color(0xFF0F172A),
+              fontSize: isChild ? 21 : (labelGroup ? 26 : 24),
               fontWeight: FontWeight.w800,
               height: 1.25,
             ),
