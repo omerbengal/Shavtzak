@@ -10,6 +10,7 @@ import '../bloc/role/role_bloc.dart';
 import '../bloc/role/role_state.dart';
 import '../../../core/services/service_locator.dart';
 import '../../core/debug/logger.dart';
+import '../../core/theme/app_theme.dart';
 import '../../domain/entities/assignment_label.dart';
 import '../../domain/entities/event.dart';
 import '../../domain/entities/event_item.dart';
@@ -90,6 +91,10 @@ class _EventTeamMembersDialogState extends State<EventTeamMembersDialog> {
 
   /// The picture last drawn, for the share button.
   EventAssignmentsShareData? _shown;
+
+  /// "תפקיד | לייבל" above the picture (managers screen, an event with
+  /// labeled assignments). The share exports what is shown.
+  EventAssignmentsGroupingMode _grouping = EventAssignmentsGroupingMode.role;
 
   @override
   void initState() {
@@ -250,23 +255,36 @@ class _EventTeamMembersDialogState extends State<EventTeamMembersDialog> {
                     .whereType<Event>()
                     .firstOrNull ??
                 widget.event;
+            final labels = labelSnap.data ?? const <AssignmentLabel>[];
+            final labelIds = {for (final l in labels) l.id};
+            final showGrouping = widget.canShare &&
+                assignments.any((a) => labelIds.contains(a.semanticLabelId));
             final data = EventAssignmentsShareDataBuilder.build(
               event: event,
               assignments: assignments,
               activeRoles: roles,
-              labels: labelSnap.data ?? const [],
-              groupingMode: EventAssignmentsGroupingMode.role,
+              labels: labels,
+              groupingMode: showGrouping
+                  ? _grouping
+                  : EventAssignmentsGroupingMode.role,
               eventItems: widget.eventItems,
             );
             if (data.sections.isEmpty) return _buildEmptyState();
             _shown = data;
             final attendance = _attendance;
             if (attendance == null) {
-              return EventAssignmentsFitPicture(
+              final picture = EventAssignmentsFitPicture(
                 pictureKey: const Key('who-is-with-me-picture'),
                 data: data,
                 currentMemberId: widget.currentUserId,
                 onCall: _confirmCall,
+              );
+              if (!showGrouping) return picture;
+              return Column(
+                children: [
+                  _groupingPicker(),
+                  Expanded(child: picture),
+                ],
               );
             }
             return StreamBuilder<List<EventAttendance>>(
@@ -276,6 +294,7 @@ class _EventTeamMembersDialogState extends State<EventTeamMembersDialog> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (showGrouping) _groupingPicker(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                       child: _attendanceLine(assignments, marks),
@@ -296,6 +315,50 @@ class _EventTeamMembersDialogState extends State<EventTeamMembersDialog> {
           },
         );
       },
+    );
+  }
+
+  /// Group the picture by role or by label; the summary screen's two-way
+  /// selector, same look.
+  Widget _groupingPicker() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<EventAssignmentsGroupingMode>(
+              key: const Key('event-team-members-grouping'),
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                selectedBackgroundColor: AppTheme.primaryDark,
+                selectedForegroundColor: Colors.white,
+                visualDensity: const VisualDensity(vertical: -4),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(0, 34),
+              ),
+              segments: const [
+                ButtonSegment(
+                  value: EventAssignmentsGroupingMode.role,
+                  label: Text('תפקיד'),
+                ),
+                ButtonSegment(
+                  value: EventAssignmentsGroupingMode.label,
+                  label: Text('לייבל'),
+                ),
+              ],
+              selected: {_grouping},
+              onSelectionChanged: (selection) {
+                Logger.action('toggle:teamMembersGrouping',
+                    {'mode': selection.first.name});
+                setState(() => _grouping = selection.first);
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
 

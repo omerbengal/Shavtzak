@@ -33,6 +33,7 @@ import 'package:shavtzak/data/repositories/event_repository.dart';
 import 'package:shavtzak/data/repositories/role_repository.dart';
 import 'package:shavtzak/data/repositories/team_repository.dart';
 import 'package:shavtzak/domain/entities/assignment.dart';
+import 'package:shavtzak/domain/entities/assignment_label.dart';
 import 'package:shavtzak/domain/entities/event.dart';
 import 'package:shavtzak/domain/entities/event_attendance.dart';
 import 'package:shavtzak/domain/entities/role.dart';
@@ -41,6 +42,7 @@ import 'package:shavtzak/presentation/bloc/assignment/assignment_bloc.dart';
 import 'package:shavtzak/presentation/bloc/role/role_bloc.dart';
 import 'package:shavtzak/presentation/bloc/role/role_event.dart';
 import 'package:shavtzak/presentation/bloc/role/role_state.dart';
+import 'package:shavtzak/presentation/screens/event/widgets/event_assignments_share_preview_dialog.dart';
 import 'package:shavtzak/presentation/widgets/event_team_members_dialog.dart';
 
 import 'event_team_members_dialog_test.mocks.dart';
@@ -156,6 +158,7 @@ void main() {
     String? title,
     bool canShare = false,
     Stream<List<EventAttendance>>? attendance,
+    List<AssignmentLabel>? labels,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -171,6 +174,7 @@ void main() {
             title: title ?? 'מי איתי באירוע?',
             canShare: canShare,
             attendance: attendance,
+            labels: labels == null ? null : Stream.value(labels),
           ),
         ),
       ),
@@ -424,6 +428,90 @@ void main() {
       expect(find.byKey(const Key('event-team-members-attendance')),
           findsNothing);
       expect(find.byIcon(Icons.check_circle), findsNothing);
+    });
+  });
+  group('"תפקיד | לייבל" (managers screen, Omer 09/12/2026)', () {
+    final vip = AssignmentLabel(
+      id: 'lbl-vip',
+      key: 'vip',
+      hebrewName: 'VIP',
+      color: '#EF6C00',
+      sortOrder: 0,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final grouping = find.byKey(const Key('event-team-members-grouping'));
+
+    List<Assignment> labeled() => [
+          assignmentFor('a1', memberFor('tm1', 'דני'))
+              .copyWith(semanticLabelId: () => vip.id),
+          assignmentFor('a2', memberFor('tm2', 'רותי')),
+        ];
+
+    testWidgets('shown with a share button and a labeled assignment; '
+        'role by default', (tester) async {
+      await pumpDialog(tester, canShare: true, labels: [vip]);
+      await emitAssignments(tester, labeled());
+      await tester.pump();
+      expect(grouping, findsOneWidget);
+      expect(find.text('תפקיד'), findsOneWidget);
+      expect(find.text('לייבל'), findsOneWidget);
+      expect(find.text('חובש (2)'), findsOneWidget);
+      expect(find.text('VIP'), findsNothing);
+    });
+
+    testWidgets('hidden in "מי איתי" (no share button)', (tester) async {
+      await pumpDialog(tester, labels: [vip]);
+      await emitAssignments(tester, labeled());
+      await tester.pump();
+      expect(grouping, findsNothing);
+      expect(find.text('VIP'), findsNothing);
+    });
+
+    testWidgets('hidden when no assignment has a label', (tester) async {
+      await pumpDialog(tester, canShare: true, labels: [vip]);
+      await emitAssignments(tester, [
+        assignmentFor('a1', memberFor('tm1', 'דני')),
+      ]);
+      await tester.pump();
+      expect(grouping, findsNothing);
+    });
+
+    testWidgets('"לייבל" regroups the picture by label, and back',
+        (tester) async {
+      await pumpDialog(tester, canShare: true, labels: [vip]);
+      await emitAssignments(tester, labeled());
+      await tester.pump();
+
+      await tester.tap(find.text('לייבל'));
+      await tester.pump();
+      expect(find.text('VIP'), findsOneWidget);
+      expect(find.text('ללא לייבל'), findsOneWidget);
+      expect(find.text('חובש (1)'), findsNWidgets(2));
+      expect(find.text('דני'), findsOneWidget);
+      expect(find.text('רותי'), findsOneWidget);
+
+      await tester.tap(find.text('תפקיד'));
+      await tester.pump();
+      expect(find.text('VIP'), findsNothing);
+      expect(find.text('חובש (2)'), findsOneWidget);
+    });
+
+    testWidgets('the share exports the grouping shown', (tester) async {
+      await pumpDialog(tester, canShare: true, labels: [vip]);
+      await emitAssignments(tester, labeled());
+      await tester.pump();
+      await tester.tap(find.text('לייבל'));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('event-team-members-share')));
+      await tester.pump();
+      final preview = tester.widget<EventAssignmentsSharePreviewDialog>(
+          find.byType(EventAssignmentsSharePreviewDialog));
+      expect([for (final s in preview.data.sections) s.title],
+          ['VIP', 'ללא לייבל']);
+      expect(preview.data.sections.first.colorHex, '#EF6C00');
+      expect(preview.data.sections.last.colorHex, isNull);
     });
   });
 }

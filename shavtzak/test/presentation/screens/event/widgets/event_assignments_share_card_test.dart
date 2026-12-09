@@ -264,4 +264,70 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  group('grouped by label (Omer, 09/12/2026)', () {
+    EventAssignmentsShareSection label(String title, {String? colorHex}) =>
+        EventAssignmentsShareSection(
+          title: title,
+          colorHex: colorHex,
+          children: [
+            EventAssignmentsShareSection(
+              title: 'נהג $title (1)',
+              rows: [EventAssignmentsShareRow(memberName: 'חבר $title')],
+            ),
+          ],
+        );
+
+    Future<void> pumpCard(WidgetTester tester) async {
+      final data = EventAssignmentsShareData(
+        eventName: 'אירוע',
+        dateLine: 'יום',
+        timeLine: '',
+        locationLine: '',
+        sections: [label('VIP', colorHex: '#EF6C00'), label('ללא לייבל')],
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: SingleChildScrollView(
+          child: EventAssignmentsShareCard(data: data),
+        ),
+      ));
+    }
+
+    BoxDecoration frameOf(WidgetTester tester, String title) {
+      final container = tester.widget<Container>(find
+          .ancestor(of: find.text(title), matching: find.byType(Container))
+          .first);
+      return container.decoration! as BoxDecoration;
+    }
+
+    testWidgets('a label: frame and centred title in its own colour',
+        (tester) async {
+      await pumpCard(tester);
+      final title = tester.widget<Text>(find.text('VIP'));
+      expect(title.style?.color, const Color(0xFFEF6C00));
+      expect(title.style?.fontSize, 26);
+      expect(title.textAlign, TextAlign.center);
+      final border = frameOf(tester, 'VIP').border! as Border;
+      expect(border.top.color, const Color(0xFFEF6C00));
+      expect(border.top.width, 2);
+    });
+
+    testWidgets('"ללא לייבל": a dark grey frame, dark title', (tester) async {
+      await pumpCard(tester);
+      final title = tester.widget<Text>(find.text('ללא לייבל'));
+      expect(title.style?.color, const Color(0xFF0F172A));
+      expect(title.textAlign, TextAlign.center);
+      final border = frameOf(tester, 'ללא לייבל').border! as Border;
+      expect(border.top.color, const Color(0xFF64748B));
+    });
+
+    testWidgets('the role cards inside keep their plain look', (tester) async {
+      await pumpCard(tester);
+      final title = tester.widget<Text>(find.text('נהג VIP (1)'));
+      expect(title.style?.color, const Color(0xFF0F172A));
+      expect(title.style?.fontSize, 21);
+      expect(title.textAlign, isNull);
+      final border = frameOf(tester, 'נהג VIP (1)').border! as Border;
+      expect(border.top.color, const Color(0xFFE2E8F0));
+    });
+  });
 }

@@ -198,6 +198,7 @@ class EventAssignmentsShareDataBuilder {
       for (final label in orderedLabels)
         _buildLabelSection(
           title: label.hebrewName,
+          colorHex: label.color,
           assignments: assignmentsByLabel[label]!,
           activeRoles: activeRoles,
           buildRow: buildRow,
@@ -223,6 +224,7 @@ class EventAssignmentsShareDataBuilder {
 
   static EventAssignmentsShareSection _buildLabelSection({
     required String title,
+    String? colorHex,
     required List<Assignment> assignments,
     required List<Role> activeRoles,
     required EventAssignmentsShareRow Function(Assignment assignment) buildRow,
@@ -250,6 +252,7 @@ class EventAssignmentsShareDataBuilder {
     return EventAssignmentsShareSection(
       title: title,
       children: roleSections,
+      colorHex: colorHex,
     );
   }
 

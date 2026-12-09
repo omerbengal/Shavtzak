@@ -53,10 +53,15 @@ class EventAssignmentsShareSection {
   final List<EventAssignmentsShareRow> rows;
   final List<EventAssignmentsShareSection> children;
 
+  /// A label group's own colour (`AssignmentLabel.color`, "#RRGGBB"); null
+  /// for role sections and for "ללא לייבל".
+  final String? colorHex;
+
   const EventAssignmentsShareSection({
     required this.title,
     this.rows = const [],
     this.children = const [],
+    this.colorHex,
   });
 
   bool get hasChildren => children.isNotEmpty;
