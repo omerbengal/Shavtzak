@@ -34,7 +34,7 @@ class EventsLoaded extends EventState {
   final int activeCount;
   final Map<String, int> assignmentCounts; // Event ID -> count of assignments
   final Map<String, List<String>>
-      eventBirthdays; // Event ID -> list of team member names with birthdays during event
+      eventBirthdays; // Event ID -> names whose birthday this event carries (one event per birthday, eventBirthdayNames)
 
   const EventsLoaded(
     this.events, {
