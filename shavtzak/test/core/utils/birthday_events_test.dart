@@ -142,6 +142,17 @@ void main() {
     });
   });
 
+  group('birthdayLabel', () {
+    test('name then (DD/MM), zero-padded', () {
+      expect(birthdayLabel('יוסי', DateTime(1990, 3, 5)), 'יוסי (05/03)');
+      expect(birthdayLabel('דנה', DateTime(1995, 12, 16)), 'דנה (16/12)');
+    });
+
+    test('29 February keeps its own date', () {
+      expect(birthdayLabel('רון', DateTime(1996, 2, 29)), 'רון (29/02)');
+    });
+  });
+
   group('eventBirthdayNames', () {
     test('assigned members only, one event each, names sorted', () {
       final events = [
@@ -161,7 +172,7 @@ void main() {
         _a('a6', 'e1', noBirthday),
       ];
       expect(eventBirthdayNames(events, assignments), {
-        'e2': ['אבי', 'דנה'],
+        'e2': ['אבי (15/12)', 'דנה (16/12)'],
       });
     });
 
@@ -175,7 +186,7 @@ void main() {
         eventBirthdayNames(
             events, [_a('a1', 'held', dana), _a('a2', 'next', dana)]),
         {
-          'next': ['דנה'],
+          'next': ['דנה (16/12)'],
         },
       );
     });

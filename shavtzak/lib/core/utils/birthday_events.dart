@@ -46,8 +46,9 @@ Set<String> birthdayEventIds(
   return result;
 }
 
-/// Event id -> names of the assigned team members whose birthday it carries
-/// (sorted). Deactivated events ("on hold") are skipped.
+/// Event id -> the assigned team members whose birthday it carries, each as
+/// "name (DD/MM)" with the birthday's day and month (Omer, 12/12/2026), sorted.
+/// Deactivated events ("on hold") are skipped.
 Map<String, List<String>> eventBirthdayNames(
   List<Event> events,
   List<Assignment> assignments,
@@ -65,7 +66,7 @@ Map<String, List<String>> eventBirthdayNames(
     if (member == null || birthday == null) continue;
     if (!eventsById.containsKey(a.eventId)) continue;
     memberEvents.putIfAbsent(member.uniqueKey, () => {}).add(a.eventId);
-    memberNames[member.uniqueKey] = member.name;
+    memberNames[member.uniqueKey] = birthdayLabel(member.name, birthday);
     memberBirthdays[member.uniqueKey] = birthday;
   }
 
@@ -83,6 +84,13 @@ Map<String, List<String>> eventBirthdayNames(
     names.sort();
   }
   return result;
+}
+
+/// "name (DD/MM)": the name followed by the birthday's day and month,
+/// zero-padded.
+String birthdayLabel(String name, DateTime birthday) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '$name (${two(birthday.day)}/${two(birthday.month)})';
 }
 
 class _Scored {
