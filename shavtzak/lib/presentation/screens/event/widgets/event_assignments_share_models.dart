@@ -31,6 +31,16 @@ class EventAssignmentsShareData {
     required this.sections,
   });
 
+  /// The text that goes with the shared picture (WhatsApp message text):
+  /// the event's name, then its day(s) and date(s) in Hebrew, e.g.
+  /// `שיבוצים לטקס פתיחה` + newline + `יום שני 4 במאי` (a multi-day event:
+  /// `יום חמישי 7 במאי - יום שבת 9 במאי`). No date line = the name only.
+  String get shareText {
+    final title = 'שיבוצים ל$eventName';
+    final date = dateLine.trim();
+    return date.isEmpty ? title : '$title\n$date';
+  }
+
   /// The lines under the event's name:
   /// 1. day and date | assembly | location
   /// 2. audience | show start | show end | team end

@@ -418,6 +418,45 @@ void main() {
 
       expect(data.participantsLine, '');
     });
+
+    group('share text (the WhatsApp message with the picture)', () {
+      EventAssignmentsShareData build(Event event) =>
+          EventAssignmentsShareDataBuilder.build(
+            event: event,
+            assignments: const [],
+            activeRoles: const [],
+            labels: const [],
+            groupingMode: EventAssignmentsGroupingMode.role,
+          );
+
+      test('a one-day event: its name, then its day and date', () {
+        final data = build(_event(DateTime(2026, 5, 4, 10)));
+
+        expect(data.shareText, 'שיבוצים לטקס פתיחה\nיום שני 4 במאי');
+      });
+
+      test('a multi-day event: both days and dates', () {
+        final data = build(_event(DateTime(2026, 5, 4, 10)).copyWith(
+          startDate: DateTime(2026, 5, 7),
+          endDate: DateTime(2026, 5, 9),
+        ));
+
+        expect(data.shareText,
+            'שיבוצים לטקס פתיחה\nיום חמישי 7 במאי - יום שבת 9 במאי');
+      });
+
+      test('no date line: the name only', () {
+        const data = EventAssignmentsShareData(
+          eventName: 'טקס פתיחה',
+          dateLine: ' ',
+          timeLine: '',
+          locationLine: '',
+          sections: [],
+        );
+
+        expect(data.shareText, 'שיבוצים לטקס פתיחה');
+      });
+    });
   });
 }
 
