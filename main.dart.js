@@ -178310,12 +178310,15 @@ A.qj.prototype={}
 A.xg.prototype={
 M(){return"EventAssignmentsGroupingMode."+this.b}}
 A.Nu.prototype={
-v(a){var s,r,q="\u05ea\u05de\u05d5\u05e0\u05ea \u05e9\u05d9\u05d1\u05d5\u05e6\u05d9\u05dd",p=this.c,o=p.a,n=B.c.H(o),m=A.bc('[\\\\/:*?"<>|\\s]+',!0,!1,!1)
-n=A.bx(n,m,"_")
-m=A.bc("_+",!0,!1,!1)
-s=A.bx(n,m,"_")
+v(a){var s,r,q,p,o="\u05ea\u05de\u05d5\u05e0\u05ea \u05e9\u05d9\u05d1\u05d5\u05e6\u05d9\u05dd",n=this.c,m=n.a,l=B.c.H(m),k=A.bc('[\\\\/:*?"<>|\\s]+',!0,!1,!1)
+l=A.bx(l,k,"_")
+k=A.bc("_+",!0,!1,!1)
+s=A.bx(l,k,"_")
 r=s.length===0?"event":s
-return A.biK(q,!0,new A.ag6(p,null),"tap:close:sharePreview","tap:copyImage","shavtzak_assignments_"+r+".png",1080,"tap:shareImage","\u05e9\u05d9\u05d1\u05d5\u05e6\u05d9\u05dd \u05dc"+o,q)}}
+q="\u05e9\u05d9\u05d1\u05d5\u05e6\u05d9\u05dd \u05dc"+m
+p=B.c.H(n.b)
+m=p.length===0?q:q+"\n"+p
+return A.biK(o,!0,new A.ag6(n,null),"tap:close:sharePreview","tap:copyImage","shavtzak_assignments_"+r+".png",1080,"tap:shareImage",m,o)}}
 A.FZ.prototype={
 N(){return new A.atf()}}
 A.atf.prototype={
