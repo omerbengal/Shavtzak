@@ -26,7 +26,7 @@ class EventAssignmentsSharePreviewDialog extends StatelessWidget {
       appBarTitle: 'תמונת שיבוצים',
       filename: _buildFilename(data.eventName),
       shareTitle: 'תמונת שיבוצים',
-      shareText: 'שיבוצים ל${data.eventName}',
+      shareText: data.shareText,
       closeLogAction: 'tap:close:sharePreview',
       shareLogAction: 'tap:shareImage',
       copyLogAction: 'tap:copyImage',
