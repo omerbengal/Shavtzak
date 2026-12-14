@@ -7184,13 +7184,16 @@ async function executeMutation(
           routePrefix: environment === 'test' ? '/test' : '',
         });
       }
-      if (operation === 'teamTask.addUpdate') {
+      if (operation === 'teamTask.addUpdate' || operation === 'teamTask.editUpdate') {
         // "@ תויגת במשימה" to every member the update newly tagged
-        // (19/11/2026). Never throws.
+        // (19/11/2026), also when editing it (14/12/2026). Never throws.
         await sendTaskMentionedPush(pushStoreFor(collections), sendWebPush, {
           before: result.before,
           after: result.after,
           actorId: actor.memberId,
+          updateId: operation === 'teamTask.editUpdate' && typeof payload['updateId'] === 'string'
+            ? payload['updateId']
+            : null,
           site,
           routePrefix: environment === 'test' ? '/test' : '',
         });

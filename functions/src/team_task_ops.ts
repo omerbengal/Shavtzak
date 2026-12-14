@@ -275,9 +275,17 @@ export async function runTeamTaskOperation(
       const updateId = requireId(payload['updateId'], 'updateId');
       const subtaskId = optionalId(payload['subtaskId'], 'subtaskId');
       const text = typeof payload['text'] === 'string' ? payload['text'] : '';
+      const mentionIds = operation === 'teamTask.editUpdate' && payload['mentionIds'] != null
+        ? parseMentionIds(payload['mentionIds'])
+        : null;
       const next = operation === 'teamTask.editUpdate'
-        ? editTeamTaskUpdate(before, updateId, text, ctx, subtaskId)
+        ? editTeamTaskUpdate(before, updateId, text, ctx, subtaskId, mentionIds)
         : deleteTeamTaskUpdate(before, updateId, ctx, subtaskId);
+      // Every member the edit tags for the first time must be an active one.
+      const added = next.mentionIds.filter((id) => !before.mentionIds.includes(id));
+      if (added.length > 0 && (await store.inactiveMemberIds(added)).length > 0) {
+        throw new TaskError(400, 'חבר צוות לא נמצא');
+      }
       await store.writeTask(next);
       const log = subtaskId == null
         ? before.updates
@@ -291,6 +299,7 @@ export async function runTeamTaskOperation(
           updateId,
           oldText: old?.text ?? null,
           ...(operation === 'teamTask.editUpdate' ? {text: text.trim()} : {}),
+          ...(mentionIds != null && mentionIds.length > 0 ? {mentionIds} : {}),
           ...(subtaskId == null ? {} : {subtaskId}),
         },
       };

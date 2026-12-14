@@ -7,6 +7,7 @@ import {
   addedOwnerIds,
   canReceiveTaskPush,
   parseSubscription,
+  mentionPushText,
   openedMentionIds,
   sendTaskAssignedPush,
   taskMentionedMessage,
@@ -184,4 +185,10 @@ test('a tag tells the newly tagged member only, never the writer', () => {
   assert.equal(message.body, 'אולם');
   assert.equal(message.path, '/test/team-tasks?task=t%201');
   assert.equal(taskMentionedMessage({id: 't', title: 'אולם'}, '', '@b תזמין').body, 'אולם: @b תזמין');
+  // The text of the update that tagged: the edited one, or the newest.
+  const task = {updates: [{id: 'u2', text: 'חדש'}, {id: 'u1', text: '@b ערוך'}]};
+  assert.equal(mentionPushText(task), 'חדש');
+  assert.equal(mentionPushText(task, 'u1'), '@b ערוך');
+  assert.equal(mentionPushText(task, 'gone'), null);
+  assert.equal(mentionPushText({}), null);
 });

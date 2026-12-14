@@ -69,8 +69,9 @@ class FakeTeamTaskRepository extends Fake implements TeamTaskRepository {
       _record('mentionDone:$id:$updateId:$text');
 
   @override
-  Future<void> editUpdate(String id, String updateId, String text) =>
-      _record('editLog:$id:$updateId:$text');
+  Future<void> editUpdate(String id, String updateId, String text, {List<String>? mentionIds}) =>
+      _record('editLog:$id:$updateId:$text'
+          '${mentionIds == null || mentionIds.isEmpty ? '' : ':@${mentionIds.join(',')}'}');
 
   @override
   Future<void> deleteUpdate(String id, String updateId) => _record('deleteLog:$id:$updateId');

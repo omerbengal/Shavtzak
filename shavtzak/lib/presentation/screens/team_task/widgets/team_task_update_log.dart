@@ -7,7 +7,6 @@ import '../../../../domain/entities/team_member.dart';
 import '../../../../domain/entities/team_task.dart';
 import '../../../bloc/team_task/team_task_bloc.dart';
 import '../../../widgets/rtl_arrow_keys.dart';
-import '../../../widgets/app_text_field.dart';
 import '../../task/task_style.dart';
 import '../../task/widgets/confirm_delete_dialog.dart';
 import 'team_task_mentions.dart';
@@ -47,9 +46,12 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
   /// name → id (19/11/2026).
   final Map<String, String> _picked = {};
 
-  /// The update being edited in place, and its draft.
+  /// The update being edited in place, and its draft: tags work there too
+  /// (Omer, 14/12/2026), its own tags already picked.
   String? _editingId;
-  final TextEditingController _edit = TextEditingController();
+  final MentionTextEditingController _edit = MentionTextEditingController();
+  final FocusNode _editFocus = FocusNode();
+  final Map<String, String> _editPicked = {};
   bool _saving = false;
 
   @override
@@ -57,13 +59,22 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
     _update.dispose();
     _updateFocus.dispose();
     _edit.dispose();
+    _editFocus.dispose();
     super.dispose();
   }
 
   bool _canChange(TaskUpdateEntry entry, String viewerId) =>
       widget.canEditAll || (entry.byId.isNotEmpty && entry.byId == viewerId);
 
-  void _startEdit(TaskUpdateEntry entry) {
+  void _startEdit(TaskUpdateEntry entry, Map<String, String> nameById) {
+    _editPicked.clear();
+    _edit.picked.clear();
+    for (final id in entry.mentionIds) {
+      final name = nameById[id];
+      if (name == null) continue;
+      _editPicked[name] = id;
+      _edit.picked.add(name);
+    }
     _edit.text = entry.text;
     setState(() => _editingId = entry.id);
   }
@@ -71,16 +82,16 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
   Future<void> _saveEdit(TaskUpdateEntry entry) async {
     final text = _edit.text.trim();
     if (text.isEmpty) return;
-    if (text == entry.text) {
+    final mentionIds = mentionIdsInText(text, _editPicked);
+    if (text == entry.text && _sameIds(mentionIds, entry.mentionIds)) {
       setState(() => _editingId = null);
       return;
     }
     final task = widget.task;
     final completion = CrudActionCompleter();
     setState(() => _saving = true);
-    context
-        .read<TeamTaskBloc>()
-        .add(EditTeamTaskUpdate(task.id, entry.id, text, completion: completion));
+    context.read<TeamTaskBloc>().add(EditTeamTaskUpdate(task.id, entry.id, text,
+        mentionIds: mentionIds, completion: completion));
     final result = await completion.future;
     if (!mounted) return;
     setState(() {
@@ -110,7 +121,16 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
     );
   }
 
-  Widget _entryMenu(TaskUpdateEntry entry) {
+  static bool _sameIds(List<String> a, List<String> b) =>
+      a.length == b.length && a.toSet().containsAll(b);
+
+  /// [member] picked from the "@" list while editing an update.
+  void _pickEditMention(TeamMember member, ({int start, String query}) at) {
+    setState(() => insertMention(_edit, _editPicked, member, at));
+    _editFocus.requestFocus();
+  }
+
+  Widget _entryMenu(TaskUpdateEntry entry, Map<String, String> nameById) {
     return SizedBox(
       width: 28,
       height: 24,
@@ -121,7 +141,7 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
         iconSize: 18,
         icon: const Icon(Icons.more_horiz, color: TaskStyle.faintText),
         onSelected: (value) {
-          if (value == 'edit') _startEdit(entry);
+          if (value == 'edit') _startEdit(entry, nameById);
           if (value == 'delete') _delete(entry);
         },
         itemBuilder: (context) => const [
@@ -140,24 +160,47 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
     );
   }
 
-  Widget _editor(TaskUpdateEntry entry) {
+  /// The update being edited: the field with the "@" list, as the new
+  /// update's field (Omer, 14/12/2026).
+  Widget _editor(TaskUpdateEntry entry, List<TeamMember> members) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: AppTextField(
-            key: const Key('team-task-log-edit-field'),
-            controller: _edit,
-            autofocus: true,
-            readOnly: _saving,
-            minLines: 1,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              isDense: true,
-              border: OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.white,
-            ),
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _edit,
+            builder: (context, _, __) {
+              final query = _saving ? null : mentionQueryOf(_edit);
+              final candidates =
+                  query == null ? const <TeamMember>[] : mentionablesFor(members, query.query);
+              return MentionSuggestionsAnchor(
+                suggestions: query == null || candidates.isEmpty
+                    ? null
+                    : MentionSuggestions(
+                        members: candidates,
+                        onPick: (member) => _pickEditMention(member, query),
+                      ),
+                child: RtlArrowKeys(
+                  multiline: true,
+                  child: TextField(
+                    key: const Key('team-task-log-edit-field'),
+                    controller: _edit,
+                    focusNode: _editFocus,
+                    autofocus: true,
+                    readOnly: _saving,
+                    minLines: 1,
+                    maxLines: 6,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: '@ לתיוג',
+                      border: OutlineInputBorder(),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
         IconButton(
@@ -223,9 +266,13 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
     final candidates =
         query == null ? const <TeamMember>[] : mentionablesFor(members, query.query);
     final links = teamTaskLogLinks(task.updates);
+    // An owner's tag has no "done" box (14/12/2026), so it never waits.
     final openTags = {
       for (final mention in task.mentions)
-        if (!mention.isDone && mention.updateId.isNotEmpty) mention.updateId,
+        if (!mention.isDone &&
+            mention.updateId.isNotEmpty &&
+            !task.ownerIds.contains(mention.memberId))
+          mention.updateId,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -300,7 +347,7 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (_editingId == entry.id)
-                      _editor(entry)
+                      _editor(entry, members)
                     else
                       Text.rich(
                         // The tagged names in the tag's colour (19/11/2026).
@@ -336,7 +383,7 @@ class _TeamTaskUpdateLogState extends State<TeamTaskUpdateLog> {
                             ),
                           ),
                         if (_editingId != entry.id && _canChange(entry, viewerId))
-                          _entryMenu(entry),
+                          _entryMenu(entry, nameById),
                       ],
                     ),
                   ],
