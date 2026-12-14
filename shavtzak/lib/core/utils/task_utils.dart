@@ -9,9 +9,20 @@ import 'search_utils.dart';
 /// on it, and how the list is filtered and ordered. `now` is always injected so
 /// the rules can be tested at their boundaries.
 
-/// The "דו יומי" category in `utilities/Lists`. Tasks belong to its events
-/// only. Matched by id, so renaming the category changes nothing here.
+/// The "דו יומי" category in `utilities/Lists`. Matched by id, so renaming
+/// the category changes nothing here.
 const String duYomiCategoryId = 'dc8b7dd8-f633-4b6a-8169-a94d0561bbd5';
+
+/// The "דו יומי נשות מגדים" category in `utilities/Lists` (Omer, 14/12/2026):
+/// its events have tasks like the "דו יומי" ones.
+const String duYomiWivesCategoryId = 'c62a12c5-30e6-4633-b267-8ff586428e0a';
+
+/// The categories whose events belong on the דו יומי task screens. Tasks
+/// belong to their events only.
+const Set<String> duYomiCategoryIds = {
+  duYomiCategoryId,
+  duYomiWivesCategoryId,
+};
 
 /// The name prefix of a preparation day ("היערכות ..."). It sits in the
 /// "דו יומי" category but has no tasks, so the tasks screens leave it out.
@@ -22,11 +33,11 @@ const String duYomiPrepNamePrefix = 'היערכות';
 bool isDuYomiPrepEvent(Event event) =>
     event.name.trim().startsWith(duYomiPrepNamePrefix);
 
-/// Whether [event] belongs on the דו יומי task screens: active, in the
-/// "דו יומי" category, and not a preparation day ([isDuYomiPrepEvent]).
+/// Whether [event] belongs on the דו יומי task screens: active, in one of
+/// [duYomiCategoryIds], and not a preparation day ([isDuYomiPrepEvent]).
 bool isTaskEvent(Event event) =>
     !event.isDeactivated &&
-    event.categoryId == duYomiCategoryId &&
+    duYomiCategoryIds.contains(event.categoryId) &&
     !isDuYomiPrepEvent(event);
 
 /// How far ahead the "התייצבות בחצי שעה הקרובה" filter looks.
@@ -248,7 +259,7 @@ List<DateTime> eventDays(Event event) {
   return days;
 }
 
-/// The events the tasks screen lists ([isTaskEvent]: active "דו יומי" events,
+/// The events the tasks screen lists ([isTaskEvent]: active דו יומי events,
 /// preparation days left out), split into those not over yet (nearest first) and past ones (latest first).
 ({List<Event> upcoming, List<Event> past}) taskEvents(
   List<Event> events, {
