@@ -78,7 +78,7 @@ class TeamTaskBloc extends Bloc<TeamTaskEvent, TeamTaskState> {
     on<MarkTeamTaskMentionDone>((event, emit) =>
         _send(event.completion, () => _repository.setMentionDone(event.id, event.updateId, event.text)));
     on<EditTeamTaskUpdate>((event, emit) => _send(
-        event.completion, () => _repository.editUpdate(event.id, event.updateId, event.text)));
+        event.completion, () => _repository.editUpdate(event.id, event.updateId, event.text, mentionIds: event.mentionIds)));
     on<DeleteTeamTaskUpdate>((event, emit) =>
         _send(event.completion, () => _repository.deleteUpdate(event.id, event.updateId)));
     on<CreatePendingEvent>((event, emit) =>

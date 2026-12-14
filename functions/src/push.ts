@@ -95,6 +95,17 @@ export function taskMentionedMessage(
   };
 }
 
+/** The text of the update that tagged: the edited one ([updateId]), or the
+ * newest (a new update). */
+export function mentionPushText(
+  task: {updates?: {id?: string; text: string}[]},
+  updateId: string | null = null,
+): string | null {
+  const updates = task.updates ?? [];
+  if (updateId != null) return updates.find((entry) => entry.id === updateId)?.text ?? null;
+  return updates[0]?.text ?? null;
+}
+
 type WithMentions = {mentions: {memberId: string; updateId?: string; doneAt: unknown}[]};
 
 /** The members [after] has a new open tag for (one per update since
@@ -179,8 +190,10 @@ export async function sendTaskMentionedPush(
   send: PushSend,
   input: {
     before: (WithMentions & {id: string; title: string}) | null;
-    after: (WithMentions & {id: string; title: string; updates?: {text: string}[]}) | null;
+    after: (WithMentions & {id: string; title: string; updates?: {id?: string; text: string}[]}) | null;
     actorId: string;
+    /** The edited update that tagged (14/12/2026); null = a new update. */
+    updateId?: string | null;
     site: PushSite;
     routePrefix: '' | '/test';
   },
@@ -190,8 +203,7 @@ export async function sendTaskMentionedPush(
     store,
     send,
     openedMentionIds(input.before, input.after, input.actorId),
-    // The newest update is the one that tagged.
-    taskMentionedMessage(input.after, input.routePrefix, input.after.updates?.[0]?.text ?? null),
+    taskMentionedMessage(input.after, input.routePrefix, mentionPushText(input.after, input.updateId)),
     input.site,
   );
 }

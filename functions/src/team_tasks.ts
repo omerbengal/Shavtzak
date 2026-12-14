@@ -242,8 +242,9 @@ export function parseMentionIds(value: unknown): string[] {
  * [mentions] after update [updateId] of the actor tagged [ids]: every tagged
  * member gets a tag of their own for that update (Omer, 20/11/2026: two
  * updates = two tags, whatever the earlier one's state). The actor may tag
- * themself (Omer, 23/11/2026). An owner needs no tag (the task is theirs):
- * stays highlighted in the text only.
+ * themself (Omer, 23/11/2026). An owner tagged gets a tag too (Omer,
+ * 14/12/2026): the "@ תויגת" push and a place in "מתויגים"; the app gives an
+ * owner no "done" box for it (the task itself is theirs).
  */
 export function addMentions(
   task: TeamTaskDoc,
@@ -253,7 +254,6 @@ export function addMentions(
 ): TeamTaskMention[] {
   const mentions = [...task.mentions];
   for (const id of ids) {
-    if (task.ownerIds.includes(id)) continue;
     mentions.push({
       memberId: id,
       updateId,
@@ -896,19 +896,43 @@ function changeLog(
   });
 }
 
-/** A new text for update [updateId], marked edited; its date and writer stay. */
+/**
+ * A new text for update [updateId], marked edited; its date and writer stay.
+ * With [mentionIds] (the task's own log; an app from 14/12/2026 on) the
+ * update's tags become those (Omer, 14/12/2026: tagging while editing): a
+ * member newly tagged gets a tag for this update, as in a new one; a member
+ * no longer tagged loses this update's tag unless it is done. Null (an older
+ * app) = the tags stay as they are.
+ */
 export function editTeamTaskUpdate(
   task: TeamTaskDoc,
   updateId: string,
   text: string,
   ctx: Ctx,
   subtaskId: string | null = null,
+  mentionIds: string[] | null = null,
 ): TeamTaskDoc {
   const trimmed = typeof text === 'string' ? text.trim() : '';
   if (trimmed.length === 0) throw new TaskError(400, 'חובה להזין עדכון');
   if (trimmed.length > MAX_UPDATE_LENGTH) throw new TaskError(400, 'העדכון ארוך מדי');
-  return changeLog(task, subtaskId, updateId, ctx, (log, index) => log.map((entry, i) =>
-    i === index ? {...entry, text: trimmed, editedAt: ctx.now} : entry));
+  const tags = subtaskId == null ? mentionIds : null;
+  const next = changeLog(task, subtaskId, updateId, ctx, (log, index) => log.map((entry, i) => {
+    if (i !== index) return entry;
+    const edited: TaskUpdateEntry = {...entry, text: trimmed, editedAt: ctx.now};
+    if (tags == null) return edited;
+    const {mentionIds: _old, ...rest} = edited;
+    return tags.length > 0 ? {...rest, mentionIds: tags} : rest;
+  }));
+  if (tags == null) return next;
+  const before = task.updates.find((entry) => entry.id === updateId)?.mentionIds ?? [];
+  const kept = next.mentions.filter((mention) =>
+    mention.updateId !== updateId || mention.doneAt != null || tags.includes(mention.memberId));
+  const added = tags.filter((id) => !before.includes(id) &&
+    !kept.some((mention) => mention.updateId === updateId && mention.memberId === id));
+  return finish({
+    ...next,
+    mentions: addMentions({...next, mentions: kept}, updateId, added, ctx),
+  });
 }
 
 export function deleteTeamTaskUpdate(

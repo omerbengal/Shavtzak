@@ -413,5 +413,97 @@ void main() {
       expect(spans.first.text, '@יוסי כהן');
       expect(spans.first.style?.color, mentionColor);
     });
+
+    testWidgets('editing an update: the "@" list works, its tags are kept (14/12/2026)',
+        (tester) async {
+      final logged = buildTeamTask(id: 'a', title: 'להזמין אולם', assigneeIds: ['m1'])
+          .copyWith(owners: [dana], updates: [
+        TaskUpdateEntry(
+          id: 'u1',
+          text: '@מנהלת תבדקי',
+          at: DateTime(2026, 11, 3),
+          byId: 'm1',
+          byName: 'דנה',
+          mentionIds: const ['mgr'],
+        ),
+      ]);
+      final harness = await pumpTeamTasks(tester, user: dana, board: board([logged]));
+      await tester.tap(find.byKey(const Key('team-task-row-a')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('team-task-log-menu-u1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('team-task-log-edit')));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('team-task-log-edit-field'));
+      final controller = tester.widget<TextField>(field).controller!;
+      // The tag it already had is coloured in the field.
+      final before =
+          controller.buildTextSpan(context: tester.element(field), withComposing: false);
+      expect(before.children!.cast<TextSpan>().first.text, '@מנהלת');
+      expect(before.children!.cast<TextSpan>().first.style?.color, mentionColor);
+
+      await tester.enterText(field, '@מנהלת תבדקי עם @יו');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('team-task-mention-suggestions')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('team-task-mention-option-m2')));
+      await tester.pumpAndSettle();
+      expect(controller.text, '@מנהלת תבדקי עם @יוסי כהן ');
+      await tester.tap(find.byKey(const Key('team-task-log-edit-save')));
+      await tester.pumpAndSettle();
+      expect(harness.repository.calls, ['editLog:a:u1:@מנהלת תבדקי עם @יוסי כהן:@mgr,m2']);
+    });
+
+    testWidgets('a tag taken out while editing is sent without it', (tester) async {
+      final logged = buildTeamTask(id: 'a', title: 'להזמין אולם', assigneeIds: ['m1'])
+          .copyWith(owners: [dana], updates: [
+        TaskUpdateEntry(
+          id: 'u1',
+          text: '@יוסי כהן תבדוק',
+          at: DateTime(2026, 11, 3),
+          byId: 'm1',
+          byName: 'דנה',
+          mentionIds: const ['m2'],
+        ),
+      ]);
+      final harness = await pumpTeamTasks(tester, user: dana, board: board([logged]));
+      await tester.tap(find.byKey(const Key('team-task-row-a')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('team-task-log-menu-u1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('team-task-log-edit')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('team-task-log-edit-field')), 'תבדוק');
+      await tester.tap(find.byKey(const Key('team-task-log-edit-save')));
+      await tester.pumpAndSettle();
+      expect(harness.repository.calls, ['editLog:a:u1:תבדוק']);
+    });
+
+    testWidgets('a tagged owner shows in "מתויגים", with no "done" box (14/12/2026)',
+        (tester) async {
+      final tagged = buildTeamTask(id: 'a', title: 'להזמין אולם', assigneeIds: ['m1', 'm2'])
+          .copyWith(owners: [dana, yossi], updates: [
+        TaskUpdateEntry(
+          id: 'u1',
+          text: '@יוסי כהן תבדוק',
+          at: DateTime(2026, 11, 3),
+          byId: 'm1',
+          byName: 'דנה',
+          mentionIds: const ['m2'],
+        ),
+      ], mentions: [
+        TeamTaskMention(memberId: 'm2', updateId: 'u1', byId: 'm1', at: DateTime(2026, 11, 3)),
+      ]);
+      await pumpTeamTasks(tester, user: yossi, board: board([tagged]));
+      // One row in "המשימות שלי": the task he owns, not an @ item.
+      expect(find.byKey(const Key('team-task-row-a')), findsOneWidget);
+      expect(find.byType(MentionDoneBox), findsNothing);
+      await tester.tap(find.byKey(const Key('team-task-row-a')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('team-task-mention-m2')), findsOneWidget);
+      expect(find.text('תויגת'), findsNothing);
+      expect(find.byType(MentionDoneBox), findsNothing);
+      // An owner's tag never waits: no "עוד לא בוצע" on the update.
+      expect(find.byKey(const Key('team-task-log-pending-u1')), findsNothing);
+    });
   });
 }

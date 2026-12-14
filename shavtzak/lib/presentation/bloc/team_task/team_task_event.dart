@@ -139,17 +139,20 @@ class MarkTeamTaskMentionDone extends TeamTaskEvent {
 }
 
 /// A new text for an update of the log: its writer, or a manager in "כל
-/// המשימות" (round 10).
+/// המשימות" (round 10). [mentionIds]: the members tagged in the new text
+/// (14/12/2026: tagging while editing); null leaves the tags as they are.
 class EditTeamTaskUpdate extends TeamTaskEvent {
   final String id;
   final String updateId;
   final String text;
+  final List<String>? mentionIds;
   final CrudActionCompleter? completion;
 
-  const EditTeamTaskUpdate(this.id, this.updateId, this.text, {this.completion});
+  const EditTeamTaskUpdate(this.id, this.updateId, this.text,
+      {this.mentionIds, this.completion});
 
   @override
-  List<Object?> get props => [id, updateId, text];
+  List<Object?> get props => [id, updateId, text, mentionIds];
 }
 
 class DeleteTeamTaskUpdate extends TeamTaskEvent {

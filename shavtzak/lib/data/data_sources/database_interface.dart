@@ -675,7 +675,10 @@ abstract class DatabaseInterface {
 
   /// A new text for update [updateId] of task [id] (with [subtaskId], of that
   /// subtask's log): its writer, or a manager (round 10).
-  Future<void> editTeamTaskUpdate(String id, String updateId, String text, {String? subtaskId});
+  /// [mentionIds]: the update's tags after the edit (14/12/2026); null
+  /// leaves them as they are.
+  Future<void> editTeamTaskUpdate(String id, String updateId, String text,
+      {String? subtaskId, List<String>? mentionIds});
 
   Future<void> deleteTeamTaskUpdate(String id, String updateId, {String? subtaskId});
 

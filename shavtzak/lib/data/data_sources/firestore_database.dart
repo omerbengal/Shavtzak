@@ -2810,12 +2810,13 @@ class FirestoreDatabase implements DatabaseInterface {
 
   @override
   Future<void> editTeamTaskUpdate(String id, String updateId, String text,
-      {String? subtaskId}) async {
+      {String? subtaskId, List<String>? mentionIds}) async {
     await _invokeMutation('teamTask.editUpdate', payload: {
       'id': id,
       'updateId': updateId,
       'text': text,
       if (subtaskId != null) 'subtaskId': subtaskId,
+      if (mentionIds != null) 'mentionIds': mentionIds,
     });
   }
 

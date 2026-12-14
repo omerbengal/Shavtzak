@@ -241,6 +241,33 @@ test('addUpdate with tags: an inactive member is refused; setMentionDone by the 
   );
 });
 
+test('editUpdate with tags (14/12/2026): an inactive member is refused; a new one is tagged', async () => {
+  const store = new MemoryStore();
+  await insert(store);
+  const added = await runTeamTaskOperation(
+    store, 'teamTask.addUpdate', {id: 't1', text: 'לבדוק'}, owner, now);
+  const updateId = added.after?.updates[0].id;
+  await assert.rejects(
+    runTeamTaskOperation(store, 'teamTask.editUpdate',
+      {id: 't1', updateId, text: 'לבדוק @x', mentionIds: ['gone']}, owner, now),
+    status(400, 'חבר צוות לא נמצא'),
+  );
+  await assert.rejects(
+    runTeamTaskOperation(store, 'teamTask.editUpdate',
+      {id: 't1', updateId, text: 'x', mentionIds: 'b'}, owner, now),
+    status(400),
+  );
+  const edited = await runTeamTaskOperation(store, 'teamTask.editUpdate',
+    {id: 't1', updateId, text: 'לבדוק @יוסי', mentionIds: ['b']}, owner, now);
+  assert.deepEqual(edited.after?.mentionIds, ['b']);
+  assert.equal(edited.after?.mentions[0].updateId, updateId);
+  assert.deepEqual(edited.details['mentionIds'], ['b']);
+  // No list (an older app): the tag stays.
+  const plain = await runTeamTaskOperation(store, 'teamTask.editUpdate',
+    {id: 't1', updateId, text: 'לבדוק שוב'}, owner, now);
+  assert.deepEqual(plain.after?.mentionIds, ['b']);
+});
+
 test('insert numbers the task after the counter (מס"ד, 01/12/2026)', async () => {
   const store = new MemoryStore();
   const first = await insert(store);

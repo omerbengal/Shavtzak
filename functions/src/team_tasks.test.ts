@@ -483,8 +483,8 @@ test('an edit with no subtasks key keeps the stored subtasks', () => {
 test('a tag gives the member a mention: not an owner, may write, never changes the status', () => {
   const task = buildNewTeamTask(input({assigneeIds: ['a']}), {now, actor: manager});
   const tagged = appendTeamTaskUpdate(task, 'יוסי תבדוק', {now, actor: ownerA}, null, ['b', 'a']);
-  // a owns the task, so needs no tag; b is tagged.
-  assert.deepEqual(tagged.mentionIds, ['b']);
+  // Both are tagged, the owner too (14/12/2026).
+  assert.deepEqual(tagged.mentionIds, ['b', 'a']);
   assert.deepEqual(tagged.ownerIds, ['a']);
   assert.deepEqual(tagged.updates[0].mentionIds, ['b', 'a']);
   assert.equal(tagged.mentions[0].doneAt, null);
@@ -504,11 +504,59 @@ test('the writer may tag themself (23/11/2026)', () => {
   assert.equal(tagged.mentions[0].byId, 'm-admin');
 });
 
-test('tagging an owner adds no mention', () => {
+test('tagging an owner gives them an open tag too (14/12/2026), still an owner', () => {
   const task = buildNewTeamTask(input({assigneeIds: ['a', 'b']}), {now, actor: manager});
   const tagged = appendTeamTaskUpdate(task, 'דנה', {now, actor: manager}, null, ['a']);
-  assert.deepEqual(tagged.mentionIds, []);
+  assert.deepEqual(tagged.mentionIds, ['a']);
+  assert.equal(tagged.mentions.length, 1);
+  assert.equal(tagged.mentions[0].memberId, 'a');
+  assert.equal(tagged.mentions[0].updateId, tagged.updates[0].id);
+  assert.equal(tagged.mentions[0].doneAt, null);
+  assert.deepEqual(tagged.ownerIds, ['a', 'b']);
   assert.deepEqual(tagged.updates[0].mentionIds, ['a']);
+});
+
+// ---- tagging while editing an update (14/12/2026) ----
+
+test('editing an update with new tags tags them, as a new update does', () => {
+  const task = buildNewTeamTask(input({assigneeIds: ['a', 'b']}), {now, actor: manager});
+  const first = appendTeamTaskUpdate(task, 'לבדוק', {now, actor: ownerA});
+  const id = first.updates[0].id;
+  const edited = editTeamTaskUpdate(first, id, 'לבדוק @c @b', {now: later, actor: ownerA}, null, ['c', 'b']);
+  assert.equal(edited.updates[0].text, 'לבדוק @c @b');
+  assert.deepEqual(edited.updates[0].editedAt, later);
+  assert.deepEqual(edited.updates[0].mentionIds, ['c', 'b']);
+  assert.deepEqual(edited.mentionIds, ['c', 'b']);
+  assert.ok(edited.mentions.every((m) => m.updateId === id && m.doneAt == null && m.byId === 'a'));
+});
+
+test('editing keeps the tags still in it, drops the open ones taken out, keeps done ones', () => {
+  const task = buildNewTeamTask(input({assigneeIds: ['a']}), {now, actor: manager});
+  const tagged = appendTeamTaskUpdate(task, '@b @c @d', {now, actor: ownerA}, null, ['b', 'c', 'd']);
+  const id = tagged.updates[0].id;
+  const done = markTeamTaskMentionDone(tagged, id, '', {now: later, actor: ownerB});
+  // b (done) and c (open) taken out, d stays, e added.
+  const edited = editTeamTaskUpdate(done, id, '@d @e', {now: later, actor: ownerA}, null, ['d', 'e']);
+  const byMember = Object.fromEntries(edited.mentions.map((m) => [m.memberId, m]));
+  assert.deepEqual(Object.keys(byMember).sort(), ['b', 'd', 'e']);
+  assert.notEqual(byMember['b'].doneAt, null);
+  // d's tag is the same one (no second tag for the same update).
+  assert.equal(edited.mentions.filter((m) => m.memberId === 'd').length, 1);
+  assert.deepEqual(byMember['d'].at, now);
+  assert.deepEqual(byMember['e'].at, later);
+  // No tags left in the text: the update has none.
+  const none = editTeamTaskUpdate(edited, id, 'בלי', {now: later, actor: ownerA}, null, []);
+  assert.equal(none.updates.find((u) => u.id === id)?.mentionIds, undefined);
+  assert.deepEqual(none.mentions.map((m) => m.memberId), ['b']);
+});
+
+test('editing with no tag list (an older app) leaves the tags as they are', () => {
+  const task = buildNewTeamTask(input({assigneeIds: ['a']}), {now, actor: manager});
+  const tagged = appendTeamTaskUpdate(task, '@b', {now, actor: ownerA}, null, ['b']);
+  const id = tagged.updates[0].id;
+  const edited = editTeamTaskUpdate(tagged, id, 'שונה', {now: later, actor: ownerA});
+  assert.deepEqual(edited.mentions, tagged.mentions);
+  assert.deepEqual(edited.updates[0].mentionIds, ['b']);
 });
 
 test('marking a tag done closes it and logs a line linked to the tagging update', () => {

@@ -1582,9 +1582,10 @@ class LoggingDatabase implements DatabaseInterface {
 
   @override
   Future<void> editTeamTaskUpdate(String id, String updateId, String text,
-          {String? subtaskId}) =>
+          {String? subtaskId, List<String>? mentionIds}) =>
       _teamTaskWrite('editTeamTaskUpdate', id,
-          () => _inner.editTeamTaskUpdate(id, updateId, text, subtaskId: subtaskId));
+          () => _inner.editTeamTaskUpdate(id, updateId, text,
+              subtaskId: subtaskId, mentionIds: mentionIds));
 
   @override
   Future<void> deleteTeamTaskUpdate(String id, String updateId, {String? subtaskId}) =>

@@ -119,8 +119,8 @@ class TeamTaskRepository {
   Future<void> setMentionDone(String id, String updateId, String text) =>
       _database.setTeamTaskMentionDone(id, updateId, text);
 
-  Future<void> editUpdate(String id, String updateId, String text) =>
-      _database.editTeamTaskUpdate(id, updateId, text);
+  Future<void> editUpdate(String id, String updateId, String text, {List<String>? mentionIds}) =>
+      _database.editTeamTaskUpdate(id, updateId, text, mentionIds: mentionIds);
 
   Future<void> deleteUpdate(String id, String updateId) =>
       _database.deleteTeamTaskUpdate(id, updateId);
