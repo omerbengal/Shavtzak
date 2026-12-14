@@ -12,11 +12,14 @@ import {
   applyTaskEdit,
   buildNewTask,
   canManageTasks,
+  canManageTeamTasks,
   isTaskAssignee,
+  memberManagesTeamTasks,
   parseReorderIds,
   planTaskReorder,
   requireTaskManager,
   requireTaskParticipant,
+  requireTeamTaskManager,
   taskAuditDetails,
   taskFromStored,
 } from './tasks';
@@ -28,25 +31,25 @@ const manager: TaskActor = {
   memberId: 'm-admin',
   name: 'מנהל',
   isAdmin: true,
-  canManageTasks: false,
+  canManageTasks: false, canManageTeamTasks: false,
 };
 const flagged: TaskActor = {
   memberId: 'm-flag',
   name: 'רכזת',
   isAdmin: false,
-  canManageTasks: true,
+  canManageTasks: true, canManageTeamTasks: true,
 };
 const assignee: TaskActor = {
   memberId: 'm1',
   name: 'דנה',
   isAdmin: false,
-  canManageTasks: false,
+  canManageTasks: false, canManageTeamTasks: false,
 };
 const outsider: TaskActor = {
   memberId: 'm9',
   name: 'אורח',
   isAdmin: false,
-  canManageTasks: false,
+  canManageTasks: false, canManageTeamTasks: false,
 };
 
 function baseInput(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -92,6 +95,34 @@ test('an admin and a flagged member can manage tasks; a plain member cannot', ()
 test('requireTaskManager rejects a plain member with 403', () => {
   assertTaskError(() => requireTaskManager(assignee), 403);
   requireTaskManager(flagged);
+});
+
+// The two switches are separate (14/12/2026): דו יומי and team tasks.
+const duYomiOnly: TaskActor = {
+  memberId: 'm-dy', name: 'דו יומי', isAdmin: false, canManageTasks: true, canManageTeamTasks: false,
+};
+const teamOnly: TaskActor = {
+  memberId: 'm-tt', name: 'צוות', isAdmin: false, canManageTasks: false, canManageTeamTasks: true,
+};
+
+test('the דו יומי switch does not manage team tasks, and the other way round', () => {
+  assert.equal(canManageTasks(duYomiOnly), true);
+  assert.equal(canManageTeamTasks(duYomiOnly), false);
+  assert.equal(canManageTasks(teamOnly), false);
+  assert.equal(canManageTeamTasks(teamOnly), true);
+  assert.equal(canManageTeamTasks(manager), true);
+  assertTaskError(() => requireTeamTaskManager(duYomiOnly), 403);
+  assertTaskError(() => requireTaskManager(teamOnly), 403);
+  requireTeamTaskManager(teamOnly);
+  requireTeamTaskManager(manager);
+});
+
+test('memberManagesTeamTasks: a member stored before the split keeps the old switch', () => {
+  assert.equal(memberManagesTeamTasks({canManageTasks: true}), true);
+  assert.equal(memberManagesTeamTasks({canManageTasks: false}), false);
+  assert.equal(memberManagesTeamTasks({}), false);
+  assert.equal(memberManagesTeamTasks({canManageTasks: true, canManageTeamTasks: false}), false);
+  assert.equal(memberManagesTeamTasks({canManageTasks: false, canManageTeamTasks: true}), true);
 });
 
 test('isTaskAssignee is membership in assigneeIds', () => {

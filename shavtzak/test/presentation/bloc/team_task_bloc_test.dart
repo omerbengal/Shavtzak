@@ -217,7 +217,7 @@ void main() {
     expect(repository.viewers, hasLength(1));
     expect(state.all.single.id, 'a');
     // Gaining "ניהול משימות" is a new query.
-    bloc.add(TeamTasksSubscribe(buildMember(id: 'm1', canManageTasks: true)));
+    bloc.add(TeamTasksSubscribe(buildMember(id: 'm1', canManageTeamTasks: true)));
     await pumpEventQueue();
     expect(repository.viewers, hasLength(2));
   });

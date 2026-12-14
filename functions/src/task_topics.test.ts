@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {TaskActor, TaskError} from './tasks';
 import {applyTaskTopicMutation, isLinkedToTopic} from './task_topics';
 
-const manager: TaskActor = {memberId: 'm', name: 'מנהל', isAdmin: false, canManageTasks: true};
-const member: TaskActor = {memberId: 'x', name: 'חבר', isAdmin: false, canManageTasks: false};
+const manager: TaskActor = {memberId: 'm', name: 'מנהל', isAdmin: false, canManageTasks: true, canManageTeamTasks: true};
+const member: TaskActor = {memberId: 'x', name: 'חבר', isAdmin: false, canManageTasks: false, canManageTeamTasks: false};
 const NOW = '2026-11-15T10:00:00.000Z';
 
 test('taskTopic insert/rename/archive/restore', () => {

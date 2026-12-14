@@ -69,7 +69,7 @@ void main() {
 
   test('a manager watches every task', () async {
     final board =
-        await repository.watchBoardFor(buildMember(id: 'm9', canManageTasks: true)).first;
+        await repository.watchBoardFor(buildMember(id: 'm9', canManageTeamTasks: true)).first;
     expect(board.tasks.map((t) => t.id).toSet(), {'mine', 'theirs'});
   });
 

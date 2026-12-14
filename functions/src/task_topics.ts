@@ -5,7 +5,7 @@
 // changed through the `taskTopic.*` mutations by task managers (admins and
 // members with "ניהול משימות"). An archived topic stays on its tasks.
 
-import {TaskActor, TaskError, requireTaskManager} from './tasks';
+import {TaskActor, TaskError, requireTeamTaskManager} from './tasks';
 
 const MAX_NAME_LENGTH = 60;
 
@@ -45,7 +45,7 @@ export function applyTaskTopicMutation(
   nowIso: string,
   actor: TaskActor,
 ): TaskTopicChange {
-  requireTaskManager(actor);
+  requireTeamTaskManager(actor);
   if (operation === 'taskTopic.insert' || operation === 'taskTopic.update') {
     const topic = normalizeTopic(payload['topic'], nowIso);
     const id = topic['id'] as string;

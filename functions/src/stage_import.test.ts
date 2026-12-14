@@ -6,7 +6,7 @@ import {buildStageImport, importEventId, MAX_IMPORT_STAGES, MAX_IMPORT_TASKS} fr
 import {TaskActor, TaskError} from './tasks';
 
 const now = Timestamp.fromMillis(1_800_000_000_000);
-const manager: TaskActor = {memberId: 'm-admin', name: 'מנהל', isAdmin: true, canManageTasks: false};
+const manager: TaskActor = {memberId: 'm-admin', name: 'מנהל', isAdmin: true, canManageTasks: false, canManageTeamTasks: false};
 const ctx = {now, actor: manager};
 const days = ['2026-06-15', '2026-06-16'];
 

@@ -130,3 +130,34 @@ test('teamMemberDocFromJson: canManageTasks defaults to false for a new member',
 
   assert.equal(result['canManageTasks'], false);
 });
+
+// "ניהול משימות צוות" split from canManageTasks (14/12/2026).
+test('teamMemberDocFromJson: an old client keeps the stored canManageTeamTasks', () => {
+  const result = teamMemberDocFromJson(
+    buildAdminEditPayload({canManageTasks: true}),
+    {canManageTasks: true, canManageTeamTasks: false},
+  );
+  assert.equal(result['canManageTeamTasks'], false);
+});
+
+test('teamMemberDocFromJson: canManageTeamTasks follows canManageTasks when never stored', () => {
+  const result = teamMemberDocFromJson(buildAdminEditPayload(), {canManageTasks: true});
+  assert.equal(result['canManageTeamTasks'], true);
+  const fresh = teamMemberDocFromJson(buildAdminEditPayload());
+  assert.equal(fresh['canManageTeamTasks'], false);
+});
+
+test('teamMemberDocFromJson: the two switches are saved apart', () => {
+  const result = teamMemberDocFromJson(
+    buildAdminEditPayload({canManageTasks: true, canManageTeamTasks: false}),
+    {canManageTasks: true},
+  );
+  assert.equal(result['canManageTasks'], true);
+  assert.equal(result['canManageTeamTasks'], false);
+});
+
+test('applySelfEditableFields: a member cannot grant themselves canManageTeamTasks', () => {
+  const existing = buildExisting({canManageTeamTasks: false});
+  const result = applySelfEditableFields(existing, {...existing, canManageTeamTasks: true, updatedAt: 'ts'});
+  assert.equal(result['canManageTeamTasks'], false);
+});

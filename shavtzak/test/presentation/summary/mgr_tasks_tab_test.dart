@@ -249,7 +249,7 @@ void main() {
 
   testWidgets('a manager gets the same card, editable', (tester) async {
     await pumpTab(tester,
-        size: const Size(1200, 900), as: buildMember(id: 'boss', name: 'בוס', canManageTasks: true));
+        size: const Size(1200, 900), as: buildMember(id: 'boss', name: 'בוס', canManageTeamTasks: true));
     await tester.tap(find.text('להזמין אולם').first);
     await tester.pumpAndSettle();
     expect(find.byType(TeamTaskSheet), findsOneWidget);

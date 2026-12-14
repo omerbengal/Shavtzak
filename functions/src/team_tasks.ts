@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {Timestamp} from 'firebase-admin/firestore';
 import {StageContact, parseContacts, storedContacts} from './stages';
-import {TaskActor, TaskError, canManageTasks, requireTaskManager} from './tasks';
+import {TaskActor, TaskError, canManageTeamTasks, requireTeamTaskManager} from './tasks';
 
 /**
  * Pure transitions for the team tasks ("משימות") screen.
@@ -202,7 +202,7 @@ export function isTeamTaskOwner(
 }
 
 function requireManagerOrOwner(task: TeamTaskDoc, actor: TaskActor): void {
-  if (!canManageTasks(actor) && !isTeamTaskOwner(task, actor)) {
+  if (!canManageTeamTasks(actor) && !isTeamTaskOwner(task, actor)) {
     throw new TaskError(403, 'אין לך הרשאה לעדכן את המשימה');
   }
 }
@@ -217,7 +217,7 @@ export function isTeamTaskMentioned(
 
 /** Writing in the log: a manager, an owner, or a tagged member (19/11/2026). */
 function requireLogWriter(task: TeamTaskDoc, actor: TaskActor): void {
-  if (!canManageTasks(actor) && !isTeamTaskOwner(task, actor) && !isTeamTaskMentioned(task, actor)) {
+  if (!canManageTeamTasks(actor) && !isTeamTaskOwner(task, actor) && !isTeamTaskMentioned(task, actor)) {
     throw new TaskError(403, 'אין לך הרשאה לעדכן את המשימה');
   }
 }
@@ -279,7 +279,7 @@ function findSubtask(task: TeamTaskDoc, subtaskId: string): TeamSubtask {
 
 /** A subtask is changed by a manager or by one of ITS owners. */
 function requireManagerOrSubtaskOwner(subtask: TeamSubtask, actor: TaskActor): void {
-  if (!canManageTasks(actor) && !subtask.assigneeIds.includes(actor.memberId)) {
+  if (!canManageTeamTasks(actor) && !subtask.assigneeIds.includes(actor.memberId)) {
     throw new TaskError(403, 'רק אחראי על תת-המשימה יכול לעדכן אותה');
   }
 }
@@ -611,7 +611,7 @@ function newSubtask(fields: SubtaskFields): TeamSubtask {
 }
 
 export function buildNewTeamTask(input: Record<string, unknown>, ctx: Ctx): TeamTaskDoc {
-  requireTaskManager(ctx.actor);
+  requireTeamTaskManager(ctx.actor);
   const id = input['id'];
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
     throw new TaskError(400, 'מזהה משימה לא תקין');
@@ -644,7 +644,7 @@ export function applyTeamTaskEdit(
   input: Record<string, unknown>,
   ctx: Ctx,
 ): TeamTaskDoc {
-  requireTaskManager(ctx.actor);
+  requireTeamTaskManager(ctx.actor);
   if (input['id'] !== task.id) throw new TaskError(400, 'מזהה משימה לא תואם');
   const fields = parseEditableFields(input);
   const storedById = new Map(task.subtasks.map((subtask) => [subtask.id, subtask]));
@@ -868,7 +868,7 @@ export const MENTION_DONE_PREFIX = '✅';
  * the others' updates only in "כל המשימות" (Omer, round 10).
  */
 function requireUpdateEditor(entry: TaskUpdateEntry, actor: TaskActor): void {
-  if (canManageTasks(actor)) return;
+  if (canManageTeamTasks(actor)) return;
   if (entry.byId.length > 0 && entry.byId === actor.memberId) return;
   throw new TaskError(403, 'אפשר לערוך או למחוק רק עדכון שכתבת');
 }

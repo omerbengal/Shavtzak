@@ -18,7 +18,7 @@ const manager: TaskActor = {
   memberId: 'm-admin',
   name: 'מנהל',
   isAdmin: true,
-  canManageTasks: false,
+  canManageTasks: false, canManageTeamTasks: false,
 };
 
 // A two-day event on 21–22/10/2026, stored the way the app stores events:

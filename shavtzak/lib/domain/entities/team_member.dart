@@ -330,9 +330,15 @@ class TeamMember extends Equatable {
   /// "גישה למסך נוכחות": the event attendance screen (02/12/2026).
   final bool canAccessAttendance;
 
-  // Task management access field
-  final bool
-      canManageTasks; // Whether a non-admin can create, edit and delete tasks
+  /// "ניהול משימות דו יומי": a non-admin creates, edits and deletes the
+  /// דו יומי stages and tasks (admins always can).
+  final bool canManageTasks;
+
+  /// "ניהול משימות צוות" (14/12/2026, split from [canManageTasks]): a
+  /// non-admin sees and edits every team task ("משימות"), topics and
+  /// pending events. A stored member without the field gets the value of
+  /// [canManageTasks] (the two were one switch before).
+  final bool canManageTeamTasks;
 
   // Vehicle info field
   final VehicleInfo? vehicleInfo; // Optional vehicle information
@@ -371,6 +377,7 @@ class TeamMember extends Equatable {
     this.canAccessConstraintsExamining = false,
     this.canAccessAttendance = false,
     this.canManageTasks = false,
+    this.canManageTeamTasks = false,
     this.vehicleInfo,
     this.availableEventIds = const [],
     this.homeCardOrder = const [],
@@ -562,6 +569,7 @@ class TeamMember extends Equatable {
     bool? canAccessConstraintsExamining,
     bool? canAccessAttendance,
     bool? canManageTasks,
+    bool? canManageTeamTasks,
     VehicleInfo? vehicleInfo,
     bool clearVehicleInfo = false,
     List<String>? availableEventIds,
@@ -596,6 +604,7 @@ class TeamMember extends Equatable {
           canAccessConstraintsExamining ?? this.canAccessConstraintsExamining,
       canAccessAttendance: canAccessAttendance ?? this.canAccessAttendance,
       canManageTasks: canManageTasks ?? this.canManageTasks,
+      canManageTeamTasks: canManageTeamTasks ?? this.canManageTeamTasks,
       vehicleInfo: clearVehicleInfo ? null : (vehicleInfo ?? this.vehicleInfo),
       availableEventIds: availableEventIds ?? this.availableEventIds,
       homeCardOrder: homeCardOrder ?? this.homeCardOrder,
@@ -627,6 +636,7 @@ class TeamMember extends Equatable {
         canAccessConstraintsExamining,
         canAccessAttendance,
         canManageTasks,
+        canManageTeamTasks,
         vehicleInfo,
         availableEventIds,
         homeCardOrder,

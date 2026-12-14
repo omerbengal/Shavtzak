@@ -6,8 +6,8 @@ import {TeamTaskStore, runTeamTaskOperation} from './team_task_ops';
 import {__testGetCollections as getCollections} from './index';
 
 const now = Timestamp.fromMillis(1_800_000_000_000);
-const manager: TaskActor = {memberId: 'mgr', name: 'מנהל', isAdmin: true, canManageTasks: false};
-const owner: TaskActor = {memberId: 'a', name: 'דנה', isAdmin: false, canManageTasks: false};
+const manager: TaskActor = {memberId: 'mgr', name: 'מנהל', isAdmin: true, canManageTasks: false, canManageTeamTasks: false};
+const owner: TaskActor = {memberId: 'a', name: 'דנה', isAdmin: false, canManageTasks: false, canManageTeamTasks: false};
 
 class MemoryStore implements TeamTaskStore {
   tasks = new Map<string, Record<string, unknown>>();
@@ -193,7 +193,7 @@ test('editUpdate / deleteUpdate: the writer, or a manager (round 10)', async () 
   assert.deepEqual(edited.after?.updates[0].editedAt, later);
   assert.deepEqual(edited.after?.updates[0].at, now);
   assert.equal(edited.details['oldText'], 'שלי');
-  const other: TaskActor = {memberId: 'b', name: 'יוסי', isAdmin: false, canManageTasks: false};
+  const other: TaskActor = {memberId: 'b', name: 'יוסי', isAdmin: false, canManageTasks: false, canManageTeamTasks: false};
   await assert.rejects(runTeamTaskOperation(store, 'teamTask.deleteUpdate',
     {id: 't1', updateId}, other, now), status(403));
   await assert.rejects(runTeamTaskOperation(store, 'teamTask.deleteUpdate',
@@ -229,7 +229,7 @@ test('addUpdate with tags: an inactive member is refused; setMentionDone by the 
     store, 'teamTask.addUpdate', {id: 't1', text: 'יוסי', mentionIds: ['b']}, owner, now);
   assert.deepEqual(added.after?.mentionIds, ['b']);
   assert.deepEqual(added.details['mentionIds'], ['b']);
-  const tagged: TaskActor = {memberId: 'b', name: 'יוסי', isAdmin: false, canManageTasks: false};
+  const tagged: TaskActor = {memberId: 'b', name: 'יוסי', isAdmin: false, canManageTasks: false, canManageTeamTasks: false};
   const done = await runTeamTaskOperation(store, 'teamTask.setMentionDone',
     {id: 't1', updateId: added.after?.updates[0].id, text: 'בוצע'}, tagged, now);
   assert.equal(done.after?.updates[0].mentionDoneOf, added.after?.updates[0].id);
