@@ -626,6 +626,45 @@ void main() {
       expect(isTaskEvent(buildEvent(name: 'דו יומי', categoryId: 'x')),
           isFalse);
     });
+
+    test('isTaskEvent takes the "דו יומי נשות מגדים" category too', () {
+      expect(duYomiWivesCategoryId, 'c62a12c5-30e6-4633-b267-8ff586428e0a');
+      expect(
+          isTaskEvent(buildEvent(
+              name: 'דו יומי נשות מג״דים', categoryId: duYomiWivesCategoryId)),
+          isTrue);
+      expect(
+          isTaskEvent(buildEvent(
+              name: 'היערכות דו יומי נשות מג״דים',
+              categoryId: duYomiWivesCategoryId)),
+          isFalse);
+      expect(
+          isTaskEvent(buildEvent(
+              name: 'דו יומי נשות מג״דים',
+              categoryId: duYomiWivesCategoryId,
+              isDeactivated: true)),
+          isFalse);
+      // Another real category stays out.
+      expect(
+          isTaskEvent(buildEvent(
+              name: 'דו יומי',
+              categoryId: '858c3eae-7753-49d2-9626-93f13d8f5896')),
+          isFalse);
+    });
+
+    test('taskEvents lists both categories together', () {
+      final regular = buildEvent(id: 'reg', startDate: DateTime(2026, 12, 17));
+      final wives = buildEvent(
+          id: 'wives',
+          name: 'דו יומי נשות מג״דים',
+          categoryId: duYomiWivesCategoryId,
+          startDate: DateTime(2026, 12, 22));
+      final other = buildEvent(
+          id: 'other', categoryId: 'x', startDate: DateTime(2026, 12, 20));
+      final split =
+          taskEvents([wives, other, regular], now: DateTime(2026, 12, 14));
+      expect(split.upcoming.map((e) => e.id), ['reg', 'wives']);
+    });
   });
 
   group('taskEvents', () {
