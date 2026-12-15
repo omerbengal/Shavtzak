@@ -1095,6 +1095,7 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
   bool _canAccessConstraintsExamining = false;
   bool _canAccessAttendance = false;
   bool _canManageTasks = false;
+  bool _canManageTeamTasks = false;
   Map<String, bool> _roleCapabilities = {};
 
   late TeamBloc _teamBloc;
@@ -1134,6 +1135,7 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
           widget.member!.canAccessConstraintsExamining;
       _canAccessAttendance = widget.member!.canAccessAttendance;
       _canManageTasks = widget.member!.canManageTasks;
+      _canManageTeamTasks = widget.member!.canManageTeamTasks;
       _roleCapabilities = Map.from(widget.member!.roleCapabilities);
       _constraints = List.from(widget.member!.constraints);
       _availableEventIds = List.from(widget.member!.availableEventIds);
@@ -1261,6 +1263,7 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
       canAccessConstraintsExamining: _canAccessConstraintsExamining,
       canAccessAttendance: _canAccessAttendance,
       canManageTasks: _canManageTasks,
+      canManageTeamTasks: _canManageTeamTasks,
       constraints: finalConstraints,
       roleCapabilities: _roleCapabilities,
       comments: _commentsController.text.trim(),
@@ -2255,11 +2258,12 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
                                         },
                                       ),
 
-                                      // Task management access switch
+                                      // דו יומי task management switch
                                       SwitchListTile(
-                                        title: const Text('ניהול משימות'),
+                                        title:
+                                            const Text('ניהול משימות דו יומי'),
                                         subtitle: const Text(
-                                          'מאפשר לחבר צוות ליצור, לערוך ולמחוק משימות במסך המשימות',
+                                          'מאפשר לחבר צוות ליצור, לערוך ולמחוק שלבים ומשימות של דו יומי',
                                         ),
                                         value: _canManageTasks,
                                         onChanged: (value) {
@@ -2268,6 +2272,25 @@ class _TeamMemberFormModalState extends State<_TeamMemberFormModal> {
                                               {'on': value});
                                           setState(() {
                                             _canManageTasks = value;
+                                            _isDirty = true;
+                                          });
+                                        },
+                                      ),
+
+                                      // Team tasks ("משימות") management switch
+                                      SwitchListTile(
+                                        title:
+                                            const Text('ניהול משימות צוות'),
+                                        subtitle: const Text(
+                                          'מאפשר לחבר צוות לראות, ליצור, לערוך ולמחוק את כל משימות הצוות',
+                                        ),
+                                        value: _canManageTeamTasks,
+                                        onChanged: (value) {
+                                          Logger.action(
+                                              'toggle:canManageTeamTasks',
+                                              {'on': value});
+                                          setState(() {
+                                            _canManageTeamTasks = value;
                                             _isDirty = true;
                                           });
                                         },

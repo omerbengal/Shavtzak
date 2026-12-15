@@ -210,7 +210,9 @@ class _UserNavigationShellState extends State<UserNavigationShell> {
         if (previous is UserAuthenticated && current is UserAuthenticated) {
           return previous.user.isPermanent != current.user.isPermanent ||
               previous.user.isAdmin != current.user.isAdmin ||
-              previous.user.canManageTasks != current.user.canManageTasks;
+              previous.user.canManageTasks != current.user.canManageTasks ||
+              previous.user.canManageTeamTasks !=
+                  current.user.canManageTeamTasks;
         }
         return previous.runtimeType != current.runtimeType;
       },

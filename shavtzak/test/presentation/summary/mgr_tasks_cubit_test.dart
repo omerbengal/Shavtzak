@@ -16,7 +16,7 @@ void main() {
   test('who reads every task in the managers screen', () {
     expect(canSeeAllTeamTasksInSummary(buildMember()), isFalse);
     expect(canSeeAllTeamTasksInSummary(buildMember(canAccessSummaryScreen: true)), isTrue);
-    expect(canSeeAllTeamTasksInSummary(buildMember(canManageTasks: true)), isTrue);
+    expect(canSeeAllTeamTasksInSummary(buildMember(canManageTeamTasks: true)), isTrue);
     expect(canSeeAllTeamTasksInSummary(buildMember(isAdmin: true)), isTrue);
     // The tasks screen's "כל המשימות" stays for managers only.
     expect(canManageTeamTasks(buildMember(canAccessSummaryScreen: true)), isFalse);

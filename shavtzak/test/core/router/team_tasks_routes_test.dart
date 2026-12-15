@@ -28,7 +28,7 @@ void main() {
 
   group('teamTasksRedirect', () {
     test('a member who is not an admin goes from the admin screen to the tab', () {
-      expect(teamTasksRedirect('/team-tasks', buildMember(canManageTasks: true)),
+      expect(teamTasksRedirect('/team-tasks', buildMember(canManageTeamTasks: true)),
           '/user/team-tasks');
       expect(teamTasksRedirect('/team-tasks', buildMember()), '/user/team-tasks');
     });

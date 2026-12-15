@@ -140,8 +140,10 @@ service cloud.firestore {
 
     // Team tasks ("משימות"). request.auth.uid is the team member's document id
     // (the backend's /auth/login mints the custom token with it). Managers
-    // (admin or "ניהול משימות", read from the member document since
-    // canManageTasks is not a token claim) read every task; any other member
+    // (admin or "ניהול משימות צוות", read from the member document since
+    // canManageTeamTasks is not a token claim; a member stored before the
+    // 14/12/2026 split has no field and keeps canManageTasks) read every
+    // task; any other member
     // reads only the tasks whose ownerIds hold their id, so a non-manager's
     // screen must query `ownerIds array-contains <me>`.
     // Every task, READ ONLY, also for a member with "מסך מנהלים"
@@ -151,7 +153,8 @@ service cloud.firestore {
     // not a data boundary.
     function canReadAllTeamTasks(membersPath) {
       let member = get(/databases/$(database)/documents/$(membersPath)/$(request.auth.uid)).data;
-      return member.isAdmin == true || member.canManageTasks == true
+      return member.isAdmin == true
+        || member.get('canManageTeamTasks', member.get('canManageTasks', false)) == true
         || member.canAccessSummaryScreen == true;
     }
 

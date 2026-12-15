@@ -18,8 +18,9 @@ bool isTeamTaskLate(TeamTask task, DateTime now) {
   return deadline.isBefore(IsraelCalendar.calendarDay(now));
 }
 
-/// Admins and members with "ניהול משימות" see and edit every task.
-bool canManageTeamTasks(TeamMember member) => member.isAdmin || member.canManageTasks;
+/// Admins and members with "ניהול משימות צוות" see and edit every task.
+bool canManageTeamTasks(TeamMember member) =>
+    member.isAdmin || member.canManageTeamTasks;
 
 /// Who reads every task in the "משימות" tab of מסך מנהלים (Omer, 29/11/2026):
 /// a manager, or a member with "מסך מנהלים" (read only; the team tasks

@@ -170,6 +170,7 @@ class UserSelectionBloc extends Bloc<UserSelectionEvent, UserSelectionState> {
             current.canAccessConstraintsExamining ||
         next.canAccessAttendance != current.canAccessAttendance ||
         next.canManageTasks != current.canManageTasks ||
+        next.canManageTeamTasks != current.canManageTeamTasks ||
         next.isPermanent != current.isPermanent ||
         next.isActive != current.isActive ||
         next.isArchived != current.isArchived ||

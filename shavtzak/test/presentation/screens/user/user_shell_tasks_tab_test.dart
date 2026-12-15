@@ -15,7 +15,7 @@ void main() {
     final repository = FakeTeamTaskRepository();
     final bloc = TeamTaskBloc(repository: repository);
     addTearDown(bloc.close);
-    final viewer = buildMember(id: 'm1', canManageTasks: manage);
+    final viewer = buildMember(id: 'm1', canManageTeamTasks: manage);
     bloc.add(TeamTasksSubscribe(viewer));
     await pumpEventQueue();
     repository.controller.add(TeamTaskBoard(tasks: tasks));
@@ -33,11 +33,11 @@ void main() {
     expect(memberShowsTeamTasksTab(dana, const TeamTasksInitial(), currentIndex: 0), isFalse);
   });
 
-  test('tab shown for an owner and for canManageTasks', () async {
+  test('tab shown for an owner and for canManageTeamTasks', () async {
     final owned = await stateFor([buildTeamTask(assigneeIds: ['m1'])]);
     expect(memberShowsTeamTasksTab(dana, owned, currentIndex: 0), isTrue);
     expect(
-      memberShowsTeamTasksTab(buildMember(id: 'm1', canManageTasks: true),
+      memberShowsTeamTasksTab(buildMember(id: 'm1', canManageTeamTasks: true),
           const TeamTasksInitial(), currentIndex: 0),
       isTrue,
     );

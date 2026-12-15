@@ -23,7 +23,14 @@ export type TaskActor = {
   memberId: string;
   name: string | null;
   isAdmin: boolean;
+  /** "ניהול משימות דו יומי": the דו יומי stages and tasks. */
   canManageTasks: boolean;
+  /**
+   * "ניהול משימות צוות" (14/12/2026, split from canManageTasks): team tasks,
+   * their topics and pending events. A member document without the field
+   * takes the value of canManageTasks (the two were one switch before).
+   */
+  canManageTeamTasks: boolean;
 };
 
 export type Subtask = {
@@ -97,6 +104,26 @@ export function isTaskAssignee(
 export function requireTaskManager(actor: TaskActor): void {
   if (!canManageTasks(actor)) {
     throw new TaskError(403, 'אין לך הרשאה לנהל משימות');
+  }
+}
+
+/**
+ * "ניהול משימות צוות" of a stored member document; one stored before the
+ * split (14/12/2026) has no field and keeps the old switch's value.
+ */
+export function memberManagesTeamTasks(member: Record<string, unknown>): boolean {
+  const value = member['canManageTeamTasks'];
+  return typeof value === 'boolean' ? value : member['canManageTasks'] === true;
+}
+
+/** Admins and members with "ניהול משימות צוות": every team task. */
+export function canManageTeamTasks(actor: TaskActor): boolean {
+  return actor.isAdmin || actor.canManageTeamTasks;
+}
+
+export function requireTeamTaskManager(actor: TaskActor): void {
+  if (!canManageTeamTasks(actor)) {
+    throw new TaskError(403, 'אין לך הרשאה לנהל משימות צוות');
   }
 }
 

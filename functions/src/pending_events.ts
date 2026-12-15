@@ -7,7 +7,7 @@
 // `{type: 'pendingEvent', id}`. `pendingEvent.link` moves every task of a
 // placeholder to the real event and removes the placeholder.
 
-import {TaskActor, TaskError, requireTaskManager} from './tasks';
+import {TaskActor, TaskError, requireTeamTaskManager} from './tasks';
 import {TaskTopicChange, applyTaskTopicMutation} from './task_topics';
 
 export const PENDING_EVENT_LIST_OPERATIONS = [
@@ -68,7 +68,7 @@ export function planPendingEventLink(
   actor: TaskActor,
 ): {pendingEventId: string; eventId: string; before: Record<string, unknown>;
     items: Array<Record<string, unknown>>} {
-  requireTaskManager(actor);
+  requireTeamTaskManager(actor);
   const pendingEventId = payload['pendingEventId'];
   const eventId = payload['eventId'];
   if (typeof pendingEventId !== 'string' || pendingEventId.length === 0) {

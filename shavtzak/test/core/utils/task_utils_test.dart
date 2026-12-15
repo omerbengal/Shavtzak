@@ -61,6 +61,8 @@ void main() {
       expect(canManageTasks(buildMember(isAdmin: true)), isTrue);
       expect(canManageTasks(buildMember(canManageTasks: true)), isTrue);
       expect(canManageTasks(buildMember()), isFalse);
+      // "ניהול משימות צוות" alone does not manage דו יומי (14/12/2026).
+      expect(canManageTasks(buildMember(canManageTeamTasks: true)), isFalse);
     });
 
     test('an assignee can update progress on their own task', () {

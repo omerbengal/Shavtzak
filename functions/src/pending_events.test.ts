@@ -8,8 +8,8 @@ import {
 } from './pending_events';
 
 const NOW = '2026-11-16T10:00:00.000Z';
-const manager: TaskActor = {memberId: 'm', name: 'מנהל', isAdmin: false, canManageTasks: true};
-const member: TaskActor = {memberId: 'a', name: 'דנה', isAdmin: false, canManageTasks: false};
+const manager: TaskActor = {memberId: 'm', name: 'מנהל', isAdmin: false, canManageTasks: true, canManageTeamTasks: true};
+const member: TaskActor = {memberId: 'a', name: 'דנה', isAdmin: false, canManageTasks: false, canManageTeamTasks: false};
 const is = (status: number) => (e: unknown) => e instanceof TaskError && e.status === status;
 
 test('pendingEvent insert / rename / delete, managers only', () => {

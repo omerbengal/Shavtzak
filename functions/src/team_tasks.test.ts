@@ -25,11 +25,11 @@ import {
 const now = Timestamp.fromMillis(1_800_000_000_000);
 const later = Timestamp.fromMillis(1_800_000_600_000);
 
-const manager: TaskActor = {memberId: 'm-admin', name: 'מנהל', isAdmin: true, canManageTasks: false};
-const flagged: TaskActor = {memberId: 'm-flag', name: 'רכזת', isAdmin: false, canManageTasks: true};
-const ownerA: TaskActor = {memberId: 'a', name: 'דנה', isAdmin: false, canManageTasks: false};
-const ownerB: TaskActor = {memberId: 'b', name: 'יוסי', isAdmin: false, canManageTasks: false};
-const stranger: TaskActor = {memberId: 'z', name: 'אורח', isAdmin: false, canManageTasks: false};
+const manager: TaskActor = {memberId: 'm-admin', name: 'מנהל', isAdmin: true, canManageTasks: false, canManageTeamTasks: false};
+const flagged: TaskActor = {memberId: 'm-flag', name: 'רכזת', isAdmin: false, canManageTasks: true, canManageTeamTasks: true};
+const ownerA: TaskActor = {memberId: 'a', name: 'דנה', isAdmin: false, canManageTasks: false, canManageTeamTasks: false};
+const ownerB: TaskActor = {memberId: 'b', name: 'יוסי', isAdmin: false, canManageTasks: false, canManageTeamTasks: false};
+const stranger: TaskActor = {memberId: 'z', name: 'אורח', isAdmin: false, canManageTasks: false, canManageTeamTasks: false};
 
 function input(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -102,8 +102,11 @@ test('buildNewTeamTask from an old app with subtasks keeps its own owners', () =
 
 test('buildNewTeamTask refuses a non-manager', () => {
   expectTaskError(() => buildNewTeamTask(input(), {now, actor: ownerA}), 403);
-  // canManageTasks is enough.
+  // "ניהול משימות צוות" is enough.
   assert.equal(buildNewTeamTask(input(), {now, actor: flagged}).id, 't1');
+  // "ניהול משימות דו יומי" alone is not (14/12/2026).
+  const duYomiOnly: TaskActor = {...ownerA, canManageTasks: true, canManageTeamTasks: false};
+  expectTaskError(() => buildNewTeamTask(input(), {now, actor: duYomiOnly}), 403);
 });
 
 test('buildNewTeamTask refuses an empty title', () => {

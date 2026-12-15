@@ -53,9 +53,8 @@ class TeamMemberModel {
       canAccessConstraintsExamining; // Whether team member can access constraints examining flow
   final bool canAccessAttendance; // "גישה למסך נוכחות"
 
-  // Task management access field
-  final bool
-      canManageTasks; // Whether a non-admin can create, edit and delete tasks
+  final bool canManageTasks; // "ניהול משימות דו יומי"
+  final bool canManageTeamTasks; // "ניהול משימות צוות"
 
   // Vehicle info field
   final VehicleInfoModel? vehicleInfo; // Optional vehicle information
@@ -91,6 +90,7 @@ class TeamMemberModel {
     this.canAccessConstraintsExamining = false,
     this.canAccessAttendance = false,
     this.canManageTasks = false,
+    this.canManageTeamTasks = false,
     this.vehicleInfo,
     this.availableEventIds = const [],
     this.homeCardOrder = const [],
@@ -129,6 +129,7 @@ class TeamMemberModel {
       canAccessConstraintsExamining: entity.canAccessConstraintsExamining,
       canAccessAttendance: entity.canAccessAttendance,
       canManageTasks: entity.canManageTasks,
+      canManageTeamTasks: entity.canManageTeamTasks,
       vehicleInfo: entity.vehicleInfo != null
           ? VehicleInfoModel.fromEntity(entity.vehicleInfo!)
           : null,
@@ -163,6 +164,7 @@ class TeamMemberModel {
       canAccessConstraintsExamining: canAccessConstraintsExamining,
       canAccessAttendance: canAccessAttendance,
       canManageTasks: canManageTasks,
+      canManageTeamTasks: canManageTeamTasks,
       vehicleInfo: vehicleInfo?.toEntity(),
       availableEventIds: List<String>.from(availableEventIds),
       homeCardOrder: List<String>.from(homeCardOrder),
@@ -211,6 +213,9 @@ class TeamMemberModel {
 
     // Handle migration - default to false for existing members missing canManageTasks
     final canManageTasks = data['canManageTasks'] as bool? ?? false;
+    // Split from canManageTasks (14/12/2026): missing = the old switch's value.
+    final canManageTeamTasks =
+        data['canManageTeamTasks'] as bool? ?? canManageTasks;
 
     // Handle migration - vehicleInfo is optional, default to null for existing members
     final vehicleInfoData = data['vehicleInfo'] as Map<String, dynamic>?;
@@ -261,6 +266,7 @@ class TeamMemberModel {
       canAccessConstraintsExamining: canAccessConstraintsExamining,
       canAccessAttendance: canAccessAttendance,
       canManageTasks: canManageTasks,
+      canManageTeamTasks: canManageTeamTasks,
       vehicleInfo: vehicleInfo,
       availableEventIds: availableEventIds,
       homeCardOrder: _homeCardOrderFrom(data['homeCardOrder']),
@@ -294,6 +300,7 @@ class TeamMemberModel {
       'canAccessConstraintsExamining': canAccessConstraintsExamining,
       'canAccessAttendance': canAccessAttendance,
       'canManageTasks': canManageTasks,
+      'canManageTeamTasks': canManageTeamTasks,
       'vehicleInfo': vehicleInfo?.toJson(),
       'availableEventIds': availableEventIds,
       'homeCardOrder': homeCardOrder,
@@ -341,6 +348,9 @@ class TeamMemberModel {
 
     // Handle migration - default to false for existing members missing canManageTasks
     final canManageTasks = json['canManageTasks'] as bool? ?? false;
+    // Split from canManageTasks (14/12/2026): missing = the old switch's value.
+    final canManageTeamTasks =
+        json['canManageTeamTasks'] as bool? ?? canManageTasks;
 
     // Handle migration - vehicleInfo is optional, default to null for existing members
     final vehicleInfoData = json['vehicleInfo'] as Map<String, dynamic>?;
@@ -387,6 +397,7 @@ class TeamMemberModel {
       canAccessConstraintsExamining: canAccessConstraintsExamining,
       canAccessAttendance: canAccessAttendance,
       canManageTasks: canManageTasks,
+      canManageTeamTasks: canManageTeamTasks,
       vehicleInfo: vehicleInfo,
       availableEventIds: availableEventIds,
       homeCardOrder: _homeCardOrderFrom(json['homeCardOrder']),
@@ -419,6 +430,7 @@ class TeamMemberModel {
       'canAccessConstraintsExamining': canAccessConstraintsExamining,
       'canAccessAttendance': canAccessAttendance,
       'canManageTasks': canManageTasks,
+      'canManageTeamTasks': canManageTeamTasks,
       'vehicleInfo': vehicleInfo?.toJson(),
       'availableEventIds': availableEventIds,
       'homeCardOrder': homeCardOrder,

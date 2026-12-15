@@ -67,7 +67,8 @@ TaskDueStatus taskDueStatus(TaskItem task, DateTime now) {
 bool isDueSoon(TaskItem task, DateTime now) =>
     _isDueWithin(task, now, taskDueSoonWindow);
 
-/// Whether [user] may create, edit and delete tasks.
+/// Whether [user] may create, edit and delete דו יומי stages and tasks
+/// ("ניהול משימות דו יומי"; team tasks: `canManageTeamTasks`).
 bool canManageTasks(TeamMember user) => user.isAdmin || user.canManageTasks;
 
 /// Whether [user] may tick subtasks, complete [task] and write its update.

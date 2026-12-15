@@ -43,10 +43,12 @@ void main() {
     });
   });
 
-  test('canManageTeamTasks: admins and "ניהול משימות"', () {
+  test('canManageTeamTasks: admins and "ניהול משימות צוות"', () {
     expect(canManageTeamTasks(buildMember(isAdmin: true)), isTrue);
-    expect(canManageTeamTasks(buildMember(canManageTasks: true)), isTrue);
+    expect(canManageTeamTasks(buildMember(canManageTeamTasks: true)), isTrue);
     expect(canManageTeamTasks(buildMember()), isFalse);
+    // "ניהול משימות דו יומי" alone does not manage team tasks (14/12/2026).
+    expect(canManageTeamTasks(buildMember(canManageTasks: true)), isFalse);
   });
 
   test('isTeamTaskOwner reads ownerIds', () {
@@ -330,9 +332,10 @@ void main() {
       expect(showTeamTasksTab(buildMember(), const []), isFalse);
     });
 
-    test('tab shown for an owner and for canManageTasks', () {
+    test('tab shown for an owner and for canManageTeamTasks', () {
       expect(showTeamTasksTab(buildMember(), [buildTeamTask()]), isTrue);
-      expect(showTeamTasksTab(buildMember(canManageTasks: true), const []), isTrue);
+      expect(showTeamTasksTab(buildMember(canManageTeamTasks: true), const []), isTrue);
+      expect(showTeamTasksTab(buildMember(canManageTasks: true), const []), isFalse);
       expect(showTeamTasksTab(buildMember(isAdmin: true), const []), isTrue);
     });
 

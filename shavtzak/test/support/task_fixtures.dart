@@ -46,6 +46,7 @@ TeamMember buildMember({
   String name = 'דנה',
   bool isAdmin = false,
   bool canManageTasks = false,
+  bool canManageTeamTasks = false,
   bool isActive = true,
   bool isArchived = false,
   bool isPermanent = false,
@@ -65,6 +66,7 @@ TeamMember buildMember({
     uniqueKey: 'key-$id',
     isAdmin: isAdmin,
     canManageTasks: canManageTasks,
+    canManageTeamTasks: canManageTeamTasks,
     isPermanent: isPermanent,
     canAccessSummaryScreen: canAccessSummaryScreen,
   );

@@ -81,6 +81,7 @@ import {
   buildNewTask,
   parseReorderIds,
   planTaskReorder,
+  memberManagesTeamTasks,
   requireTaskManager,
   requireTaskParticipant,
   taskAuditDetails,
@@ -716,6 +717,7 @@ function taskActorFrom(actor: ActorContext): TaskActor {
     name: typeof actor.member['name'] === 'string' ? actor.member['name'] : null,
     isAdmin: actor.isAdmin,
     canManageTasks: actor.member['canManageTasks'] === true,
+    canManageTeamTasks: memberManagesTeamTasks(actor.member),
   };
 }
 
@@ -3147,6 +3149,10 @@ function teamMemberDocFromJson(member: Record<string, unknown>, existing?: Recor
     // before this flag existed saves the member without it, and must not
     // silently revoke task-manager access.
     canManageTasks: member['canManageTasks'] ?? existing?.['canManageTasks'] ?? false,
+    // Split from canManageTasks (14/12/2026). An old build omits it: keep the
+    // stored value, else follow canManageTasks (it held both before).
+    canManageTeamTasks: member['canManageTeamTasks'] ?? existing?.['canManageTeamTasks']
+      ?? member['canManageTasks'] ?? existing?.['canManageTasks'] ?? false,
     // Same fallback: a build from before "גישה למסך נוכחות" saves without it.
     canAccessAttendance: member['canAccessAttendance'] ?? existing?.['canAccessAttendance'] ?? false,
     vehicleInfo: member['vehicleInfo'] ?? null,

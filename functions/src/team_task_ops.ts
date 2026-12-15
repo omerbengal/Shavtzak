@@ -1,5 +1,5 @@
 import {Timestamp} from 'firebase-admin/firestore';
-import {TaskActor, TaskError, requireTaskManager} from './tasks';
+import {TaskActor, TaskError, requireTeamTaskManager} from './tasks';
 import {
   TeamTaskDoc,
   appendTeamTaskUpdate,
@@ -163,7 +163,7 @@ export async function runTeamTaskOperation(
       return {entityId: numbered.id, before: null, after: numbered, details: {}};
     }
     case 'teamTask.update': {
-      requireTaskManager(actor);
+      requireTeamTaskManager(actor);
       const input = requireTaskObject(payload['task']);
       const before = await loadTask(store, requireId(input['id'], 'task.id'));
       const next = applyTeamTaskEdit(before, input, ctx);
@@ -180,7 +180,7 @@ export async function runTeamTaskOperation(
       return {entityId: next.id, before, after: next, details: {}};
     }
     case 'teamTask.delete': {
-      requireTaskManager(actor);
+      requireTeamTaskManager(actor);
       const before = await loadTask(store, requireId(payload['id'], 'id'));
       await store.deleteTask(before.id);
       return {entityId: before.id, before, after: null, details: {}};
