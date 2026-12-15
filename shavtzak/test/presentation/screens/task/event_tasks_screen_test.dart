@@ -223,6 +223,31 @@ void main() {
       expect(find.byKey(const ValueKey('nav_logout_button')), findsNothing);
     });
 
+    testWidgets('on the admins\' own screen the bar has a home button that '
+        'goes home; the tab has none', (tester) async {
+      await pumpScreen(tester, user: dana, tasks: [mine]);
+      expect(find.byKey(const Key('tasks-home')), findsNothing);
+
+      await pumpScreen(
+        tester,
+        user: admin,
+        tasks: [mine],
+        place: TasksPlace.standalone,
+      );
+      expect(find.byKey(const Key('tasks-home')), findsOneWidget);
+
+      // Searching gives the field the whole bar.
+      await tester.tap(find.byKey(const Key('tasks-search-open')));
+      await tester.pump();
+      expect(find.byKey(const Key('tasks-home')), findsNothing);
+      await tester.tap(find.byKey(const Key('tasks-search-close')));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('tasks-home')));
+      await tester.pumpAndSettle();
+      expect(find.text('דף הבית של המנהלים'), findsOneWidget);
+    });
+
     testWidgets('a long press on the title shows the bug button, in both '
         'places; it copies the log and goes', (tester) async {
       String? copied;

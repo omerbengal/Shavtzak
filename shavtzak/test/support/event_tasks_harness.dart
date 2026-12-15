@@ -38,7 +38,7 @@ class EventTasksHarness {
 }
 
 /// Pumps `/tasks/<eventId>` under a router whose `/tasks` shows the text
-/// 'רשימת האירועים'. The blocs are built here, inside the test's fake-async
+/// 'רשימת האירועים' and `/admin` shows 'דף הבית של המנהלים'. The blocs are built here, inside the test's fake-async
 /// zone: built in setUp, their stream callbacks would run where `pump` never
 /// reaches them.
 ///
@@ -92,6 +92,11 @@ Future<EventTasksHarness> pumpEventTasks(
         routerConfig: GoRouter(
           initialLocation: place.eventRoute(eventId),
           routes: [
+            GoRoute(
+              path: '/admin',
+              builder: (context, state) =>
+                  const Scaffold(body: Text('דף הבית של המנהלים')),
+            ),
             GoRoute(
               path: place.listRoute,
               builder: (context, state) =>

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/debug/logger.dart';
 import '../../../core/debug/search_action_logger.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/services/environment_service.dart';
 import '../../../core/services/task_import_files.dart';
 import '../../../core/theme/app_theme.dart';
@@ -339,12 +340,29 @@ class _EventTasksScreenState extends State<EventTasksScreen>
     );
   }
 
+  void _goHome(TeamMember user) {
+    Logger.action('tap:tasksHome', {'from': 'event'});
+    context.go(
+      '${EnvironmentService.instance.routePrefix}${AppRouter.homeFor(user)}',
+    );
+  }
+
   /// In the tab this is the only bar on the screen, so it carries the member
-  /// shell's settings, home and logout too.
+  /// shell's settings, home and logout too. On the admins' own screen the
+  /// bar carries the home button, as the events list there does.
   PreferredSizeWidget _buildAppBar(Event? event, TeamMember user) {
     final isTab = widget.place == TasksPlace.tab;
     return AppBar(
-      leading: isTab && !_searching ? const MemberSettingsButton() : null,
+      leading: _searching
+          ? null
+          : isTab
+              ? const MemberSettingsButton()
+              : IconButton(
+                  key: const Key('tasks-home'),
+                  tooltip: 'חזרה לדף הבית',
+                  icon: const Icon(Icons.home_outlined),
+                  onPressed: () => _goHome(user),
+                ),
       title: _searching
           ? AppTextField(
               key: const Key('tasks-search'),
