@@ -35,6 +35,10 @@ abstract final class TaskStyle {
   static const Color hiddenChip = Color(0xFF757575);
   static const Color hiddenRow = Color(0xFFE0E0E0);
 
+  // Under a hidden stage's tasks; lighter than its heading, so a task hidden
+  // on its own still stands out among them.
+  static const Color hiddenStageWell = Color(0xFFF0F0F0);
+
   // The day calendar.
   static const double hourHeight = 56;
   static const double hourLabelWidth = 40;

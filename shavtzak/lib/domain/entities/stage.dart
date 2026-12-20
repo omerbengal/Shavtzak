@@ -51,6 +51,11 @@ class Stage extends Equatable {
   final String notes;
   final List<StageContact> contacts;
 
+  /// Hidden with all its tasks: only the managers' editing screen shows it.
+  /// Its tasks keep their own flag, so showing it brings them back as they
+  /// were. Changed only through `stage.setHidden`, never by an edit.
+  final bool isHidden;
+
   final DateTime createdAt;
   final String createdById;
   final DateTime updatedAt;
@@ -66,6 +71,7 @@ class Stage extends Equatable {
     this.hotelLocation = '',
     this.notes = '',
     this.contacts = const [],
+    this.isHidden = false,
     required this.createdAt,
     required this.createdById,
     required this.updatedAt,
@@ -85,6 +91,7 @@ class Stage extends Equatable {
     String? hotelLocation,
     String? notes,
     List<StageContact>? contacts,
+    bool? isHidden,
     DateTime? createdAt,
     String? createdById,
     DateTime? updatedAt,
@@ -102,6 +109,7 @@ class Stage extends Equatable {
       hotelLocation: hotelLocation ?? this.hotelLocation,
       notes: notes ?? this.notes,
       contacts: contacts ?? this.contacts,
+      isHidden: isHidden ?? this.isHidden,
       createdAt: createdAt ?? this.createdAt,
       createdById: createdById ?? this.createdById,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -120,6 +128,7 @@ class Stage extends Equatable {
         hotelLocation,
         notes,
         contacts,
+        isHidden,
         createdAt,
         createdById,
         updatedAt,

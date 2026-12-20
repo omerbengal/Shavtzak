@@ -5,6 +5,7 @@ import 'package:shavtzak/domain/entities/subtask.dart';
 import 'package:shavtzak/domain/entities/task_item.dart';
 import 'package:shavtzak/presentation/screens/task/edit/edit_rules.dart';
 
+import '../../../../support/sample_event.dart';
 import '../../../../support/task_fixtures.dart';
 
 void main() {
@@ -258,5 +259,31 @@ void main() {
       expect(subtasks.map((s) => s.id), ['new0', 'new1']);
       expect(subtasks.every((s) => !s.isDone), isTrue);
     });
+  });
+
+  test('the summary counts what the team sees and names the hidden apart', () {
+    EventTaskBoard boardWith(List<Stage> stages, List<TaskItem> tasks) =>
+        eventTaskBoard(sampleEvent, stages: stages, tasks: tasks);
+    expect(editSummary(boardWith(sampleStages, sampleTasks)),
+        '7 שלבים · 8 משימות');
+    expect(
+      editSummary(boardWith([
+        for (final stage in sampleStages)
+          stage.id == 'ws' ? stage.copyWith(isHidden: true) : stage,
+      ], [
+        for (final task in sampleTasks)
+          task.id == 'dinner-guests' || task.id == 'ws-soon'
+              ? task.copyWith(isHidden: true)
+              : task,
+      ])),
+      '6 שלבים · 2 משימות · מוסתרים: שלב אחד, 6 משימות',
+    );
+    expect(
+      editSummary(boardWith(sampleStages, [
+        for (final task in sampleTasks)
+          task.id == 'ws-soon' ? task.copyWith(isHidden: true) : task,
+      ])),
+      '7 שלבים · 7 משימות · מוסתרים: משימה אחת',
+    );
   });
 }

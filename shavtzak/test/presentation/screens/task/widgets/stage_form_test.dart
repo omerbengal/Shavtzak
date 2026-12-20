@@ -479,6 +479,21 @@ void main() {
       );
     }
   });
+
+  testWidgets('a new stage can be created hidden; an existing one has no box',
+      (tester) async {
+    final form = await openForm(tester, event: oneDay);
+    await tester.enterText(title, 'גיבוי');
+    await tester.ensureVisible(find.byKey(const Key('stage-form-hidden')));
+    await tester.tap(find.byKey(const Key('stage-form-hidden')));
+    await tester.pump();
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+    expect(form.saved.single.isHidden, isTrue);
+
+    await openForm(tester, existing: buildStage(date: DateTime(2026, 10, 20)));
+    expect(find.byKey(const Key('stage-form-hidden')), findsNothing);
+  });
 }
 
 /// The Flutter field inside [finder]: an `AppTextField` (Flutter's own field

@@ -33,6 +33,11 @@ mixin TaskScreenActions<T extends StatefulWidget> on State<T> {
   /// Picking the import file and saving the template; faked in tests.
   TaskImportFiles get importFiles;
 
+  /// Whether this screen shows hidden stages and tasks (only the editing
+  /// screen does). Where it does not, hiding one makes it vanish, so the
+  /// message says where it went.
+  bool get showsHidden;
+
   Future<CrudActionResult> sendTaskEvent(
     TaskEvent Function(CrudActionCompleter completion) build,
   ) {
@@ -61,16 +66,29 @@ mixin TaskScreenActions<T extends StatefulWidget> on State<T> {
       );
   }
 
-  Future<void> createStage(Event event, TeamMember user) {
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> createStage(Event event, TeamMember user) async {
     Logger.action('tap:stageAdd');
-    return showStageFormModal(
+    var savedHidden = false;
+    await showStageFormModal(
       context,
       event: event,
-      onSave: (stage) =>
-          sendTaskEvent((completion) => CreateStage(stage, completion: completion)),
+      onSave: (stage) async {
+        final result = await sendTaskEvent(
+            (completion) => CreateStage(stage, completion: completion));
+        savedHidden = result.isSuccess && stage.isHidden;
+        return result;
+      },
       currentUserId: user.id,
       now: actionTime,
     );
+    if (!mounted || !savedHidden || showsHidden) return;
+    _showMessage('השלב נשמר מוסתר. הוא מופיע רק במסך "עריכה"');
   }
 
   Future<void> editStage(Stage stage, Event event, TeamMember user) {
@@ -204,12 +222,19 @@ mixin TaskScreenActions<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Future<void> deleteStage(Stage stage, int taskCount) {
+  /// [taskCount] is every task of the stage; [hiddenCount] of them do not
+  /// show on this screen, and the warning says so.
+  Future<void> deleteStage(Stage stage, int taskCount, {int hiddenCount = 0}) {
     Logger.action('tap:stageDelete', {'tasks': taskCount});
+    final hidden = hiddenCount == 0
+        ? ''
+        : taskCount == 1
+            ? ' (מוסתרת)'
+            : ' (כולל מוסתרות: $hiddenCount)';
     final tasksLine = switch (taskCount) {
       0 => '',
-      1 => ' תימחק גם המשימה שבו.',
-      _ => ' יימחקו גם $taskCount המשימות שבו.',
+      1 => ' תימחק גם המשימה שבו$hidden.',
+      _ => ' יימחקו גם $taskCount המשימות שבו$hidden.',
     };
     return showConfirmDeleteDialog(
       context,
@@ -221,12 +246,15 @@ mixin TaskScreenActions<T extends StatefulWidget> on State<T> {
     );
   }
 
-  /// Deletes every stage and task of [board]'s event, behind two warnings.
+  /// Deletes every stage and task of [board]'s event, the hidden ones too,
+  /// behind two warnings.
   Future<void> deleteAllStages(EventTaskBoard board) async {
     Logger.action('tap:stagesDeleteAll', {
       'stages': board.stages.length,
       'tasks': board.tasks.length,
     });
+    final anyHidden = board.stages.any((stage) => stage.isHidden) ||
+        board.tasks.any((task) => task.isHidden);
     final first = await showDialog<bool>(
       context: context,
       builder: (context) => Directionality(
@@ -235,7 +263,8 @@ mixin TaskScreenActions<T extends StatefulWidget> on State<T> {
           title: const Text('מחיקת כל השלבים והמשימות'),
           content: Text(
             'למחוק את כל ${board.stages.length} השלבים ואת כל '
-            '${board.tasks.length} המשימות של "${board.event.name}"? '
+            '${board.tasks.length} המשימות של "${board.event.name}"'
+            '${anyHidden ? ', כולל המוסתרים' : ''}? '
             'לא ניתן לשחזר.',
           ),
           actions: [
@@ -270,18 +299,30 @@ mixin TaskScreenActions<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Future<void> createTask(Event event, Stage stage, TeamMember user) {
+  Future<void> createTask(Event event, Stage stage, TeamMember user) async {
     Logger.action('tap:taskAdd');
-    return showTaskFormModal(
+    var savedHidden = false;
+    await showTaskFormModal(
       context,
       event: event,
       stage: stage,
       watchEventAssignees: context.read<TaskRepository>().watchEventAssignees,
-      onSave: (task) =>
-          sendTaskEvent((completion) => CreateTask(task, completion: completion)),
+      onSave: (task) async {
+        final result = await sendTaskEvent(
+            (completion) => CreateTask(task, completion: completion));
+        savedHidden = result.isSuccess && task.isHidden;
+        return result;
+      },
       currentUserId: user.id,
       now: actionTime,
     );
+    if (mounted && savedHidden) _saidTaskHidden();
+  }
+
+  /// After a form saved a task as hidden.
+  void _saidTaskHidden() {
+    if (showsHidden) return;
+    _showMessage('המשימה נשמרה מוסתרת. היא מופיעה רק במסך "עריכה"');
   }
 
   Future<void> editTask(
@@ -289,19 +330,25 @@ mixin TaskScreenActions<T extends StatefulWidget> on State<T> {
     Event event,
     Stage stage,
     TeamMember user,
-  ) {
+  ) async {
     Logger.action('tap:taskEdit');
-    return showTaskFormModal(
+    var savedHidden = false;
+    await showTaskFormModal(
       context,
       existing: existing,
       event: event,
       stage: stage,
       watchEventAssignees: context.read<TaskRepository>().watchEventAssignees,
-      onSave: (task) =>
-          sendTaskEvent((completion) => UpdateTask(task, completion: completion)),
+      onSave: (task) async {
+        final result = await sendTaskEvent(
+            (completion) => UpdateTask(task, completion: completion));
+        savedHidden = result.isSuccess && task.isHidden;
+        return result;
+      },
       currentUserId: user.id,
       now: actionTime,
     );
+    if (mounted && savedHidden) _saidTaskHidden();
   }
 
   Future<void> deleteTask(TaskItem task) {
@@ -354,7 +401,7 @@ mixin TaskScreenActions<T extends StatefulWidget> on State<T> {
     );
   }
 
-  /// Hides [task] from team members, or shows it to them again.
+  /// Hides [task], so only the editing screen shows it, or shows it again.
   Future<void> setHidden(TaskItem task, bool isHidden) async {
     Logger.action('toggle:taskHidden', {'on': isHidden});
     final result = await sendTaskEvent(
@@ -369,13 +416,31 @@ mixin TaskScreenActions<T extends StatefulWidget> on State<T> {
       _showError(result.message ?? 'הפעולה נכשלה. נסו שוב.');
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(isHidden
-            ? 'המשימה הוסתרה מחברי הצוות'
-            : 'המשימה גלויה שוב לחברי הצוות'),
-      ));
+    _showMessage(!isHidden
+        ? 'המשימה גלויה שוב לחברי הצוות'
+        : showsHidden
+            ? 'המשימה הוסתרה. היא מופיעה רק במסך הזה'
+            : 'המשימה הוסתרה. אפשר להציג אותה שוב במסך "עריכה"');
+  }
+
+  /// Hides [stage] with all its tasks, or shows it again.
+  Future<void> setStageHidden(Stage stage, bool isHidden) async {
+    Logger.action('toggle:stageHidden', {'on': isHidden});
+    final result = await sendTaskEvent(
+      (completion) => SetStageHidden(
+        stageId: stage.id,
+        isHidden: isHidden,
+        completion: completion,
+      ),
+    );
+    if (!mounted) return;
+    if (!result.isSuccess) {
+      _showError(result.message ?? 'הפעולה נכשלה. נסו שוב.');
+      return;
+    }
+    _showMessage(isHidden
+        ? 'השלב הוסתר. הוא והמשימות שלו מופיעים רק במסך הזה'
+        : 'השלב גלוי שוב לחברי הצוות');
   }
 
   Future<void> callPhone(String phone) async {

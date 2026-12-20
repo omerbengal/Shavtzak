@@ -3,10 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../../domain/entities/task_item.dart';
 import '../task_style.dart';
 
-/// The "מוסתרת" chip a manager sees next to a hidden task's title. Team
-/// members never get a hidden task, so they never see it.
-class HiddenTaskBadge extends StatelessWidget {
-  const HiddenTaskBadge({super.key});
+/// The chip beside what is hidden, "מוסתרת" for a task and "מוסתר" for a
+/// stage. Only the editing screen shows hidden ones.
+class HiddenBadge extends StatelessWidget {
+  const HiddenBadge.task({super.key}) : label = 'מוסתרת';
+
+  const HiddenBadge.stage({super.key}) : label = 'מוסתר';
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -16,14 +20,14 @@ class HiddenTaskBadge extends StatelessWidget {
         color: TaskStyle.hiddenChip,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.visibility_off, size: 13, color: Colors.white),
-          SizedBox(width: 4),
+          const Icon(Icons.visibility_off, size: 13, color: Colors.white),
+          const SizedBox(width: 4),
           Text(
-            'מוסתרת',
-            style: TextStyle(
+            label,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -34,12 +38,6 @@ class HiddenTaskBadge extends StatelessWidget {
     );
   }
 }
-
-/// A hidden task's row sits on a grey background, so it reads as "not out
-/// yet" at a glance. [Ink] keeps the row's tap ripple visible on it.
-Widget greyIfHidden(TaskItem task, Widget child) => task.isHidden
-    ? Ink(color: TaskStyle.hiddenRow, child: child)
-    : child;
 
 /// The eye button that hides a task or shows it again. The icon is the
 /// task's state, not the action (Omer, msg 6357): a plain eye = visible to

@@ -162,4 +162,19 @@ void main() {
     );
     expect(sources.map((b) => b.event.id), ['old', 'older']);
   });
+
+  test('a stage hidden in the earlier cycle stays hidden', () {
+    final result = copyCycle(
+      EventTaskBoard(
+        event: oldEvent,
+        stages: [day1.copyWith(isHidden: true), day2],
+        tasks: [kept, orphan],
+      ),
+      target: newEvent,
+      members: [dana, yoav],
+      currentUser: boss,
+      now: now,
+    );
+    expect(result.stages.map((entry) => entry.stage.isHidden), [true, false]);
+  });
 }

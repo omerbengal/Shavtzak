@@ -77,6 +77,10 @@ class _FakeTaskRepository extends Fake implements TaskRepository {
   Future<void> updateStage(Stage stage) => _record('updateStage:${stage.id}');
 
   @override
+  Future<void> setStageHidden(String stageId, bool isHidden) =>
+      _record('stageHidden:$stageId:$isHidden');
+
+  @override
   Future<void> deleteStage(String stageId) => _record('deleteStage:$stageId');
 
   @override
@@ -324,6 +328,10 @@ void main() {
           bloc,
           (c) => UpdateStage(buildStage(id: 's1'), completion: c),
         ),
+        await dispatch(
+          bloc,
+          (c) => SetStageHidden(stageId: 's1', isHidden: true, completion: c),
+        ),
         await dispatch(bloc, (c) => DeleteStage('s1', completion: c)),
         await dispatch(
           bloc,
@@ -355,6 +363,7 @@ void main() {
         'hidden:t1:true',
         'insertStage:s1',
         'updateStage:s1',
+        'stageHidden:s1:true',
         'deleteStage:s1',
         'importStages:e1:1',
         'duplicateStage:s1:s3:1',
@@ -715,6 +724,71 @@ void main() {
         'Failed backend mutation task.insert: Missing or invalid task',
       );
       expect(taskErrorMessage(error), 'הפעולה נכשלה. נסו שוב.');
+    });
+  });
+
+  group('hiding shows before the stream brings it back', () {
+    final stage = buildStage(id: 's1', title: 'הקמה');
+    final task = buildTask(id: 't1', stage: stage);
+
+    Future<TaskBloc> loaded() async {
+      final bloc = buildBloc()..add(const LoadTasks());
+      await Future<void>.delayed(Duration.zero);
+      repository.controller.add(TaskBoard(tasks: [task], stages: [stage]));
+      await Future<void>.delayed(Duration.zero);
+      return bloc;
+    }
+
+    Future<void> send(
+      TaskBloc bloc,
+      TaskEvent Function(CrudActionCompleter completion) build,
+    ) async {
+      final completion = CrudActionCompleter();
+      bloc.add(build(completion));
+      await completion.future;
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    TasksLoaded shown(TaskBloc bloc) => bloc.state as TasksLoaded;
+
+    test('a task', () async {
+      final bloc = await loaded();
+      await send(bloc,
+          (c) => SetTaskHidden(taskId: 't1', isHidden: true, completion: c));
+      expect(shown(bloc).tasks.single.isHidden, isTrue);
+      await bloc.close();
+    });
+
+    test('a stage, also with an edit of it still on its way', () async {
+      final bloc = await loaded();
+      // The edit carries the flag as it was; the backend ignores it.
+      await send(
+          bloc,
+          (c) => UpdateStage(stage.copyWith(title: 'הקמה מוקדמת'),
+              completion: c));
+      await send(bloc,
+          (c) => SetStageHidden(stageId: 's1', isHidden: true, completion: c));
+      expect(shown(bloc).stages.single.isHidden, isTrue);
+      expect(shown(bloc).stages.single.title, 'הקמה מוקדמת');
+
+      // The stream catches up with both, then someone else shows it again.
+      final live = stage.copyWith(title: 'הקמה מוקדמת', isHidden: true);
+      repository.controller.add(TaskBoard(tasks: [task], stages: [live]));
+      await Future<void>.delayed(Duration.zero);
+      repository.controller.add(TaskBoard(
+          tasks: [task], stages: [live.copyWith(isHidden: false)]));
+      await Future<void>.delayed(Duration.zero);
+      expect(shown(bloc).stages.single.isHidden, isFalse);
+      await bloc.close();
+    });
+
+    test('a refused hide leaves the stage as it was', () async {
+      final bloc = await loaded();
+      repository.failWith = DatabaseException('אין הרשאה');
+      await send(bloc,
+          (c) => SetStageHidden(stageId: 's1', isHidden: true, completion: c));
+      expect(shown(bloc).stages.single.isHidden, isFalse);
+      await bloc.close();
     });
   });
 }

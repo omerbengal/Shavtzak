@@ -274,4 +274,14 @@ void main() {
     ]);
     expect(diff.hasChanges, isFalse);
   });
+
+  test('a hidden stage is matched, never added again, and stays hidden', () {
+    final stage = buildStage(id: 's1', title: 'קליטה').copyWith(isHidden: true);
+    final diff = diffTaskImport(board([stage], const []), [
+      ImportedStage(stage: fileStage('קליטה', notes: 'חדש'), tasks: const []),
+    ]);
+    expect(diff.plan.stagesToCreate, isEmpty);
+    expect(diff.plan.stageIdsToDelete, isEmpty);
+    expect(diff.plan.stagesToUpdate.single.isHidden, isTrue);
+  });
 }

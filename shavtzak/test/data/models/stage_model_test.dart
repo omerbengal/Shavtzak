@@ -92,6 +92,7 @@ void main() {
         'requirements': 'שולחן',
         'hotelLocation': 'לובי',
         'notes': 'הערה',
+        'isHidden': false,
         'contacts': [
           {'id': 'c1', 'name': 'אבי', 'phone': '050', 'role': ''},
         ],
@@ -103,5 +104,12 @@ void main() {
       expect(payload['startTime'], isNull);
       expect(payload['endTime'], isNull);
     });
+  });
+
+  test('isHidden: missing reads as visible, and goes out with a new stage', () {
+    expect(StageModel.fromMap('s1', fullMap()).isHidden, isFalse);
+    final hidden = StageModel.fromMap('s1', {...fullMap(), 'isHidden': true});
+    expect(hidden.isHidden, isTrue);
+    expect(StageModel.toMutationPayload(hidden)['isHidden'], isTrue);
   });
 }

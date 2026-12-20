@@ -370,6 +370,8 @@ Stage _updatedStage(Stage existing, Stage fromFile, String exportName) {
     hotelLocation: fromFile.hotelLocation,
     notes: fromFile.notes,
     contacts: contacts,
+    // The file has no such column; the backend keeps it either way.
+    isHidden: existing.isHidden,
     createdAt: existing.createdAt,
     createdById: existing.createdById,
     updatedAt: existing.updatedAt,

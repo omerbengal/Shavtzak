@@ -135,10 +135,6 @@ class TaskDetail extends StatelessWidget {
             ),
           ),
         ),
-        if (task.isHidden) ...[
-          const SizedBox(width: 8),
-          HiddenTaskBadge(key: Key('task-detail-hidden-${task.id}')),
-        ],
         if (label != null) ...[
           const SizedBox(width: 8),
           Container(

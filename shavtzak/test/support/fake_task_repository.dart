@@ -115,6 +115,10 @@ class FakeTaskRepository extends Fake implements TaskRepository {
   }
 
   @override
+  Future<void> setStageHidden(String stageId, bool isHidden) =>
+      _record('stageHidden:$stageId:$isHidden');
+
+  @override
   Future<void> deleteStage(String stageId) => _record('deleteStage:$stageId');
 
   @override

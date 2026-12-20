@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Timestamp} from 'firebase-admin/firestore';
 import {
   StageDoc,
+  applySetStageHidden,
   applyStageEdit,
   buildNewStage,
   eventLocalDays,
@@ -329,4 +330,35 @@ test('stageAuditDetails names the stage by its title', () => {
     date: '2026-10-21',
     taskCount: 3,
   });
+});
+
+// ---- hiding ----
+
+test('a new stage is visible unless the payload hides it', () => {
+  assert.equal(buildNewStage(baseInput(), ctx, twoDays).isHidden, false);
+  assert.equal(buildNewStage(baseInput({isHidden: true}), ctx, twoDays).isHidden, true);
+  assert.equal(buildNewStage(baseInput({isHidden: 'yes'}), ctx, twoDays).isHidden, false);
+});
+
+test('a stored stage without isHidden reads as visible', () => {
+  assert.equal(stageFromStored('s1', {title: 'x'}).isHidden, false);
+  assert.equal(stageFromStored('s1', {title: 'x', isHidden: true}).isHidden, true);
+});
+
+test('an edit never changes isHidden, with or without the key', () => {
+  const hidden = buildNewStage(baseInput({isHidden: true}), ctx, twoDays);
+  const edit = {now: later, actor: manager};
+  assert.equal(applyStageEdit(hidden, baseInput({title: 'חדש'}), edit, twoDays).isHidden, true);
+  assert.equal(applyStageEdit(hidden, baseInput({isHidden: false}), edit, twoDays).isHidden, true);
+  const shown = buildNewStage(baseInput(), ctx, twoDays);
+  assert.equal(applyStageEdit(shown, baseInput({isHidden: true}), edit, twoDays).isHidden, false);
+});
+
+test('applySetStageHidden flips only isHidden and stamps updatedAt', () => {
+  const stage = buildNewStage(baseInput(), ctx, twoDays);
+  const hidden = applySetStageHidden(stage, true, {now: later});
+  assert.equal(hidden.isHidden, true);
+  assert.equal(hidden.updatedAt, later);
+  assert.deepEqual({...hidden, isHidden: false, updatedAt: now}, stage);
+  assert.equal(applySetStageHidden(hidden, false, {now: later}).isHidden, false);
 });

@@ -31,6 +31,8 @@ export type StageDoc = {
   hotelLocation: string;
   notes: string;
   contacts: StageContact[];
+  /** Shown only in the managers' editing screen, with all its tasks. */
+  isHidden: boolean;
   createdAt: Timestamp;
   createdById: string;
   updatedAt: Timestamp;
@@ -114,6 +116,7 @@ export function stageFromStored(id: string, raw: Record<string, unknown>): Stage
     hotelLocation: storedString(raw['hotelLocation']) ?? '',
     notes: storedString(raw['notes']) ?? '',
     contacts: storedContacts(raw['contacts']),
+    isHidden: raw['isHidden'] === true,
     createdAt: storedTimestamp(raw['createdAt']) ?? Timestamp.fromMillis(0),
     createdById: storedString(raw['createdById']) ?? '',
     updatedAt: storedTimestamp(raw['updatedAt']) ?? Timestamp.fromMillis(0),
@@ -148,7 +151,10 @@ export function storedContacts(value: unknown): StageContact[] {
 
 // ---- validating a client payload ----
 
-type EditableFields = Omit<StageDoc, 'id' | 'eventId' | 'createdAt' | 'createdById' | 'updatedAt'>;
+type EditableFields = Omit<
+  StageDoc,
+  'id' | 'eventId' | 'isHidden' | 'createdAt' | 'createdById' | 'updatedAt'
+>;
 
 function optionalText(value: unknown, max: number, label: string): string {
   if (value == null) return '';
@@ -261,12 +267,18 @@ export function buildNewStage(
     id,
     eventId,
     ...parseEditableFields(input, eventDays),
+    isHidden: input['isHidden'] === true,
     createdAt: ctx.now,
     createdById: ctx.actor.memberId,
     updatedAt: ctx.now,
   };
 }
 
+/**
+ * An edit, from the app or an Excel update, never changes `isHidden`: only
+ * `stage.setHidden` does, so a client that does not know the flag, or an
+ * edit made on a stale screen, cannot show a hidden stage.
+ */
 export function applyStageEdit(
   existing: StageDoc,
   input: Record<string, unknown>,
@@ -284,4 +296,13 @@ export function applyStageEdit(
     ...parseEditableFields(input, eventDays),
     updatedAt: ctx.now,
   };
+}
+
+/** Hide a stage with all its tasks, or show it again (`stage.setHidden`). */
+export function applySetStageHidden(
+  existing: StageDoc,
+  isHidden: boolean,
+  ctx: Pick<StageContext, 'now'>,
+): StageDoc {
+  return {...existing, isHidden, updatedAt: ctx.now};
 }

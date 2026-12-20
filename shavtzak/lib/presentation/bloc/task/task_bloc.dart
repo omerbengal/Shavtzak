@@ -125,6 +125,10 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
   // back yet. Laid over [_board], so whoever saved sees their edit at once
   // even when the stream is slow, or stuck until a reconnect.
   final EditOverlay<Stage> _stageOverlay = EditOverlay(sameStageEdit);
+
+  // Stage id → hidden, apart from the edits above: `stage.update` never
+  // writes the flag, so an edit carrying an old one would never settle.
+  final EditOverlay<bool> _stageHiddenOverlay = EditOverlay((a, b) => a == b);
   final EditOverlay<TaskItem> _taskOverlay = EditOverlay(sameTaskEdit);
 
   // Saves the backend accepted, each waiting to show up in the stream.
@@ -174,6 +178,24 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
         ),
         onSuccess: () {
           _stageOverlay.sent(stage.id, stage);
+          _emitBoard(emit);
+        },
+      );
+    });
+    on<SetStageHidden>((event, emit) {
+      return _run(
+        event.completion,
+        () => _repository.setStageHidden(event.stageId, event.isHidden),
+        awaited: _AwaitedWrite(
+          'stageHidden',
+          (board) => board.stages.any(
+            (live) =>
+                live.id == event.stageId && live.isHidden == event.isHidden,
+          ),
+          onTimeout: () => _stageHiddenOverlay.failed(event.stageId),
+        ),
+        onSuccess: () {
+          _stageHiddenOverlay.sent(event.stageId, event.isHidden);
           _emitBoard(emit);
         },
       );
@@ -375,6 +397,8 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
           _dropConfirmedProgress(board);
           _stageOverlay
               .reconcile({for (final stage in board.stages) stage.id: stage});
+          _stageHiddenOverlay.reconcile(
+              {for (final stage in board.stages) stage.id: stage.isHidden});
           _taskOverlay
               .reconcile({for (final task in board.tasks) task.id: task});
           _settleAwaited(board);
@@ -400,11 +424,14 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
 
   /// [board] as the screen should show it: with every unconfirmed tick applied.
   TasksLoaded _loaded(TaskBoard board) {
-    final stages = _stageOverlay.isEmpty
+    final stages = _stageOverlay.isEmpty && _stageHiddenOverlay.isEmpty
         ? board.stages
         : [
             for (final stage in board.stages)
-              _stageOverlay.resolve(stage.id, stage),
+              _stageOverlay.resolve(stage.id, stage).copyWith(
+                    isHidden:
+                        _stageHiddenOverlay.resolve(stage.id, stage.isHidden),
+                  ),
           ];
     final stagesById = {for (final stage in stages) stage.id: stage};
     final membersById = {for (final member in board.members) member.id: member};
@@ -430,7 +457,11 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     Map<String, Stage> stagesById,
     Map<String, TeamMember> membersById,
   ) {
-    if (_taskOverlay.isEmpty && _stageOverlay.isEmpty) return task;
+    if (_taskOverlay.isEmpty &&
+        _stageOverlay.isEmpty &&
+        _stageHiddenOverlay.isEmpty) {
+      return task;
+    }
     final edit = _taskOverlay.resolve(task.id, task);
     final shown = identical(edit, task)
         ? task

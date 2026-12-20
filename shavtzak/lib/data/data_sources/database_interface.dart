@@ -588,6 +588,9 @@ abstract class DatabaseInterface {
   /// Replace a stage's editable fields (task managers only)
   Future<void> updateStage(Stage stage);
 
+  /// Hide a stage with all its tasks, or show it again (managers only)
+  Future<void> setStageHidden(String stageId, bool isHidden);
+
   /// Delete a stage and every task under it (task managers only)
   Future<void> deleteStage(String stageId);
 

@@ -22,7 +22,8 @@ bool sameTaskEdit(TaskItem a, TaskItem b) {
       );
 }
 
-/// Whether [a] and [b] carry the same fields `stage.update` writes.
+/// Whether [a] and [b] carry the same fields `stage.update` writes. Not
+/// `isHidden`, which it never changes.
 bool sameStageEdit(Stage a, Stage b) {
   return a.title == b.title &&
       a.date == b.date &&
@@ -67,7 +68,8 @@ class EditOverlay<T> {
 }
 
 /// [live] with the fields a task edit writes taken from [edit]: title,
-/// description, assembly time, assignees and the subtask list.
+/// description, assembly time, assignees, the subtask list and whether it is
+/// hidden.
 ///
 /// Everything else stays as [live] has it, so ticks made meanwhile still show.
 /// A subtask kept by the edit keeps its live tick; a new one starts open.
@@ -87,6 +89,7 @@ TaskItem withTaskEdit(
     assemblyTime: edit.assemblyTime,
     clearAssemblyTime: edit.assemblyTime == null,
     order: edit.order,
+    isHidden: edit.isHidden,
     assigneeIds: edit.assigneeIds,
     assignees: assignees,
     subtasks: [

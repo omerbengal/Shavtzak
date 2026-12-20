@@ -3012,6 +3012,14 @@ class FirestoreDatabase implements DatabaseInterface {
   }
 
   @override
+  Future<void> setStageHidden(String stageId, bool isHidden) async {
+    await _invokeMutation(
+      'stage.setHidden',
+      payload: {'stageId': stageId, 'isHidden': isHidden},
+    );
+  }
+
+  @override
   Future<void> deleteStage(String stageId) async {
     await _invokeMutation('stage.delete', payload: {'stageId': stageId});
   }

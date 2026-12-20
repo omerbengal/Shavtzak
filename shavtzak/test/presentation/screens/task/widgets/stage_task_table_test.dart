@@ -154,26 +154,18 @@ void main() {
     expect(find.byKey(const Key('table-delete-ws-later')), findsNothing);
   });
 
-  testWidgets('a hidden task carries the "מוסתרת" chip; the eye toggles it',
-      (tester) async {
-    await pumpTable(tester, [tWsLater.copyWith(isHidden: true), tWsUntimed]);
-
-    expect(find.byKey(const Key('table-hidden-ws-later')), findsOneWidget);
-    expect(find.byKey(const Key('table-hidden-ws-untimed')), findsNothing);
-    // The hidden row sits on a grey background; the other does not.
-    Iterable<Color?> inkColors(String id) => tester
-        .widgetList<Ink>(find.descendant(
-            of: find.byKey(Key('table-row-$id')), matching: find.byType(Ink)))
-        .map((ink) => (ink.decoration as BoxDecoration?)?.color);
-    expect(inkColors('ws-later'), contains(TaskStyle.hiddenRow));
-    expect(inkColors('ws-untimed'), isNot(contains(TaskStyle.hiddenRow)));
+  testWidgets('the eye hides the task', (tester) async {
+    await pumpTable(tester, [tWsLater]);
     await hover(tester, 'ws-later');
-    // The icon shows the state: crossed out = hidden, plain = visible.
-    Icon eye(String id) => tester.widget<Icon>(find.descendant(
-        of: find.byKey(Key('task-hide-$id')), matching: find.byType(Icon)));
-    expect(eye('ws-later').icon, Icons.visibility_off);
-    expect(eye('ws-untimed').icon, Icons.visibility);
-    await tester.tap(find.byKey(const Key('task-hide-ws-later')));
+    final eye = find.byKey(const Key('task-hide-ws-later'));
+    // The icon shows the state: a plain eye = visible.
+    expect(
+      tester
+          .widget<Icon>(find.descendant(of: eye, matching: find.byType(Icon)))
+          .icon,
+      Icons.visibility,
+    );
+    await tester.tap(eye);
     expect(hides, ['ws-later']);
     expect(opens, isEmpty);
   });

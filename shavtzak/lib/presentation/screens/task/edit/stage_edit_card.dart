@@ -4,6 +4,7 @@ import '../../../../core/utils/task_schedule.dart';
 import '../../../../domain/entities/stage.dart';
 import '../../../../domain/entities/task_item.dart';
 import '../task_style.dart';
+import '../widgets/hidden_task_badge.dart';
 import 'edit_context.dart';
 import 'edit_rules.dart';
 import 'editable_value.dart';
@@ -93,7 +94,9 @@ class _StageEditCardState extends State<StageEditCard> {
                         ? TaskStyle.editHighlight
                         : (dropping
                             ? TaskStyle.editDropTarget
-                            : TaskStyle.editCardHeader),
+                            : (stage.isHidden
+                                ? TaskStyle.hiddenRow
+                                : TaskStyle.editCardHeader)),
                     padding: EdgeInsets.fromLTRB(
                         14, 12, ctx.wide ? 22 : 16, 12),
                     child: _buildHeading(),
@@ -105,7 +108,9 @@ class _StageEditCardState extends State<StageEditCard> {
                   ColoredBox(
                     color: dropping
                         ? TaskStyle.editDropTarget
-                        : TaskStyle.editTaskWell,
+                        : (stage.isHidden
+                            ? TaskStyle.hiddenStageWell
+                            : TaskStyle.editTaskWell),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -164,7 +169,11 @@ class _StageEditCardState extends State<StageEditCard> {
           sheetTitle: 'שם השלב',
           display: Text(
             stage.title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: stage.isHidden ? TaskStyle.faintText : null,
+            ),
           ),
           validate: (value) => validateRequiredText(value, 'שם לשלב'),
           editor: (context, draft, onChanged, onSubmit) => ConstrainedBox(
@@ -177,6 +186,8 @@ class _StageEditCardState extends State<StageEditCard> {
           ),
           onCommit: (value) => _commit(stage.copyWith(title: value.trim())),
         ),
+        if (stage.isHidden)
+          HiddenBadge.stage(key: Key('edit-stage-hidden-${stage.id}')),
         EditableValue<DateTime>(
           key: Key('edit-stage-day-${stage.id}'),
           value: stage.date,
@@ -214,6 +225,22 @@ class _StageEditCardState extends State<StageEditCard> {
           )),
         ),
       ],
+    );
+
+    // The icon is the state, the text the action, as in a task's menu
+    // (msg 6357).
+    final hide = Tooltip(
+      message: stage.isHidden ? 'הצגת השלב לצוות' : 'הסתרת השלב מהצוות',
+      child: TextButton.icon(
+        key: Key('edit-stage-hide-${stage.id}'),
+        onPressed: () => ctx.onToggleStageHidden(stage),
+        style: TextButton.styleFrom(foregroundColor: TaskStyle.editMuted),
+        icon: Icon(
+          stage.isHidden ? Icons.visibility_off : Icons.visibility,
+          size: 18,
+        ),
+        label: Text(stage.isHidden ? 'הצגה' : 'הסתרה'),
+      ),
     );
 
     final delete = TextButton.icon(
@@ -264,12 +291,12 @@ class _StageEditCardState extends State<StageEditCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: line),
-            if (ctx.wide) ...[duplicate, delete]
+            if (ctx.wide) ...[hide, duplicate, delete]
             // On a phone one under the other, to leave the name its room.
             else
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [duplicate, delete],
+                children: [hide, duplicate, delete],
               ),
           ],
         ),

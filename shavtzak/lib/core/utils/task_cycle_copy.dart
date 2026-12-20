@@ -112,6 +112,8 @@ CycleCopy copyCycle(
             role: contact.role,
           ),
       ],
+      // A stage hidden in the earlier cycle stays hidden in the copy.
+      isHidden: stage.isHidden,
       createdAt: now,
       createdById: currentUser.id,
       updatedAt: now,
