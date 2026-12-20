@@ -49,7 +49,22 @@ class FakeTaskRepository extends Fake implements TaskRepository {
   }
 
   @override
-  Future<void> insertTask(TaskItem task) => _record('insert:${task.title}');
+  Future<void> insertTask(TaskItem task) {
+    insertedTasks.add(task);
+    return _record('insert:${task.title}');
+  }
+
+  /// Every task sent to [insertTask], in order.
+  final insertedTasks = <TaskItem>[];
+
+  /// Every stage copy sent to [duplicateStage], in order.
+  final duplicatedStages = <ImportedStage>[];
+
+  @override
+  Future<void> duplicateStage(String sourceStageId, ImportedStage copy) {
+    duplicatedStages.add(copy);
+    return _record('duplicateStage:$sourceStageId');
+  }
 
   /// Every task sent to [updateTask], in order.
   final updatedTasks = <TaskItem>[];

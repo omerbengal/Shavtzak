@@ -598,6 +598,10 @@ abstract class DatabaseInterface {
   /// that has no stages yet. All or nothing.
   Future<void> importStages(String eventId, List<ImportedStage> stages);
 
+  /// Creates [copy], a copy of the stage [sourceStageId] with its tasks, in
+  /// one go. All or nothing. The tasks keep the order of the list.
+  Future<void> duplicateStage(String sourceStageId, ImportedStage copy);
+
   /// Brings an event that has stages in line with an updated import file:
   /// every write of [plan] in one go, all or nothing. Updated tasks keep
   /// their progress.

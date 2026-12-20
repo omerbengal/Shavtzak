@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/debug/logger.dart';
 import '../../../../core/services/task_import_files.dart';
+import '../../../../core/utils/stage_duplicate.dart';
 import '../../../../core/utils/task_edit_overlay.dart';
 import '../../../../core/utils/task_progress.dart';
 import '../../../../core/utils/task_schedule.dart';
@@ -27,6 +28,7 @@ import '../../../widgets/edge_slide_over.dart';
 import 'edit_context.dart';
 import 'event_assignments_quick_view.dart';
 import 'edit_rules.dart';
+import 'stage_duplicate_dialog.dart';
 import 'stage_edit_card.dart';
 
 /// The managers' editing screen of one דו יומי event: every stage as a soft
@@ -318,6 +320,123 @@ class _EventEditScreenState extends State<EventEditScreen>
         ),
       );
 
+  // ---- duplicating ----
+
+  /// A stage or task just copied, to go to once the stream brings it.
+  String? _arrivingId;
+
+  /// Opens the window that copies [stage] as shown, with every task of it,
+  /// also those hidden or left out by a filter.
+  Future<void> _duplicateStage(Stage stage, TeamMember user) async {
+    Logger.action('tap:stageDuplicate');
+    final board = _shown;
+    if (board == null) return;
+    final blocker = duplicateBlocker(board.tasksOf(stage.id));
+    if (blocker != null) {
+      _showError(blocker);
+      return;
+    }
+    StageCopy? saved;
+    // The last copy sent, kept for another press after an answer that never
+    // came: the same choices go out with the same ids, so a save that did
+    // reach the backend is not made twice.
+    (DateTime, String?, String?)? sentFor;
+    StageCopy? sent;
+    await showStageDuplicateDialog(
+      context,
+      stage: stage,
+      days: eventDays(board.event),
+      onDuplicate: (day, start, end) async {
+        if (sentFor != (day, start, end)) {
+          sentFor = (day, start, end);
+          sent = copyStage(
+            stage,
+            tasks: (_shown ?? board).tasksOf(stage.id),
+            day: day,
+            startTime: start,
+            endTime: end,
+            currentUserId: user.id,
+            now: actionTime,
+          );
+        }
+        final copy = sent!;
+        final result = await sendTaskEvent(
+          (completion) =>
+              DuplicateStage(stage.id, copy.copy, completion: completion),
+        );
+        if (result.isSuccess) saved = copy;
+        return result;
+      },
+    );
+    final copy = saved;
+    if (copy == null || !mounted) return;
+    final id = copy.copy.stage.id;
+    setState(() => _arrivingId = id);
+    if (copy.toCheck.isEmpty) return;
+    await showStageCopyReminder(context, copy.toCheck);
+    // The tint faded behind the reminder: show once more which one is new.
+    if (mounted && _arrivingId == null) _reveal(id);
+  }
+
+  Future<void> _duplicateTask(TaskItem task, Stage to, TeamMember user) async {
+    Logger.action('edit:taskDuplicate');
+    final source = _shown?.taskById(task.id) ?? task;
+    final blocker = duplicateBlocker([source]);
+    if (blocker != null) {
+      _showError(blocker);
+      return;
+    }
+    final copy =
+        copyTask(source, to: to, currentUserId: user.id, now: actionTime);
+    final result = await sendTaskEvent(
+      (completion) => CreateTask(copy, completion: completion),
+    );
+    if (!mounted) return;
+    if (!result.isSuccess) {
+      _showError(result.message ?? 'השכפול נכשל. נסו שוב.');
+      return;
+    }
+    setState(() => _arrivingId = copy.id);
+  }
+
+  /// Goes to the copy once [board] has it. A filter that leaves it out is
+  /// cleared first, or there would be nothing to go to.
+  void _checkArrival(EventTaskBoard board) {
+    final id = _arrivingId;
+    if (id == null) return;
+    if (board.stageById(id) == null && board.taskById(id) == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _arrivingId != id) return;
+      _arrivingId = null;
+      if (_keys[id]?.currentContext == null) {
+        _search.clear();
+        setState(() {
+          _query = '';
+          _assigneeFilter = null;
+        });
+      }
+      _reveal(id);
+    });
+  }
+
+  /// Tints [id] and brings its top to the top of the list.
+  void _reveal(String id) {
+    _highlightTimer?.cancel();
+    setState(() => _highlightId = id);
+    _highlightTimer = Timer(TaskStyle.editHighlightFor, () {
+      if (mounted) setState(() => _highlightId = null);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _keys[id]?.currentContext;
+      if (target == null || !target.mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 250),
+        alignment: 0.02,
+      );
+    });
+  }
+
   // ---- building ----
 
   Event? _findEvent(TasksLoaded state) {
@@ -447,6 +566,7 @@ class _EventEditScreenState extends State<EventEditScreen>
 
   Widget _buildLoaded(EventTaskBoard board, TeamMember user) {
     _shown = board;
+    _checkArrival(board);
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= TaskStyle.wideBreakpoint;
       final ctx = EditContext(
@@ -463,6 +583,8 @@ class _EventEditScreenState extends State<EventEditScreen>
         onDeleteTask: deleteTask,
         onToggleHidden: (task) => setHidden(task, !task.isHidden),
         onDeleteStage: deleteStage,
+        onDuplicateStage: (stage) => _duplicateStage(stage, user),
+        onDuplicateTask: (task, to) => _duplicateTask(task, to, user),
         onAddTask: (stage) => createTask(board.event, stage, user),
         highlightId: _highlightId,
         keyFor: _keyFor,

@@ -126,6 +126,7 @@ import {
   stageEventId,
   stageFromStored,
 } from './stages';
+import {buildStageDuplicate} from './stage_duplicate';
 import {buildStageImport, importEventId} from './stage_import';
 import {buildStageSync, syncEventId} from './stage_sync';
 import {buildSlotAnnotationMerge} from './slot_annotations';
@@ -6440,6 +6441,57 @@ async function executeMutation(
         );
       }
       return {ok: true, stageCount: built.stages.length, taskCount: built.tasks.length};
+    }
+
+    case 'stage.duplicate': {
+      // A copy of one stage with all its tasks, in the same event: all or nothing.
+      const taskActor = taskActorFrom(actor);
+      requireTaskManager(taskActor);
+      const eventId = stageEventId(requireStagePayload(payload['stage']));
+      const now = Timestamp.now();
+      const {built, replayed} = await db.runTransaction(async (transaction) => {
+        const eventDays = await readWritableEventDaysInTransaction(
+          transaction,
+          collections,
+          eventId,
+        );
+        const next = buildStageDuplicate(payload, {now, actor: taskActor}, eventDays);
+        await requireStageOfEventInTransaction(
+          transaction,
+          collections,
+          next.sourceStageId,
+          eventId,
+        );
+        // The client retries a request that timed out. If the copy is already
+        // there, the first attempt went through.
+        const own = await transaction.get(
+          db.collection(collections.stages).doc(next.stage.id),
+        );
+        if (own.exists && own.data()?.['eventId'] === eventId) {
+          return {built: next, replayed: true};
+        }
+        await requireTaskAssigneesInTransaction(
+          transaction,
+          collections,
+          [...new Set(next.tasks.flatMap((task) => task.assigneeIds))],
+        );
+        transaction.create(db.collection(collections.stages).doc(next.stage.id), next.stage);
+        for (const task of next.tasks) {
+          transaction.create(db.collection(collections.tasks).doc(task.id), task);
+        }
+        return {built: next, replayed: false};
+      });
+      if (!replayed) {
+        await writeAuditLog(
+          db, collections, actor, operation, 'stage', built.stage.id,
+          stageAuditDetails(built.stage, {
+            sourceStageId: built.sourceStageId,
+            taskCount: built.tasks.length,
+          }),
+          {after: built.stage},
+        );
+      }
+      return {ok: true, taskCount: built.tasks.length};
     }
 
     case 'stage.sync': {

@@ -25,6 +25,8 @@ class EditContext {
     required this.onDeleteTask,
     required this.onToggleHidden,
     required this.onDeleteStage,
+    required this.onDuplicateStage,
+    required this.onDuplicateTask,
     required this.onAddTask,
     required this.highlightId,
     required this.keyFor,
@@ -59,6 +61,12 @@ class EditContext {
   /// Hides the task from team members, or shows it to them again.
   final ValueChanged<TaskItem> onToggleHidden;
   final void Function(Stage stage, int taskCount) onDeleteStage;
+
+  /// Opens the window that copies the stage with all its tasks.
+  final ValueChanged<Stage> onDuplicateStage;
+
+  /// Copies the task into the chosen stage, its own one included.
+  final void Function(TaskItem task, Stage to) onDuplicateTask;
   final ValueChanged<Stage> onAddTask;
 
   /// The task or stage just edited, tinted for a moment.
@@ -92,16 +100,99 @@ Future<Stage?> pickStage(
   BuildContext context, {
   required List<Stage> stages,
   required String currentStageId,
-}) {
-  final byDay = <DateTime, List<Stage>>{};
-  for (final stage in stages) {
-    final day = DateTime(stage.date.year, stage.date.month, stage.date.day);
-    byDay.putIfAbsent(day, () => []).add(stage);
+}) =>
+    showDialog<Stage>(
+      context: context,
+      builder: (context) => _StagePicker(
+        title: 'העברה לשלב אחר',
+        question: 'לאיזה שלב להעביר את המשימה?',
+        stages: stages,
+        currentStageId: currentStageId,
+      ),
+    );
+
+/// The same list for "שכפול": the task's own stage starts chosen, and a
+/// button confirms, so a copy beside the source takes one press.
+Future<Stage?> pickDuplicateStage(
+  BuildContext context, {
+  required List<Stage> stages,
+  required TaskItem task,
+}) =>
+    showDialog<Stage>(
+      context: context,
+      builder: (context) => _StagePicker(
+        title: 'שכפול המשימה "${task.title}"',
+        question: 'לאיזה שלב לשכפל?',
+        stages: stages,
+        currentStageId: task.stageId,
+        confirmLabel: 'שכפול',
+      ),
+    );
+
+class _StagePicker extends StatefulWidget {
+  const _StagePicker({
+    required this.title,
+    required this.question,
+    required this.stages,
+    required this.currentStageId,
+    this.confirmLabel,
+  });
+
+  final String title;
+  final String question;
+  final List<Stage> stages;
+  final String currentStageId;
+
+  /// Null: a tap on a stage is the answer, and the current one cannot be
+  /// tapped. Otherwise a tap marks a stage and this button gives it.
+  final String? confirmLabel;
+
+  @override
+  State<_StagePicker> createState() => _StagePickerState();
+}
+
+class _StagePickerState extends State<_StagePicker> {
+  late String _chosenId = widget.currentStageId;
+  final GlobalKey _currentKey = GlobalKey();
+
+  bool get _confirms => widget.confirmLabel != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_confirms) return;
+    // The stage chosen in advance may be far down the list.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _currentKey.currentContext;
+      if (row != null && row.mounted) {
+        Scrollable.ensureVisible(row, alignment: 0.5);
+      }
+    });
   }
-  final hasOthers = stages.any((stage) => stage.id != currentStageId);
-  return showDialog<Stage>(
-    context: context,
-    builder: (context) => Directionality(
+
+  void _tap(Stage stage) {
+    if (_confirms) {
+      setState(() => _chosenId = stage.id);
+    } else {
+      Navigator.of(context).pop(stage);
+    }
+  }
+
+  void _confirm() => Navigator.of(context).pop(
+        widget.stages.firstWhere((stage) => stage.id == _chosenId),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final byDay = <DateTime, List<Stage>>{};
+    for (final stage in widget.stages) {
+      final day = DateTime(stage.date.year, stage.date.month, stage.date.day);
+      byDay.putIfAbsent(day, () => []).add(stage);
+    }
+    final hasOthers =
+        widget.stages.any((stage) => stage.id != widget.currentStageId);
+    final confirmLabel = widget.confirmLabel;
+    return Directionality(
       textDirection: TextDirection.rtl,
       child: Dialog(
         key: const Key('edit-move-dialog'),
@@ -113,57 +204,78 @@ Future<Stage?> pickStage(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 18, 20, 4),
-                child: Text('העברה לשלב אחר',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                child: Text(widget.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w600)),
               ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Text('לאיזה שלב להעביר את המשימה?',
-                    style: TextStyle(color: TaskStyle.editMuted)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text(widget.question,
+                    style: const TextStyle(color: TaskStyle.editMuted)),
               ),
               const Divider(height: 1, color: TaskStyle.editTaskLine),
               Flexible(
-                child: !hasOthers
+                child: !_confirms && !hasOthers
                     ? const Padding(
                         padding: EdgeInsets.all(20),
                         child: Text('אין שלבים אחרים באירוע'),
                       )
-                    : ListView(
-                        shrinkWrap: true,
+                    : SingleChildScrollView(
                         padding: const EdgeInsets.only(bottom: 6),
-                        children: [
-                          for (final entry in byDay.entries) ...[
-                            _MoveDayHeading(day: entry.key),
-                            for (final stage in entry.value)
-                              _MoveStageOption(
-                                stage: stage,
-                                current: stage.id == currentStageId,
-                              ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final entry in byDay.entries) ...[
+                              _MoveDayHeading(day: entry.key),
+                              for (final stage in entry.value) _option(stage),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
               ),
               const Divider(height: 1, color: TaskStyle.editTaskLine),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: TextButton(
-                    key: const Key('edit-move-cancel'),
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('ביטול'),
-                  ),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      key: const Key('edit-move-cancel'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('ביטול'),
+                    ),
+                    if (confirmLabel != null) ...[
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        key: const Key('edit-duplicate-task-confirm'),
+                        onPressed: _confirm,
+                        child: Text(confirmLabel),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _option(Stage stage) {
+    final current = stage.id == widget.currentStageId;
+    final option = _MoveStageOption(
+      stage: stage,
+      current: current,
+      chosen: _confirms ? stage.id == _chosenId : null,
+      onTap: !_confirms && current ? null : () => _tap(stage),
+    );
+    return current ? KeyedSubtree(key: _currentKey, child: option) : option;
+  }
 }
 
 /// A day's heading in the move list.
@@ -189,26 +301,55 @@ class _MoveDayHeading extends StatelessWidget {
 
 /// One stage in the move list: its time in a fixed column, then its title.
 class _MoveStageOption extends StatelessWidget {
-  const _MoveStageOption({required this.stage, required this.current});
+  const _MoveStageOption({
+    required this.stage,
+    required this.current,
+    required this.onTap,
+    this.chosen,
+  });
 
   final Stage stage;
+
+  /// The task's own stage.
   final bool current;
+
+  /// Whether it is the marked one, in a list that has a confirm button; null
+  /// in one where a tap is the answer.
+  final bool? chosen;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final time = stageTimeLabel(stage);
-    final faded = current ? TaskStyle.editFaint : null;
+    final faded = onTap == null ? TaskStyle.editFaint : null;
+    final chosen = this.chosen;
     return InkWell(
       key: Key('edit-move-to-${stage.id}'),
-      onTap: current ? null : () => Navigator.of(context).pop(stage),
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: TaskStyle.editRowLine)),
+        decoration: BoxDecoration(
+          color: chosen == true ? TaskStyle.editDropTarget : null,
+          border:
+              const Border(bottom: BorderSide(color: TaskStyle.editRowLine)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (chosen != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 10),
+                child: Icon(
+                  chosen
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  key: Key('edit-duplicate-mark-${stage.id}-$chosen'),
+                  size: 20,
+                  color: chosen
+                      ? Theme.of(context).colorScheme.primary
+                      : TaskStyle.editMuted,
+                ),
+              ),
             SizedBox(
               width: 96,
               child: Text(

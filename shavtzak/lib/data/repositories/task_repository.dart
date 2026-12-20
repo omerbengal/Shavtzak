@@ -134,6 +134,10 @@ class TaskRepository {
   Future<void> importStages(String eventId, List<ImportedStage> stages) =>
       _database.importStages(eventId, stages);
 
+  /// Saves [copy] of the stage [sourceStageId] with its tasks, all or nothing.
+  Future<void> duplicateStage(String sourceStageId, ImportedStage copy) =>
+      _database.duplicateStage(sourceStageId, copy);
+
   Future<void> syncStages(String eventId, StageSyncPlan plan) =>
       _database.syncStages(eventId, plan);
 }
