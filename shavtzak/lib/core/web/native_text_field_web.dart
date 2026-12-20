@@ -138,7 +138,8 @@ class _NativeEditableState extends State<NativeEditable> {
 
   // Once per page: the app's font for the page itself (Flutter loads it for
   // its canvas only), and every line block of a multi-line field in the
-  // field's direction, with no gap between lines.
+  // field's direction, with no gap between lines, and the highlight of selected
+  // text in a single-line field.
   static void _addPageStyle() {
     if (_styleAdded) return;
     _styleAdded = true;
@@ -160,7 +161,8 @@ class _NativeEditableState extends State<NativeEditable> {
         '[data-native-ce][dir=rtl]>div,[data-native-ce][dir=rtl]>p'
         '{direction:rtl;text-align:right;}'
         '[data-native-ce][dir=ltr]>div,[data-native-ce][dir=ltr]>p'
-        '{direction:ltr;text-align:left;}';
+        '{direction:ltr;text-align:left;}'
+        '$nativeSelectionCss';
     web.document.head?.appendChild(style);
   }
 

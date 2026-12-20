@@ -117,6 +117,15 @@ void main() {
     });
   });
 
+  test('the selection highlight is only for our own inputs, not the hidden '
+      "input behind Flutter's fields", () {
+    expect(
+      nativeSelectionCss,
+      startsWith('flutter-view input[data-native-field]::selection{'),
+    );
+    expect(nativeSelectionCss, isNot(contains('transparent')));
+  });
+
   test('the field keeps every key but Tab and Escape', () {
     expect(nativeFieldKeepsKey(LogicalKeyboardKey.arrowLeft), isTrue);
     expect(nativeFieldKeepsKey(LogicalKeyboardKey.space), isTrue);

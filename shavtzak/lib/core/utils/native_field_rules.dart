@@ -7,6 +7,17 @@ import 'package:flutter/services.dart';
 /// earlier RTL hack may leave in the text.
 final RegExp _invisible = RegExp('[​‎‏﻿]');
 
+/// The highlight of selected text in a single-line browser field. Flutter's
+/// engine hides the highlight of every `<input>` under `flutter-view`
+/// (`input::selection`, meant for the hidden input behind its own fields,
+/// whose highlight it paints itself), so ours selected and copied with nothing
+/// showing. Only inputs marked `data-native-field`: on Flutter's hidden ones
+/// it would be a second highlight. Several lines are a `<div>`, which the
+/// engine's rule does not touch. The colour is the light blue of macOS.
+const String nativeSelectionCss =
+    'flutter-view input[data-native-field]::selection'
+    '{background-color:#b3d7ff;}';
+
 /// The field's text as the app stores it: invisible marks out, the
 /// browser's non-breaking spaces (a contenteditable turns a typed space at a
 /// line's end into one) back to plain spaces.
