@@ -704,4 +704,273 @@ void main() {
     );
     expect(repo.updatedTasks.single.description, 'מהקבלה');
   });
+
+  // ---- duplicating ----
+
+  Finder field(String key) => find.descendant(
+      of: find.byKey(Key(key)), matching: find.byType(EditableText));
+
+  Future<void> openStageCopy(WidgetTester tester, String id) async {
+    final button = find.byKey(Key('edit-stage-duplicate-$id'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapKey(WidgetTester tester, String key) async {
+    await tester.tap(find.byKey(Key(key)));
+    await tester.pumpAndSettle();
+  }
+
+  /// The stream brings everything the repository was sent.
+  Future<void> arrive(
+    WidgetTester tester,
+    FakeTaskRepository repo, {
+    List<TaskItem>? tasks,
+  }) async {
+    final before = board(tasks);
+    repo.controller.add(TaskBoard(
+      tasks: [
+        ...before.tasks,
+        for (final copy in repo.duplicatedStages) ...copy.tasks,
+        ...repo.insertedTasks,
+      ],
+      events: before.events,
+      stages: [
+        ...before.stages,
+        for (final copy in repo.duplicatedStages) copy.stage,
+      ],
+      members: before.members,
+    ));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  for (final (name, size) in [
+    ('wide', const Size(1280, 900)),
+    ('a phone', const Size(390, 844)),
+  ]) {
+    testWidgets(
+        'a stage is copied with all its tasks, moved by the start '
+        'difference ($name)', (tester) async {
+      final tasks = [
+        for (final task in sampleTasks)
+          task.id == 'ws-soon'
+              ? task.copyWith(
+                  isHidden: true, description: 'מתחילה בשעה 15:30')
+              : task,
+      ];
+      final repo = await pump(tester, size: size, tasks: tasks);
+      await openStageCopy(tester, 'ws');
+      expect(find.text('שכפול השלב "סדנאות"'), findsOneWidget);
+      final note = tester.widget<Text>(
+          find.byKey(const Key('stage-duplicate-shift-note')));
+      expect(note.data, 'שעות ההתייצבות של המשימות יזוזו באותו הפרש');
+      expect(note.style!.fontWeight, FontWeight.bold);
+      expect(note.style!.color, Colors.red.shade700);
+      // Starts from the source's hours.
+      expect(tester.widget<EditableText>(field('edit-start')).controller.text,
+          '14:30');
+      expect(tester.widget<EditableText>(field('edit-end')).controller.text,
+          '17:00');
+      // Only the event's days.
+      await tapKey(tester, 'stage-duplicate-day');
+      expect(find.text('יום שלישי 20/10'), findsWidgets);
+      await tester.tap(find.text('יום רביעי 21/10').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(field('edit-start'), '09:30');
+      await tester.enterText(field('edit-end'), '10:00');
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'stage-duplicate-confirm');
+
+      final copy = repo.duplicatedStages.single;
+      expect(repo.calls.last, 'duplicateStage:ws');
+      expect(copy.stage.title, 'סדנאות');
+      expect(copy.stage.date, sampleWed);
+      expect(copy.stage.startTime, '09:30');
+      expect(copy.stage.endTime, '10:00');
+      expect(
+        {for (final task in copy.tasks) task.title: task.assemblyTime},
+        {
+          'הכנת מצגות לסדנה': '09:00',
+          'הקמת עמדת קפה': '09:15',
+          'הכנת חדר סדנה 2': '10:00',
+          'חלוקת ערכות למשתתפים': '10:45',
+          'החזרת ציוד הסדנה למחסן': null,
+        },
+      );
+      expect(copy.tasks.every((task) => !task.isComplete), isTrue);
+
+      // The reminder is up at once, and stays until it is closed.
+      expect(find.text('השלב שוכפל ✅'), findsOneWidget);
+      expect(find.textContaining('במשימה אחת כתובה שעה'), findsOneWidget);
+      expect(find.textContaining('"מתחילה בשעה 15:30"', findRichText: true),
+          findsOneWidget);
+      await tester.tapAt(const Offset(3, 3));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('stage-copy-reminder')), findsOneWidget);
+
+      await arrive(tester, repo, tasks: tasks);
+      await tapKey(tester, 'stage-copy-reminder-ok');
+      expect(find.byKey(const Key('stage-copy-reminder')), findsNothing);
+      // The screen went to the new stage.
+      final card = find.byKey(Key('edit-stage-${copy.stage.id}'));
+      final top = tester.getTopLeft(card).dy;
+      expect(top, inInclusiveRange(0, size.height / 2));
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the copy takes tasks a filter leaves out, and a filter that '
+      'hides it is cleared', (tester) async {
+    final repo = await pump(tester);
+    // 15:45 is on one task; moved, its copy no longer matches.
+    await tester.enterText(field('edit-search'), '15:45');
+    await tester.pumpAndSettle();
+    expect(find.text('הקמת עמדת קפה'), findsNothing);
+    await openStageCopy(tester, 'ws');
+    await tester.enterText(field('edit-start'), '10:00');
+    await tapKey(tester, 'stage-duplicate-confirm');
+    final copy = repo.duplicatedStages.single;
+    expect(copy.tasks, hasLength(5));
+    // Nothing to check: no reminder.
+    expect(find.byKey(const Key('stage-copy-reminder')), findsNothing);
+    await arrive(tester, repo);
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+    expect(find.byKey(Key('edit-stage-${copy.stage.id}')), findsOneWidget);
+    expect(find.text('הקמת עמדת קפה'), findsNWidgets(2));
+  });
+
+  testWidgets('a time that leaves the day is left empty and listed',
+      (tester) async {
+    final repo = await pump(tester);
+    await openStageCopy(tester, 'ws');
+    await tester.enterText(field('edit-start'), '00:20');
+    await tapKey(tester, 'stage-duplicate-confirm');
+    final times = {
+      for (final task in repo.duplicatedStages.single.tasks)
+        task.title: task.assemblyTime,
+    };
+    expect(times['הכנת מצגות לסדנה'], isNull);
+    expect(times['הקמת עמדת קפה'], '00:05');
+    expect(find.textContaining('במשימה אחת שעת ההתייצבות יצאה מהיממה'),
+        findsOneWidget);
+    expect(find.textContaining('הכנת מצגות לסדנה: ', findRichText: true),
+        findsOneWidget);
+    await tapKey(tester, 'stage-copy-reminder-ok');
+  });
+
+  testWidgets('a stage with no start says the times will not move',
+      (tester) async {
+    await pump(tester);
+    await openStageCopy(tester, 'rooms');
+    expect(find.textContaining('לא יזוזו'), findsOneWidget);
+    await tapKey(tester, 'stage-duplicate-cancel');
+    await openStageCopy(tester, 'ws');
+    expect(find.textContaining('לא יזוזו'), findsNothing);
+    await tester.enterText(field('edit-start'), '');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('לא יזוזו'), findsOneWidget);
+  });
+
+  testWidgets('bad hours and a refusal are shown in the window; trying '
+      'again sends the same copy', (tester) async {
+    final repo = await pump(tester);
+    await openStageCopy(tester, 'ws');
+    await tester.enterText(field('edit-end'), '14:00');
+    await tapKey(tester, 'stage-duplicate-confirm');
+    expect(find.byKey(const Key('stage-duplicate-error')), findsOneWidget);
+    expect(repo.duplicatedStages, isEmpty);
+    await tester.enterText(field('edit-end'), '18:00');
+    repo.failWith = Exception('boom');
+    await tapKey(tester, 'stage-duplicate-confirm');
+    expect(find.byKey(const Key('stage-duplicate-dialog')), findsOneWidget);
+    expect(find.byKey(const Key('stage-duplicate-error')), findsOneWidget);
+    repo.failWith = null;
+    await tapKey(tester, 'stage-duplicate-confirm');
+    expect(find.byKey(const Key('stage-duplicate-dialog')), findsNothing);
+    expect(repo.duplicatedStages, hasLength(2));
+    expect(repo.duplicatedStages[1].stage.id, repo.duplicatedStages[0].stage.id);
+  });
+
+  testWidgets('a task left with nobody stops the copy and is named',
+      (tester) async {
+    final repo = await pump(tester, tasks: [
+      for (final task in sampleTasks)
+        task.id == 'ws-later'
+            ? task.copyWith(assigneeIds: ['gone'], assignees: [])
+            : task,
+    ]);
+    await openStageCopy(tester, 'ws');
+    expect(find.byKey(const Key('stage-duplicate-dialog')), findsNothing);
+    expect(find.textContaining('"חלוקת ערכות למשתתפים". יש לבחור אחראי'),
+        findsOneWidget);
+    expect(repo.duplicatedStages, isEmpty);
+  });
+
+  Future<void> openTaskCopy(WidgetTester tester, String id) async {
+    final menu = find.byKey(Key('edit-task-menu-$id'));
+    await tester.ensureVisible(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'edit-task-duplicate');
+  }
+
+  for (final (name, size) in [
+    ('wide', const Size(1280, 900)),
+    ('a phone', const Size(390, 844)),
+  ]) {
+    testWidgets('a task is copied beside itself with one confirm ($name)',
+        (tester) async {
+      final repo = await pump(tester, size: size);
+      await openTaskCopy(tester, 'ws-soon');
+      // Its own stage is already marked, and in view.
+      expect(find.byKey(const Key('edit-duplicate-mark-ws-true')).hitTestable(),
+          findsOneWidget);
+      await tapKey(tester, 'edit-duplicate-task-confirm');
+      final copy = repo.insertedTasks.single;
+      expect(copy.id, isNot('ws-soon'));
+      expect(copy.stageId, 'ws');
+      expect(copy.title, 'הכנת חדר סדנה 2');
+      expect(copy.assemblyTime, '15:00');
+      expect(copy.assigneeIds, ['m1', 'm2']);
+      expect(copy.subtasks.map((s) => s.title),
+          tWsSoon.subtasks.map((s) => s.title));
+      expect(copy.subtasks.any((s) => s.isDone), isFalse);
+      await arrive(tester, repo);
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(find.text('הכנת חדר סדנה 2'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a task is copied into another stage', (tester) async {
+    final repo = await pump(tester);
+    await openTaskCopy(tester, 'ws-soon');
+    await tapKey(tester, 'edit-move-to-dinner');
+    // A tap only marks it.
+    expect(repo.insertedTasks, isEmpty);
+    expect(find.byKey(const Key('edit-duplicate-mark-dinner-true')),
+        findsOneWidget);
+    await tapKey(tester, 'edit-duplicate-task-confirm');
+    expect(repo.insertedTasks.single.stageId, 'dinner');
+    expect(repo.insertedTasks.single.assemblyTime, '15:00');
+    expect(repo.updatedTasks, isEmpty);
+  });
+
+  testWidgets('cancelling a task copy sends nothing; a refusal is said',
+      (tester) async {
+    final repo = await pump(tester);
+    await openTaskCopy(tester, 'ws-soon');
+    await tapKey(tester, 'edit-move-cancel');
+    expect(repo.insertedTasks, isEmpty);
+    repo.failWith = Exception('boom');
+    await openTaskCopy(tester, 'ws-soon');
+    await tapKey(tester, 'edit-duplicate-task-confirm');
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
 }

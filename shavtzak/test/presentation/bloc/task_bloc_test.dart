@@ -44,6 +44,11 @@ class _FakeTaskRepository extends Fake implements TaskRepository {
   Future<void> insertTask(TaskItem task) => _record('insert:${task.id}');
 
   @override
+  Future<void> duplicateStage(String sourceStageId, ImportedStage copy) =>
+      _record('duplicateStage:$sourceStageId:${copy.stage.id}'
+          ':${copy.tasks.length}');
+
+  @override
   Future<void> updateTask(TaskItem task) => _record('update:${task.id}');
 
   @override
@@ -328,6 +333,15 @@ void main() {
             completion: c,
           ),
         ),
+        await dispatch(
+          bloc,
+          (c) => DuplicateStage(
+            's1',
+            ImportedStage(
+                stage: buildStage(id: 's3'), tasks: [buildTask(id: 't3')]),
+            completion: c,
+          ),
+        ),
       ];
 
       expect(results.every((result) => result.isSuccess), isTrue);
@@ -343,6 +357,7 @@ void main() {
         'updateStage:s1',
         'deleteStage:s1',
         'importStages:e1:1',
+        'duplicateStage:s1:s3:1',
       ]);
       await bloc.close();
     });

@@ -21,4 +21,21 @@ void main() {
     expect((entry['stage'] as Map)['date'], '2026-06-15');
     expect(((entry['tasks'] as List).single as Map)['stageId'], 's1');
   });
+
+  test('a copied stage goes out with its tasks and where it came from', () {
+    final payload = StageImportModel.toDuplicatePayload(
+      's1',
+      ImportedStage(stage: buildStage(id: 's2'), tasks: [
+        buildTask(id: 't2', stageId: 's2').copyWith(isHidden: true),
+        buildTask(id: 't1', stageId: 's2'),
+      ]),
+    );
+
+    expect(payload.keys, unorderedEquals(['sourceStageId', 'stage', 'tasks']));
+    expect(payload['sourceStageId'], 's1');
+    expect((payload['stage'] as Map)['id'], 's2');
+    final tasks = (payload['tasks'] as List).cast<Map>();
+    expect([for (final task in tasks) task['id']], ['t2', 't1']);
+    expect(tasks.first['isHidden'], isTrue);
+  });
 }

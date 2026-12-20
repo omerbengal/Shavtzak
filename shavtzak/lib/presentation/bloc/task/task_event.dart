@@ -33,6 +33,18 @@ class ImportStages extends TaskEvent {
   List<Object?> get props => [eventId, stages];
 }
 
+/// Saves [copy], a copy of the stage [sourceStageId] with all its tasks.
+class DuplicateStage extends TaskEvent {
+  final String sourceStageId;
+  final ImportedStage copy;
+  final CrudActionCompleter? completion;
+
+  const DuplicateStage(this.sourceStageId, this.copy, {this.completion});
+
+  @override
+  List<Object?> get props => [sourceStageId, copy];
+}
+
 /// Brings an event in line with an updated import file.
 class SyncStages extends TaskEvent {
   final String eventId;

@@ -1712,6 +1712,20 @@ class LoggingDatabase implements DatabaseInterface {
       );
 
   @override
+  Future<void> duplicateStage(String sourceStageId, ImportedStage copy) =>
+      _runFuture(
+        op: 'duplicateStage',
+        ctx: {
+          'collection': 'stages',
+          'id': copy.stage.id,
+          'sourceId': sourceStageId,
+          'tasks': copy.tasks.length,
+        },
+        countOf: (_) => null,
+        action: () => _inner.duplicateStage(sourceStageId, copy),
+      );
+
+  @override
   Future<void> syncStages(String eventId, StageSyncPlan plan) => _runFuture(
         op: 'syncStages',
         ctx: {

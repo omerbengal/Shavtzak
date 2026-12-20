@@ -3030,6 +3030,14 @@ class FirestoreDatabase implements DatabaseInterface {
   }
 
   @override
+  Future<void> duplicateStage(String sourceStageId, ImportedStage copy) async {
+    await _invokeMutation(
+      'stage.duplicate',
+      payload: StageImportModel.toDuplicatePayload(sourceStageId, copy),
+    );
+  }
+
+  @override
   Future<void> syncStages(String eventId, StageSyncPlan plan) async {
     await _invokeMutation(
       'stage.sync',

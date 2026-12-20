@@ -173,6 +173,15 @@ class _TaskValues {
             ctx.onToggleHidden(task);
             return;
           }
+          if (choice == 'duplicate') {
+            final to = await pickDuplicateStage(
+              context,
+              stages: ctx.stages,
+              task: task,
+            );
+            if (to != null) ctx.onDuplicateTask(task, to);
+            return;
+          }
           final to = await pickStage(
             context,
             stages: ctx.stages,
@@ -187,6 +196,15 @@ class _TaskValues {
             child: ListTile(
               leading: Icon(Icons.swap_horiz),
               title: Text('העברה לשלב אחר…'),
+              dense: true,
+            ),
+          ),
+          const PopupMenuItem(
+            value: 'duplicate',
+            key: Key('edit-task-duplicate'),
+            child: ListTile(
+              leading: Icon(Icons.content_copy),
+              title: Text('שכפול'),
               dense: true,
             ),
           ),

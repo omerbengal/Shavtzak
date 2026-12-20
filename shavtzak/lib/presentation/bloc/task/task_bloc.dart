@@ -184,6 +184,17 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
         () => _repository.importStages(event.eventId, event.stages),
       ),
     );
+    on<DuplicateStage>(
+      (event, emit) => _run(
+        event.completion,
+        () => _repository.duplicateStage(event.sourceStageId, event.copy),
+        awaited: _AwaitedWrite('stageDuplicate', (board) {
+          final taskIds = {for (final task in board.tasks) task.id};
+          return board.stages.any((stage) => stage.id == event.copy.stage.id) &&
+              event.copy.tasks.every((task) => taskIds.contains(task.id));
+        }),
+      ),
+    );
     on<SyncStages>(
       (event, emit) => _run(
         event.completion,

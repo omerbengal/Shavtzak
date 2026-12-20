@@ -224,6 +224,14 @@ class _StageEditCardState extends State<StageEditCard> {
       label: Text(ctx.wide ? 'מחיקת השלב' : 'מחיקה'),
     );
 
+    final duplicate = TextButton.icon(
+      key: Key('edit-stage-duplicate-${stage.id}'),
+      onPressed: () => ctx.onDuplicateStage(stage),
+      style: TextButton.styleFrom(foregroundColor: TaskStyle.editMuted),
+      icon: const Icon(Icons.content_copy, size: 17),
+      label: const Text('שכפול'),
+    );
+
     final location = _field('מיקום', _textValue(
       id: 'location',
       value: stage.hotelLocation,
@@ -254,7 +262,16 @@ class _StageEditCardState extends State<StageEditCard> {
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [Expanded(child: line), delete],
+          children: [
+            Expanded(child: line),
+            if (ctx.wide) ...[duplicate, delete]
+            // On a phone one under the other, to leave the name its room.
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [duplicate, delete],
+              ),
+          ],
         ),
         const SizedBox(height: 8),
         if (ctx.wide)
