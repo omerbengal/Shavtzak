@@ -201,9 +201,9 @@ void main() {
         incomingExistingHours: _yossiHours,
       );
 
-      expect(inChoice('keepPrevious', '\u206627.10 14:00–23:00\u2069'), findsOneWidget);
-      expect(inChoice('incomingExisting', '\u206628.10 08:00–12:00\u2069'), findsOneWidget);
-      expect(inChoice('eventHours', '\u206627.10 12:00 – 28.10 23:30\u2069'),
+      expect(inChoice('keepPrevious', '\u206727.10 14:00–\u206023:00\u2069'), findsOneWidget);
+      expect(inChoice('incomingExisting', '\u206728.10 08:00–\u206012:00\u2069'), findsOneWidget);
+      expect(inChoice('eventHours', '\u206727.10\u00A0\u200F12:00\u00A0\u200F– 28.10\u00A0\u200F23:30\u2069'),
           findsOneWidget);
     });
   });

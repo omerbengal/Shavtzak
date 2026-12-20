@@ -10,17 +10,28 @@ import 'same_day_assignments.dart';
 
 const String _dash = '–';
 
-/// The hours read left to right wherever they sit (Omer, 06/12/2026: the
-/// start on the LEFT, the end on the RIGHT, in every screen). In a Hebrew
-/// line the bidi algorithm put "20:00–00:00" as 00:00 on the left; a
-/// left-to-right isolate (LRI … PDI) keeps the range's own order and leaves
-/// the text around it (a "שעות מותאמות: " label) right to left.
-String ltrHours(String hours) => '\u2066$hours\u2069';
+/// The hours read right to left wherever they sit, like the Hebrew around
+/// them: the start on the RIGHT, the end on the LEFT, in every screen (Omer,
+/// 20/12/2026, msg 15041; it replaces his start-on-the-left of 06/12/2026).
+/// The right-to-left isolate (RLI … PDI) keeps that order whatever the text
+/// around the range is.
+String rtlHours(String hours) => '\u2067$hours\u2069';
 
-/// One end of a range that carries a Hebrew weekday ("יום ג' 22:00"), kept
-/// whole and right to left (RLI … PDI) inside the range's left-to-right
-/// isolate: without it the weekdays pull the whole range right to left again.
-String _rtlEnd(String end) => '\u2067$end\u2069';
+/// One end of a range across days ("יום ג' 22:00"), never split between two
+/// lines: in a narrow column of the picture the time dropped to the next line
+/// without its day. A no-break space between two numbers ("27.10 22:00")
+/// would glue them into one left-to-right number, hence the right-to-left
+/// mark after it.
+String _whole(String end) => end.replaceAll(' ', '\u00A0\u200F');
+
+/// A range within one day, '14:00–23:00'; the word joiner after the dash keeps
+/// it on one line.
+String _withinDay(DateTime start, DateTime end) =>
+    '${formatWallTime(start)}$_dash\u2060${formatWallTime(end)}';
+
+/// A range across days; the only place it may wrap is after the dash.
+String _acrossDays(String start, String end) =>
+    rtlHours('${_whole('$start $_dash')} ${_whole(end)}');
 
 String _two(int value) => value.toString().padLeft(2, '0');
 
@@ -32,7 +43,7 @@ String formatWallDay(DateTime moment) => '${moment.day}.${moment.month}';
 String formatWallTime(DateTime moment) =>
     '${_two(moment.hour)}:${_two(moment.minute)}';
 
-/// A window as the admin reads it, left to right ([ltrHours]):
+/// A window as the admin reads it, right to left ([rtlHours]):
 /// - '27.10 14:00–23:00' when the start and the end fall on the same day;
 /// - '27.10 14:00 – 28.10 02:00' otherwise.
 ///
@@ -44,10 +55,9 @@ String formatCustomHours(WallInterval window) {
   final sameDay =
       start.year == end.year && start.month == end.month && start.day == end.day;
   if (sameDay) {
-    return ltrHours('${formatWallDay(start)} ${formatWallTime(start)}$_dash'
-        '${formatWallTime(end)}');
+    return rtlHours('${formatWallDay(start)} ${_withinDay(start, end)}');
   }
-  return ltrHours('${formatWallDay(start)} ${formatWallTime(start)} $_dash '
+  return _acrossDays('${formatWallDay(start)} ${formatWallTime(start)}',
       '${formatWallDay(end)} ${formatWallTime(end)}');
 }
 
@@ -68,7 +78,7 @@ String formatCustomHoursByWeekday(WallInterval window, Event event) {
   if (oneDayEvent &&
       calendarDaysBetween(eventDay, start) == 0 &&
       calendarDaysBetween(eventDay, windowDays(window).last) <= 1) {
-    return ltrHours('${formatWallTime(start)}$_dash${formatWallTime(end)}');
+    return rtlHours(_withinDay(start, end));
   }
 
   final withDate = calendarDaysBetween(eventDay, event.endDate) >= 7;
@@ -78,12 +88,10 @@ String formatCustomHoursByWeekday(WallInterval window, Event event) {
   final sameDay =
       start.year == end.year && start.month == end.month && start.day == end.day;
   if (sameDay) {
-    // The weekday stays in the Hebrew flow, the times read left to right.
-    return '${day(start)} '
-        '${ltrHours('${formatWallTime(start)}$_dash${formatWallTime(end)}')}';
+    return '${day(start)} ${rtlHours(_withinDay(start, end))}';
   }
-  return ltrHours('${_rtlEnd('${day(start)} ${formatWallTime(start)}')} $_dash '
-      '${_rtlEnd('${day(end)} ${formatWallTime(end)}')}');
+  return _acrossDays('${day(start)} ${formatWallTime(start)}',
+      '${day(end)} ${formatWallTime(end)}');
 }
 
 /// "יום א'" to "יום ו'", and 'שבת'.

@@ -192,13 +192,13 @@ void main() {
       expect(find.text('אבי לוי · medic'), findsOneWidget);
       expect(ticks(tester), [true, true]);
 
-      final old = tester.widget<Text>(find.text('\u20661.12 14:00–20:00\u2069'));
+      final old = tester.widget<Text>(find.text('\u20671.12 14:00–\u206020:00\u2069'));
       expect(old.style?.decoration, TextDecoration.lineThrough);
-      expect(find.text('← \u20668.12 14:00–20:00\u2069'), findsOneWidget);
+      expect(find.text('← \u20678.12 14:00–\u206020:00\u2069'), findsOneWidget);
       final oldNight =
-          tester.widget<Text>(find.text('\u20661.12 20:00 – 3.12 23:30\u2069'));
+          tester.widget<Text>(find.text('\u20671.12\u00A0\u200F20:00\u00A0\u200F– 3.12\u00A0\u200F23:30\u2069'));
       expect(oldNight.style?.decoration, TextDecoration.lineThrough);
-      expect(find.text('← \u20668.12 20:00 – 10.12 23:30\u2069'), findsOneWidget);
+      expect(find.text('← \u20678.12\u00A0\u200F20:00\u00A0\u200F– 10.12\u00A0\u200F23:30\u2069'), findsOneWidget);
       // Nothing is removed and nothing is dropped until the admin says so.
       expect(find.text('יוסר'), findsNothing);
     });
@@ -225,8 +225,8 @@ void main() {
       expect(find.text('לא יועתק — יקבל/תקבל את שעות האירוע'),
           findsOneWidget);
       // The moved hours of the unticked member are no longer promised.
-      expect(find.text('← \u20668.12 14:00–20:00\u2069'), findsNothing);
-      expect(find.text('← \u20668.12 20:00 – 10.12 23:30\u2069'), findsOneWidget);
+      expect(find.text('← \u20678.12 14:00–\u206020:00\u2069'), findsNothing);
+      expect(find.text('← \u20678.12\u00A0\u200F20:00\u00A0\u200F– 10.12\u00A0\u200F23:30\u2069'), findsOneWidget);
 
       await confirm(tester);
 

@@ -76,7 +76,7 @@ void main() {
       find.text('שעות האירוע: ${formatCustomHours(eventStretch(event))}'),
       findsOneWidget,
     );
-    expect(find.text('שעות האירוע: \u206627.11 08:30 – 28.11 17:00\u2069'), findsOneWidget);
+    expect(find.text('שעות האירוע: \u206727.11\u00A0\u200F08:30\u00A0\u200F– 28.11\u00A0\u200F17:00\u2069'), findsOneWidget);
     // Nothing was touched: nothing is reported and no error shows.
     expect(emitted, isEmpty);
     expect(find.text('יש למלא תאריך ושעה'), findsNothing);
