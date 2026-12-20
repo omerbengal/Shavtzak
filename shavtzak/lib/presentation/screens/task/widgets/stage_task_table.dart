@@ -164,8 +164,7 @@ class _TableRowState extends State<_TableRow> {
       child: InkWell(
         key: Key('table-row-${task.id}'),
         onTap: widget.onOpen,
-        // A hidden task (only managers get one) sits on a grey background.
-        child: greyIfHidden(task, Padding(
+        child: Padding(
           padding: const EdgeInsets.symmetric(
               vertical: TaskStyle.tableRowVerticalPadding),
           child: Row(
@@ -204,7 +203,7 @@ class _TableRowState extends State<_TableRow> {
                 ),
             ],
           ),
-        )),
+        ),
       ),
     );
   }
@@ -270,10 +269,6 @@ class _TableRowState extends State<_TableRow> {
                   ),
                 ),
               ),
-              if (task.isHidden) ...[
-                const SizedBox(width: 6),
-                HiddenTaskBadge(key: Key('table-hidden-${task.id}')),
-              ],
               if (isLate) ...[
                 const SizedBox(width: 6),
                 Container(

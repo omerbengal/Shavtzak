@@ -64,6 +64,9 @@ class _EventEditScreenState extends State<EventEditScreen>
   @override
   TaskImportFiles get importFiles => widget.importFiles;
 
+  @override
+  bool get showsHidden => true;
+
   final EditOverlay<TaskItem> _taskOverlay = EditOverlay(sameTaskEdit);
   final EditOverlay<Stage> _stageOverlay = EditOverlay(sameStageEdit);
   final Map<String, GlobalKey> _keys = {};
@@ -455,7 +458,11 @@ class _EventEditScreenState extends State<EventEditScreen>
         .reconcile({for (final stage in loaded.stages) stage.id: stage});
     _members = {for (final member in loaded.members) member.id: member};
     final stages = [
-      for (final stage in loaded.stages) _stageOverlay.resolve(stage.id, stage),
+      for (final stage in loaded.stages)
+        // An edit on its way never changes whether the stage is hidden.
+        _stageOverlay
+            .resolve(stage.id, stage)
+            .copyWith(isHidden: stage.isHidden),
     ];
     final stagesById = {for (final stage in stages) stage.id: stage};
     final tasks = [
@@ -583,6 +590,8 @@ class _EventEditScreenState extends State<EventEditScreen>
         onDeleteTask: deleteTask,
         onToggleHidden: (task) => setHidden(task, !task.isHidden),
         onDeleteStage: deleteStage,
+        onToggleStageHidden: (stage) =>
+            setStageHidden(stage, !stage.isHidden),
         onDuplicateStage: (stage) => _duplicateStage(stage, user),
         onDuplicateTask: (task, to) => _duplicateTask(task, to, user),
         onAddTask: (stage) => createTask(board.event, stage, user),
@@ -749,14 +758,16 @@ class _EventEditScreenState extends State<EventEditScreen>
       label: const Text('שלב חדש'),
     );
     final summary = Text(
-      '${board.stages.length} שלבים · ${board.tasks.length} משימות',
+      editSummary(board),
+      key: const Key('edit-summary'),
       style: const TextStyle(color: TaskStyle.editMuted),
     );
     if (wide) {
       return Row(
         children: [
-          summary,
-          const Spacer(),
+          // Takes a second line when it also names the hidden ones.
+          Expanded(child: summary),
+          const SizedBox(width: 8),
           search,
           const SizedBox(width: 8),
           assignee,

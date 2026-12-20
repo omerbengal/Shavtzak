@@ -110,7 +110,7 @@ void main() {
     final hidden = buildTask(id: 'hidden', stage: stLunch, assemblyTime: '13:00')
         .copyWith(isHidden: true);
 
-    test('a member board leaves them out; a manager board keeps them', () {
+    test('the board shown leaves them out; the editing screen keeps them', () {
       final tasks = [
         buildTask(id: 'shown', stage: stWorkshops, assemblyTime: '15:00'),
         hidden,
@@ -121,6 +121,29 @@ void main() {
           stages: [stWorkshops, stLunch], tasks: tasks);
       expect(ids(member.tasks), ['shown']);
       expect(ids(manager.tasks), containsAll(['shown', 'hidden']));
+    });
+
+    test('a hidden stage goes with all its tasks, whatever their own flag', () {
+      final stages = [stWorkshops, stLunch.copyWith(isHidden: true)];
+      final tasks = [
+        buildTask(id: 'shown', stage: stWorkshops, assemblyTime: '15:00'),
+        buildTask(id: 'under', stage: stLunch, assemblyTime: '13:00'),
+        hidden,
+      ];
+      final shown = eventTaskBoard(sampleEvent,
+          stages: stages, tasks: tasks, includeHidden: false);
+      expect(shown.stages.map((stage) => stage.id), ['ws']);
+      expect(ids(shown.tasks), ['shown']);
+      expect(taskProgress(shown.tasks, sampleNow).total, 1);
+      expect(shown.stageById('lunch'), isNull);
+
+      final whole = eventTaskBoard(sampleEvent, stages: stages, tasks: tasks);
+      expect(whole.stages, hasLength(2));
+      expect(whole.tasks, hasLength(3));
+      // Shown again: the task hidden on its own stays hidden.
+      final again = eventTaskBoard(sampleEvent,
+          stages: [stWorkshops, stLunch], tasks: tasks, includeHidden: false);
+      expect(ids(again.tasks), unorderedEquals(['shown', 'under']));
     });
 
     test('they are never counted, nor listed as late or due soon', () {

@@ -124,6 +124,10 @@ class TaskRepository {
 
   Future<void> updateStage(Stage stage) => _database.updateStage(stage);
 
+  /// Hides the stage with all its tasks, or shows it again.
+  Future<void> setStageHidden(String stageId, bool isHidden) =>
+      _database.setStageHidden(stageId, isHidden);
+
   /// Deletes the stage and every task under it.
   Future<void> deleteStage(String stageId) => _database.deleteStage(stageId);
 

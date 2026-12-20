@@ -96,6 +96,7 @@ StageCopy copyStage(
     contacts: [
       for (final contact in source.contacts) contact.copyWith(id: makeId()),
     ],
+    isHidden: source.isHidden,
     // Placeholders: the backend stamps the real times.
     createdAt: now,
     createdById: currentUserId,

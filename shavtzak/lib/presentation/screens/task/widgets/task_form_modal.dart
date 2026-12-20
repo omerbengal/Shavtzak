@@ -694,7 +694,7 @@ class _TaskFormModalState extends State<_TaskFormModal> {
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
       title: const Text('משימה מוסתרת'),
-      subtitle: const Text('חברי הצוות לא יראו אותה, גם לא המשובצים אליה'),
+      subtitle: const Text('תופיע רק במסך "עריכה", גם למשובצים אליה היא לא תוצג'),
       secondary: const Icon(Icons.visibility_off),
       value: _isHidden,
       onChanged: _isSaving

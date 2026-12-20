@@ -8,6 +8,7 @@ import 'package:shavtzak/core/services/environment_service.dart';
 import 'package:shavtzak/core/services/task_import_files.dart';
 import 'package:shavtzak/core/theme/app_theme.dart';
 import 'package:shavtzak/core/utils/rtl_text_field_utils.dart';
+import 'package:shavtzak/core/utils/task_import/task_import_parser.dart';
 import 'package:shavtzak/core/utils/task_schedule.dart';
 import 'package:shavtzak/core/utils/task_utils.dart' show canManageTasks;
 import 'package:shavtzak/data/data_sources/firestore_database.dart';
@@ -20,8 +21,10 @@ import 'package:shavtzak/presentation/screens/task/event_tasks_screen.dart';
 import 'package:shavtzak/presentation/screens/task/tasks_place.dart';
 import 'package:shavtzak/presentation/screens/task/widgets/calendar_tab.dart';
 import 'package:shavtzak/presentation/screens/task/widgets/day_calendar.dart';
+import 'package:shavtzak/presentation/screens/task/widgets/event_summary.dart';
 import 'package:shavtzak/presentation/screens/task/widgets/member_timeline.dart';
 import 'package:shavtzak/presentation/screens/task/widgets/stage_block.dart';
+import 'package:shavtzak/presentation/screens/task/widgets/task_filter_bar.dart';
 import 'package:shavtzak/presentation/screens/task/widgets/task_import_dialog.dart';
 
 import '../../../support/event_tasks_harness.dart';
@@ -1003,43 +1006,191 @@ void main() {
     });
   });
 
-  group('hidden tasks (Omer, msg 6352)', () {
-    Future<void> pumpHidden(WidgetTester tester, TeamMember user) async {
-      final tasks = [
-        for (final task in sampleTasks)
-          task.id == 'dinner-guests' ? task.copyWith(isHidden: true) : task,
-      ];
+  group('hidden stages and tasks show only in עריכה (Omer, msg 15145)', () {
+    List<TaskItem> hide(String id) => [
+          for (final task in sampleTasks)
+            task.id == id ? task.copyWith(isHidden: true) : task,
+        ];
+    final dinnerHidden = hide('dinner-guests');
+    final wsHidden = [
+      for (final stage in sampleStages)
+        stage.id == 'ws' ? stage.copyWith(isHidden: true) : stage,
+    ];
+    // A manager who is also an assignee, as Omer is.
+    final danaAdmin = buildMember(id: 'm1', name: 'דנה', isAdmin: true);
+
+    Future<EventTasksHarness> pumpBoard(
+      WidgetTester tester,
+      TeamMember user, {
+      List<TaskItem>? tasks,
+      List<Stage>? stages,
+      FakeTaskImportFiles? importFiles,
+    }) async {
       final harness = await pumpEventTasks(
         tester,
         user: user,
         size: tallPhoneSize,
         clock: () => sampleNow,
-        board: sampleTaskBoard(tasks: tasks),
+        importFiles: importFiles,
+        board: TaskBoard(
+          tasks: tasks ?? sampleTasks,
+          events: [sampleEvent],
+          stages: stages ?? sampleStages,
+          members: [sDana, sYoav],
+        ),
       );
       repository = harness.repository;
-      if (!canManageTasks(user)) await openTab(tester, 'כל השלבים');
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('stage-block-dinner')));
-      await tester.pumpAndSettle();
+      return harness;
     }
 
-    testWidgets('a manager sees them in כל השלבים, on a grey row with the chip',
-        (tester) async {
-      await pumpHidden(tester, admin);
+    for (final (name, user) in [('a manager', danaAdmin), ('a member', sDana)]) {
+      testWidgets('a hidden task is nowhere for $name', (tester) async {
+        await pumpBoard(tester, user, tasks: dinnerHidden);
+        await openTab(tester, 'המשימות שלי');
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('my-task-dinner-guests')), findsNothing);
+        expect(find.byKey(const Key('my-task-ws-later')), findsOneWidget);
 
-      expect(inSheet(find.byKey(const Key('task-row-dinner-guests'))),
-          findsOneWidget);
-      expect(inSheet(find.byKey(const Key('task-row-hidden-dinner-guests'))),
-          findsOneWidget);
-      expect(find.text('אין עדיין משימות בשלב זה'), findsNothing);
+        await openTab(tester, 'כל השלבים');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('stage-block-dinner')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('task-row-dinner-guests')), findsNothing);
+        expect(find.text('אין עדיין משימות בשלב זה'), findsOneWidget);
+      });
+
+      testWidgets('a hidden stage and its tasks are nowhere for $name',
+          (tester) async {
+        await pumpBoard(tester, user, stages: wsHidden);
+        await openTab(tester, 'המשימות שלי');
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('my-task-ws-later')), findsNothing);
+        expect(find.textContaining('סדנאות'), findsNothing);
+
+        await openTab(tester, 'כל השלבים');
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('stage-block-lunch')), findsOneWidget);
+        expect(find.byKey(const Key('stage-block-ws')), findsNothing);
+
+        await search(tester, 'סדנה');
+        expect(find.textContaining('חיפוש: "סדנה" · 0'), findsOneWidget);
+        expect(find.byKey(const Key('task-row-ws-soon')), findsNothing);
+      });
+    }
+
+    testWidgets('a hidden stage counts neither as late nor as due soon',
+        (tester) async {
+      await pumpBoard(tester, danaAdmin, stages: wsHidden);
+      final bar = tester.widget<TaskFilterBar>(find.byType(TaskFilterBar));
+      // ws-theirs was late and ws-soon due soon; lunch-late is still late.
+      expect((bar.lateCount, bar.soonCount), (1, 0));
+      final summary = tester.widget<EventSummary>(find.byType(EventSummary));
+      expect(summary.progress.total, 3);
     });
 
-    testWidgets('a team member never gets them, also when assigned',
-        (tester) async {
-      await pumpHidden(tester, sDana);
-
+    testWidgets('hiding a task from its sheet makes it vanish, and the message '
+        'says where it is', (tester) async {
+      await pumpBoard(tester, danaAdmin);
+      await tester.tap(find.byKey(const Key('stage-block-dinner')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-row-dinner-guests')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-hide-dinner-guests')));
+      await tester.pumpAndSettle();
+      expect(repository.calls, ['hidden:dinner-guests:true']);
+      // Before the stream brings it back: the sheet is the stage again.
+      expect(find.byKey(const Key('task-detail-dinner-guests')), findsNothing);
       expect(find.byKey(const Key('task-row-dinner-guests')), findsNothing);
-      expect(find.text('אין עדיין משימות בשלב זה'), findsOneWidget);
+      expect(find.byKey(const Key('stage-sheet-dinner')), findsOneWidget);
+      expect(find.text('המשימה הוסתרה. אפשר להציג אותה שוב במסך "עריכה"'),
+          findsOneWidget);
+      // Past the wait for the stream.
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('the Excel file and the deletes take the hidden ones too',
+        (tester) async {
+      final files = FakeTaskImportFiles();
+      await pumpBoard(tester, danaAdmin,
+          stages: wsHidden,
+          tasks: dinnerHidden,
+          importFiles: files);
+      await tester.tap(find.byKey(const Key('tasks-excel')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tasks-export')));
+      await tester.pumpAndSettle();
+      final read = parseTaskImport(
+        files.saved.single.$1,
+        event: sampleEvent,
+        candidates: [sDana, sYoav],
+        currentUserId: 'm1',
+        now: sampleNow,
+      );
+      expect(read.stages, hasLength(7));
+      expect(read.taskCount, 8);
+
+      await tester.tap(find.byKey(const Key('stages-delete-all')));
+      await tester.pumpAndSettle();
+      expect(
+          find.textContaining(
+              'כל 7 השלבים ואת כל 8 המשימות של "דו יומי הנהלה", כולל המוסתרים?'),
+          findsOneWidget);
+      await tester
+          .tap(find.byKey(const Key('stages-delete-all-first-cancel')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('stage-block-dinner')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('stage-delete-dinner')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('תימחק גם המשימה שבו (מוסתרת).'),
+          findsOneWidget);
+    });
+
+    testWidgets('every stage hidden: a manager is led to עריכה, not to an '
+        'import', (tester) async {
+      final all = [
+        for (final stage in sampleStages) stage.copyWith(isHidden: true),
+      ];
+      await pumpBoard(tester, danaAdmin, stages: all);
+      expect(find.text('כל השלבים של האירוע מוסתרים'), findsOneWidget);
+      expect(find.byKey(const Key('tasks-edit-hidden')), findsOneWidget);
+      expect(find.byKey(const Key('tasks-import')), findsNothing);
+      expect(find.byKey(const Key('tasks-copy-cycle')), findsNothing);
+    });
+
+    testWidgets('every stage hidden: a member sees an event with no stages',
+        (tester) async {
+      await pumpBoard(tester, sDana, stages: [
+        for (final stage in sampleStages) stage.copyWith(isHidden: true),
+      ]);
+      expect(find.text('אין עדיין שלבים לאירוע זה'), findsOneWidget);
+      await openTab(tester, 'כל השלבים');
+      await tester.pumpAndSettle();
+      expect(find.text('אין עדיין שלבים לאירוע זה'), findsOneWidget);
+      expect(find.byKey(const Key('tasks-edit-hidden')), findsNothing);
+    });
+
+    testWidgets('a stage created hidden says where it is', (tester) async {
+      await pumpBoard(tester, danaAdmin);
+      await tester.tap(find.byKey(const Key('stage-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('stage-form-title')), 'גיבוי');
+      await tester.tap(find.byKey(const Key('stage-form-date')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('20/10').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('stage-form-hidden')));
+      await tester.tap(find.byKey(const Key('stage-form-hidden')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('stage-form-save')));
+      await tester.pumpAndSettle();
+      expect(repository.calls, ['insertStage:גיבוי']);
+      expect(find.text('השלב נשמר מוסתר. הוא מופיע רק במסך "עריכה"'),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 12));
     });
   });
 

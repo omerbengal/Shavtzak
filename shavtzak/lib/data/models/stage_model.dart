@@ -19,6 +19,7 @@ class StageModel {
       hotelLocation: _string(data['hotelLocation']) ?? '',
       notes: _string(data['notes']) ?? '',
       contacts: _contacts(data['contacts']),
+      isHidden: data['isHidden'] == true,
       createdAt: _date(data['createdAt']) ?? _epoch,
       createdById: _string(data['createdById']) ?? '',
       updatedAt: _date(data['updatedAt']) ?? _epoch,
@@ -26,7 +27,8 @@ class StageModel {
   }
 
   /// The payload for `stage.insert` and `stage.update`. The day goes out as a
-  /// plain `yyyy-MM-dd`, so no time zone can move it.
+  /// plain `yyyy-MM-dd`, so no time zone can move it. `isHidden` counts only
+  /// for a new stage; an update leaves the stored one.
   static Map<String, dynamic> toMutationPayload(Stage stage) {
     return {
       'id': stage.id,
@@ -38,6 +40,7 @@ class StageModel {
       'requirements': stage.requirements,
       'hotelLocation': stage.hotelLocation,
       'notes': stage.notes,
+      'isHidden': stage.isHidden,
       'contacts': [
         for (final contact in stage.contacts)
           {

@@ -87,6 +87,13 @@ class _EventTasksScreenState extends State<EventTasksScreen>
   @override
   TaskImportFiles get importFiles => widget.importFiles;
 
+  @override
+  bool get showsHidden => false;
+
+  /// The event with its hidden stages and tasks, as last built: for the
+  /// Excel file and the deletes, never shown.
+  EventTaskBoard? _whole;
+
   final TextEditingController _searchController = TextEditingController();
   late final FocusNode _searchFocusNode =
       createRtlCursorFixedFocusNode(_searchController);
@@ -307,13 +314,22 @@ class _EventTasksScreenState extends State<EventTasksScreen>
             builder: (context, state) {
               final loaded = state is TasksLoaded ? state : null;
               final event = loaded == null ? null : _findEvent(loaded);
+              // Nothing hidden shows here, to a manager either; only what
+              // acts on the whole event takes [_whole].
               final board = event == null
                   ? null
                   : eventTaskBoard(
                       event,
                       stages: loaded!.stages,
                       tasks: loaded.tasks,
-                      includeHidden: canManageTasks(user),
+                      includeHidden: false,
+                    );
+              _whole = event == null
+                  ? null
+                  : eventTaskBoard(
+                      event,
+                      stages: loaded!.stages,
+                      tasks: loaded.tasks,
                     );
               return Scaffold(
                 appBar: _buildAppBar(event, user),
@@ -747,10 +763,7 @@ class _EventTasksScreenState extends State<EventTasksScreen>
                     children: [
                       TextButton.icon(
                         key: const Key('tasks-edit'),
-                        onPressed: () {
-                          Logger.action('tap:tasksEdit');
-                          context.go(widget.place.editRoute(widget.eventId));
-                        },
+                        onPressed: _openEdit,
                         icon: const Icon(Icons.edit_note, size: 18),
                         label: const Text('עריכה'),
                         style: TextButton.styleFrom(
@@ -762,13 +775,14 @@ class _EventTasksScreenState extends State<EventTasksScreen>
                         menuChildren: [
                           MenuItemButton(
                             key: const Key('tasks-export'),
-                            onPressed: () => downloadExport(board),
+                            onPressed: () => downloadExport(_whole ?? board),
                             leadingIcon: const Icon(Icons.download, size: 18),
                             child: const Text('הורדה לאקסל'),
                           ),
                           MenuItemButton(
                             key: const Key('tasks-sync'),
-                            onPressed: () => updateFromExcel(board, user),
+                            onPressed: () =>
+                                updateFromExcel(_whole ?? board, user),
                             leadingIcon:
                                 const Icon(Icons.upload_file, size: 18),
                             child: const Text('עדכון מאקסל'),
@@ -789,7 +803,7 @@ class _EventTasksScreenState extends State<EventTasksScreen>
                       IconButton(
                         key: const Key('stages-delete-all'),
                         tooltip: 'מחיקת כל השלבים והמשימות',
-                        onPressed: () => deleteAllStages(board),
+                        onPressed: () => deleteAllStages(_whole ?? board),
                         icon: Icon(
                           Icons.delete_outline,
                           size: 20,
@@ -962,13 +976,19 @@ class _EventTasksScreenState extends State<EventTasksScreen>
             stage: stage,
             canManage: canManageTasks(user),
             onEdit: () => editStage(stage, board.event, user),
-            onDelete: () => deleteStage(stage, stageTasks.length),
+            onDelete: () {
+              final all = (_whole ?? board).tasksOf(stageId);
+              deleteStage(
+                stage,
+                all.length,
+                hiddenCount: all.length - stageTasks.length,
+              );
+            },
           ),
           body: StageSheetBody(
             stage: stage,
             rows: rows,
             progress: taskProgress(stageTasks, _now),
-            taskCount: stageTasks.length,
             missingOnly: missingOnly,
             onSwitch: (missing) =>
                 _openSheet(StageView(stageId, missingOnly: missing)),
@@ -1165,14 +1185,21 @@ class _EventTasksScreenState extends State<EventTasksScreen>
     );
   }
 
-  /// An event with no stages yet. On "כל השלבים" a manager also gets the way
-  /// to add one, and the Excel import, which fills an empty event only.
+  void _openEdit() {
+    Logger.action('tap:tasksEdit');
+    context.go(widget.place.editRoute(widget.eventId));
+  }
+
+  /// An event with no stages to show. On "כל השלבים" a manager also gets the
+  /// way to add one, and the Excel import, which fills an empty event only:
+  /// when every stage is hidden, the way to the editing screen instead.
   Widget _buildNoStages(
     TeamMember user,
     Event event, {
     required bool forManagers,
   }) {
     final isManager = forManagers && canManageTasks(user);
+    final allHidden = isManager && (_whole?.stages.isNotEmpty ?? false);
     final theme = Theme.of(context);
     return Center(
       child: Padding(
@@ -1182,9 +1209,21 @@ class _EventTasksScreenState extends State<EventTasksScreen>
           children: [
             Icon(Icons.task_alt, size: 56, color: Colors.grey.shade400),
             const SizedBox(height: 12),
-            Text('אין עדיין שלבים לאירוע זה',
-                style: theme.textTheme.titleMedium),
-            if (isManager) ...[
+            Text(
+              allHidden
+                  ? 'כל השלבים של האירוע מוסתרים'
+                  : 'אין עדיין שלבים לאירוע זה',
+              style: theme.textTheme.titleMedium,
+            ),
+            if (allHidden) ...[
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                key: const Key('tasks-edit-hidden'),
+                onPressed: _openEdit,
+                icon: const Icon(Icons.edit_note),
+                label: const Text('עריכה'),
+              ),
+            ] else if (isManager) ...[
               const SizedBox(height: 6),
               Text(
                 'אפשר להוסיף שלב בכפתור "שלב חדש"',

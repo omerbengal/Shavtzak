@@ -59,6 +59,17 @@ test('the copy starts clean: nothing done and no update, hidden stays hidden', (
   assert.deepEqual(copy.subtasks, [{id: 'a', title: 'תגים', isDone: false}]);
 });
 
+test('the copy of a hidden stage is hidden; its tasks keep their own flag', () => {
+  const built = buildStageDuplicate(
+    payload([task('t1'), task('t2', {isHidden: true})], {stage: stage({isHidden: true})}),
+    ctx,
+    days,
+  );
+  assert.equal(built.stage.isHidden, true);
+  assert.deepEqual(built.tasks.map((t) => t.isHidden), [false, true]);
+  assert.equal(buildStageDuplicate(payload([]), ctx, days).stage.isHidden, false);
+});
+
 test('a stage with no tasks can be copied', () => {
   assert.equal(buildStageDuplicate(payload([]), ctx, days).tasks.length, 0);
 });

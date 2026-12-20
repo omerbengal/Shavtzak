@@ -133,6 +133,10 @@ class _StageFormModalState extends State<_StageFormModal> {
   bool _isSaving = false;
   String? _saveError;
 
+  /// Asked only of a new stage; the editing screen's eye button changes it
+  /// later.
+  bool _isHidden = false;
+
   late final List<Object?> _openingValue;
 
   bool get _isEditing => widget.existing != null;
@@ -152,6 +156,7 @@ class _StageFormModalState extends State<_StageFormModal> {
         _requirementsController.text.trim(),
         _locationController.text.trim(),
         _notesController.text.trim(),
+        _isHidden,
         [
           for (final draft in _contacts)
             if (!draft.isBlank) ...[
@@ -315,6 +320,7 @@ class _StageFormModalState extends State<_StageFormModal> {
             hotelLocation: fields.hotelLocation,
             notes: fields.notes,
             contacts: fields.contacts,
+            isHidden: _isHidden,
             // Placeholders: the backend stamps the real times.
             createdAt: widget.now,
             createdById: widget.currentUserId,
@@ -347,6 +353,22 @@ class _StageFormModalState extends State<_StageFormModal> {
       _isSaving = false;
       _saveError = result.message ?? 'השמירה נכשלה. נסו שוב.';
     });
+  }
+
+  Widget _buildHidden() {
+    return CheckboxListTile(
+      key: const Key('stage-form-hidden'),
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      title: const Text('שלב מוסתר'),
+      subtitle:
+          const Text('השלב והמשימות שלו יופיעו רק במסך "עריכה"'),
+      secondary: const Icon(Icons.visibility_off),
+      value: _isHidden,
+      onChanged: _isSaving
+          ? null
+          : (value) => setState(() => _isHidden = value ?? false),
+    );
   }
 
   @override
@@ -429,6 +451,10 @@ class _StageFormModalState extends State<_StageFormModal> {
                           ),
                           const SizedBox(height: 20),
                           _buildContacts(theme),
+                          if (!_isEditing) ...[
+                            const SizedBox(height: 8),
+                            _buildHidden(),
+                          ],
                         ],
                       ),
                     ),

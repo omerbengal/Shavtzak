@@ -1683,6 +1683,14 @@ class LoggingDatabase implements DatabaseInterface {
       );
 
   @override
+  Future<void> setStageHidden(String stageId, bool isHidden) => _runFuture(
+        op: 'setStageHidden',
+        ctx: {'collection': 'stages', 'id': stageId, 'isHidden': isHidden},
+        countOf: (_) => null,
+        action: () => _inner.setStageHidden(stageId, isHidden),
+      );
+
+  @override
   Future<void> deleteStage(String stageId) => _runFuture(
         op: 'deleteStage',
         ctx: {'collection': 'stages', 'id': stageId},

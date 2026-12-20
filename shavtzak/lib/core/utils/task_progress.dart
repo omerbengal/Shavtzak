@@ -48,9 +48,11 @@ class EventTaskBoard extends Equatable {
   List<Object?> get props => [event, stages, tasks];
 }
 
-/// [event]'s board out of every stage and task. A team member's board
-/// ([includeHidden] false) leaves out the hidden tasks, so no screen of
-/// theirs ever shows one; a manager's keeps them, marked.
+/// [event]'s board out of every stage and task. What every screen but the
+/// editing one shows, also to a manager, is the board without the hidden
+/// ([includeHidden] false): no hidden stage, none of its tasks, and no task
+/// hidden on its own. The editing screen, and what acts on the whole event
+/// (Excel, deleting), take them all.
 EventTaskBoard eventTaskBoard(
   Event event, {
   required List<Stage> stages,
@@ -58,7 +60,10 @@ EventTaskBoard eventTaskBoard(
   bool includeHidden = true,
 }) {
   final eventStages = sortStages(
-    stages.where((stage) => stage.eventId == event.id).toList(),
+    stages
+        .where((stage) =>
+            stage.eventId == event.id && (includeHidden || !stage.isHidden))
+        .toList(),
   );
   final stageIds = {for (final stage in eventStages) stage.id};
   return EventTaskBoard(
@@ -100,8 +105,8 @@ class TaskProgress extends Equatable {
   List<Object?> get props => [total, done, late, dueSoon];
 }
 
-/// A hidden task is never counted, also on a manager's screen, so a
-/// manager's numbers are the ones the team sees.
+/// A hidden task is never counted, so a manager's numbers are the ones the
+/// team sees.
 TaskProgress taskProgress(Iterable<TaskItem> tasks, DateTime now) {
   var total = 0;
   var done = 0;

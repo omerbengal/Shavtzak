@@ -88,7 +88,7 @@ class _TaskValues {
                       style: const TextStyle(
                           fontWeight: FontWeight.w500,
                           color: TaskStyle.faintText)),
-                  HiddenTaskBadge(key: Key('edit-task-hidden-${task.id}')),
+                  HiddenBadge.task(key: Key('edit-task-hidden-${task.id}')),
                 ],
               )
             : Text(task.title,

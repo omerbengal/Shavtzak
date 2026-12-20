@@ -43,12 +43,17 @@ void main() {
     ],
   );
 
-  TaskBoard board([List<TaskItem>? tasks]) => TaskBoard(
+  TaskBoard board([
+    List<TaskItem>? tasks,
+    Set<String> hiddenStages = const {},
+  ]) =>
+      TaskBoard(
         tasks: tasks ?? sampleTasks,
         events: [sampleEvent],
         stages: [
           for (final stage in sampleStages)
-            stage.id == 'ws' ? detailedWs : stage,
+            (stage.id == 'ws' ? detailedWs : stage)
+                .copyWith(isHidden: hiddenStages.contains(stage.id)),
         ],
         members: [sDana, sYoav],
       );
@@ -58,6 +63,7 @@ void main() {
     TeamMember? user,
     Size size = const Size(1280, 3200),
     List<TaskItem>? tasks,
+    Set<String> hiddenStages = const {},
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -117,7 +123,7 @@ void main() {
       ),
     ));
     await tester.pump();
-    repo.controller.add(board(tasks));
+    repo.controller.add(board(tasks, hiddenStages));
     await tester.pump();
     await tester.pumpAndSettle();
     return repo;
@@ -972,5 +978,89 @@ void main() {
     await openTaskCopy(tester, 'ws-soon');
     await tapKey(tester, 'edit-duplicate-task-confirm');
     expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  // ---- hiding a stage ----
+
+  for (final (name, size) in [
+    ('wide', const Size(1280, 3200)),
+    ('a phone', const Size(390, 6000)),
+  ]) {
+    testWidgets('a stage is hidden and shown with its eye ($name)',
+        (tester) async {
+      final repo = await pump(tester, size: size);
+      IconData eye() => tester
+          .widget<Icon>(find.descendant(
+              of: find.byKey(const Key('edit-stage-hide-ws')),
+              matching: find.byType(Icon)))
+          .icon!;
+      // The icon is the state, the text the action (msg 6357).
+      expect(eye(), Icons.visibility);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('edit-stage-hide-ws')),
+              matching: find.text('הסתרה')),
+          findsOneWidget);
+      expect(find.byTooltip('הסתרת השלב מהצוות'), findsWidgets);
+      expect(find.byKey(const Key('edit-stage-hidden-ws')), findsNothing);
+
+      await tapKey(tester, 'edit-stage-hide-ws');
+      expect(repo.calls, ['stageHidden:ws:true']);
+      // It stays here, marked, before the stream brings it back.
+      expect(eye(), Icons.visibility_off);
+      expect(find.byTooltip('הצגת השלב לצוות'), findsOneWidget);
+      expect(find.byKey(const Key('edit-stage-hidden-ws')), findsOneWidget);
+      expect(find.text('מוסתר'), findsOneWidget);
+      expect(find.text('חלוקת ערכות למשתתפים'), findsOneWidget);
+      expect(find.textContaining('מוסתרים: שלב אחד, 5 משימות'), findsOneWidget);
+
+      repo.controller.add(board(null, {'ws'}));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'edit-stage-hide-ws');
+      expect(repo.calls.last, 'stageHidden:ws:false');
+      expect(find.byKey(const Key('edit-stage-hidden-ws')), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 12));
+    });
+  }
+
+  testWidgets('a hide the backend refuses leaves the stage shown',
+      (tester) async {
+    final repo = await pump(tester);
+    repo.failWith = Exception('no');
+    await tapKey(tester, 'edit-stage-hide-ws');
+    expect(find.byKey(const Key('edit-stage-hidden-ws')), findsNothing);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('an edit and a hide right after it both hold', (tester) async {
+    final repo = await pump(tester);
+    await tester.tap(find.text('להגיע מוקדם'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('edit-text'), 'להגיע ב-14');
+    await tester.tap(find.byKey(const Key('edit-stage-hide-ws')),
+        warnIfMissed: false);
+    await tester.pumpAndSettle();
+    if (!repo.calls.contains('stageHidden:ws:true')) {
+      await tapKey(tester, 'edit-stage-hide-ws');
+    }
+    expect(repo.updatedStages.single.notes, 'להגיע ב-14');
+    expect(find.text('להגיע ב-14'), findsOneWidget);
+    expect(find.byKey(const Key('edit-stage-hidden-ws')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 12));
+  });
+
+  testWidgets('a hidden stage is copied hidden, and marked in the stage list',
+      (tester) async {
+    final repo = await pump(tester, hiddenStages: {'ws'});
+    await openStageCopy(tester, 'ws');
+    await tapKey(tester, 'stage-duplicate-confirm');
+    expect(repo.duplicatedStages.single.stage.isHidden, isTrue);
+
+    await tapKey(tester, 'edit-task-menu-dinner-guests');
+    await tapKey(tester, 'edit-task-move');
+    expect(find.byKey(const Key('edit-move-hidden-ws')), findsOneWidget);
+    expect(find.byKey(const Key('edit-move-hidden-lunch')), findsNothing);
+    await tester.pump(const Duration(seconds: 12));
   });
 }

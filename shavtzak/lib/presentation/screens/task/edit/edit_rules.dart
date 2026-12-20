@@ -315,3 +315,27 @@ TaskItem copyTaskField(
       ]);
   }
 }
+
+/// "12 שלבים · 80 משימות": what the team sees, as every count in the app;
+/// then what is hidden, a hidden stage's tasks included.
+String editSummary(EventTaskBoard board) {
+  final hiddenStageIds = {
+    for (final stage in board.stages)
+      if (stage.isHidden) stage.id,
+  };
+  final hiddenTasks = board.tasks
+      .where((task) =>
+          task.isHidden || hiddenStageIds.contains(task.stageId))
+      .length;
+  final hidden = [
+    if (hiddenStageIds.isNotEmpty)
+      hebrewCount(hiddenStageIds.length, one: 'שלב אחד', many: 'שלבים'),
+    if (hiddenTasks > 0)
+      hebrewCount(hiddenTasks, one: 'משימה אחת', many: 'משימות'),
+  ];
+  return [
+    '${board.stages.length - hiddenStageIds.length} שלבים',
+    '${board.tasks.length - hiddenTasks} משימות',
+    if (hidden.isNotEmpty) 'מוסתרים: ${hidden.join(', ')}',
+  ].join(' · ');
+}

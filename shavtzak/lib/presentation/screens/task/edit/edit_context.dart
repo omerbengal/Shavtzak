@@ -6,6 +6,7 @@ import '../../../../domain/entities/stage.dart';
 import '../../../../domain/entities/task_item.dart';
 import '../../../../domain/entities/team_member.dart';
 import '../task_style.dart';
+import '../widgets/hidden_task_badge.dart';
 import 'edit_rules.dart';
 
 /// What every card and row of the editing screen needs from the screen: the
@@ -25,6 +26,7 @@ class EditContext {
     required this.onDeleteTask,
     required this.onToggleHidden,
     required this.onDeleteStage,
+    required this.onToggleStageHidden,
     required this.onDuplicateStage,
     required this.onDuplicateTask,
     required this.onAddTask,
@@ -61,6 +63,9 @@ class EditContext {
   /// Hides the task from team members, or shows it to them again.
   final ValueChanged<TaskItem> onToggleHidden;
   final void Function(Stage stage, int taskCount) onDeleteStage;
+
+  /// Hides the stage with all its tasks, or shows it again.
+  final ValueChanged<Stage> onToggleStageHidden;
 
   /// Opens the window that copies the stage with all its tasks.
   final ValueChanged<Stage> onDuplicateStage;
@@ -366,6 +371,12 @@ class _MoveStageOption extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w500, color: faded),
               ),
             ),
+            if (stage.isHidden)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 8),
+                child: HiddenBadge.stage(
+                    key: Key('edit-move-hidden-${stage.id}')),
+              ),
             if (current)
               const Padding(
                 padding: EdgeInsetsDirectional.only(start: 8),

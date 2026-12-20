@@ -67,6 +67,22 @@ class UpdateStage extends TaskEvent {
   List<Object?> get props => [stage];
 }
 
+/// Hide a stage with all its tasks, or show it again (managers only).
+class SetStageHidden extends TaskEvent {
+  final String stageId;
+  final bool isHidden;
+  final CrudActionCompleter? completion;
+
+  const SetStageHidden({
+    required this.stageId,
+    required this.isHidden,
+    this.completion,
+  });
+
+  @override
+  List<Object?> get props => [stageId, isHidden];
+}
+
 /// Delete a stage and every task under it.
 class DeleteStage extends TaskEvent {
   final String stageId;

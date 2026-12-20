@@ -168,6 +168,20 @@ void main() {
       expect(copy([task('a', at: '07:45')], start: '14:30').toCheck, isEmpty);
     });
 
+    test('the copy of a hidden stage is hidden, its tasks as they were', () {
+      final result = copyStage(
+        source.copyWith(isHidden: true),
+        tasks: [task('a'), task('b').copyWith(isHidden: true)],
+        day: source.date,
+        startTime: source.startTime,
+        endTime: source.endTime,
+        currentUserId: 'm1',
+        now: now,
+      );
+      expect(result.copy.stage.isHidden, isTrue);
+      expect(result.copy.tasks.map((t) => t.isHidden), [false, true]);
+    });
+
     test('tasks start clean, hidden stays hidden, the order is kept', () {
       final done = buildTask(
         id: 'a',

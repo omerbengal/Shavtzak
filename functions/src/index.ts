@@ -119,6 +119,7 @@ import {
 } from './attendance';
 import {
   StageDoc,
+  applySetStageHidden,
   applyStageEdit,
   buildNewStage,
   eventLocalDays,
@@ -6346,6 +6347,31 @@ async function executeMutation(
       await writeAuditLog(
         db, collections, actor, operation, 'stage', stageId,
         stageAuditDetails(after),
+        {before, after},
+      );
+      return {ok: true};
+    }
+
+    case 'stage.setHidden': {
+      // A manager hides a stage with all its tasks, or shows it again. The
+      // tasks are not touched: one hidden on its own stays hidden.
+      const taskActor = taskActorFrom(actor);
+      requireTaskManager(taskActor);
+      const stageId = requireString(payload['stageId'], 'stageId');
+      const isHidden = requireBooleanField(payload['isHidden'], 'isHidden');
+      const docRef = db.collection(collections.stages).doc(stageId);
+      const now = Timestamp.now();
+      const {before, after} = await db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(docRef);
+        if (!snapshot.exists) throw new HttpError(404, 'השלב לא נמצא');
+        const existing = stageFromStored(stageId, snapshot.data() ?? {});
+        const next = applySetStageHidden(existing, isHidden, {now});
+        transaction.set(docRef, next);
+        return {before: existing, after: next};
+      });
+      await writeAuditLog(
+        db, collections, actor, operation, 'stage', stageId,
+        stageAuditDetails(after, {isHidden}),
         {before, after},
       );
       return {ok: true};

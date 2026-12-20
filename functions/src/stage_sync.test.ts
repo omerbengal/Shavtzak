@@ -31,7 +31,7 @@ function taskInput(id: string, stageId: string, overrides: Record<string, unknow
 function storedStage(id: string): StageDoc {
   return {
     id, eventId: 'e1', title: `שלב ${id}`, date: '2026-06-15', startTime: null, endTime: null,
-    requirements: '', hotelLocation: '', notes: '', contacts: [],
+    requirements: '', hotelLocation: '', notes: '', contacts: [], isHidden: false,
     createdAt: earlier, createdById: 'm-old', updatedAt: earlier,
   };
 }
@@ -117,6 +117,15 @@ test('an Excel update never changes whether a task is hidden', () => {
     storedTask('t2', 's1'),
   ]);
   assert.deepEqual(built.taskWrites.map((task) => task.isHidden), [true, false]);
+});
+
+test('an Excel update never changes whether a stage is hidden', () => {
+  const built = sync(
+    {stages: {update: [stageInput('s1', {isHidden: false}), stageInput('s2', {isHidden: true})]}},
+    [{...storedStage('s1'), isHidden: true}, storedStage('s2')],
+    [],
+  );
+  assert.deepEqual(built.stageWrites.map((stage) => stage.isHidden), [true, false]);
 });
 
 test('a new subtask on a complete task reopens it', () => {
